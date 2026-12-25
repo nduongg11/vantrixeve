@@ -729,7 +729,7 @@
     if (!me) return;
     const token = me.token;
     // Stop local board audio/video state without releasing the server-side seat.
-    // On an explicit THOÁT PHÒNG, pz_lobby_leave below releases every board seat
+    // On an explicit leave request, pz_lobby_leave below releases every board seat
     // and pending request in the same server operation.
     try { const boardAction = window.PZBoardRooms?.suspendActive?.(); if (boardAction?.catch) boardAction.catch(() => {}); } catch (_) {}
     if(voiceRecorder?.state==='recording'){try{voiceRecorder.stop();}catch(_){}}
@@ -936,7 +936,7 @@
   }
   const baseLogout = logout;
   // Generic logout / role switch must not release the lobby slot. Only the
-  // explicit THOÁT PHÒNG action (leave()) sends pz_lobby_leave.
+  // explicit leave action (leave()) sends pz_lobby_leave.
   logout = function () { drop(false); blockedSession = ''; return baseLogout.apply(this, arguments); };
 
   /* ---------- Kênh trực tiếp của phòng ---------- */
@@ -4764,7 +4764,7 @@
 `;
     document.head.appendChild(css);
     const el = document.createElement('div'); el.id = 'pzl';
-    el.innerHTML = `<header class="row" style="padding-top:calc(8px + env(safe-area-inset-top,0px))"><b id="pzlTitle"></b><span><button type="button" data-do="hide">Thu nhỏ</button> <button type="button" data-do="leave" class="bad">Thoát phòng</button></span></header>
+    el.innerHTML = `<header class="row" style="padding-top:calc(8px + env(safe-area-inset-top,0px))"><b id="pzlTitle"></b><span><button type="button" data-do="hide">Thu nhỏ</button></span></header>
 <div id="pzlLobbyStatus"><p id="pzlHint">Đang khôi phục trạng thái sảnh chờ…</p><button type="button" id="pzlStart" data-do="start" class="start">🎾 BẮT ĐẦU XÉ VÉ</button><div id="pzlInvite"></div><div id="pzlConnectionStatus" hidden role="status" aria-live="polite" style="margin-top:8px;padding:10px 12px;border:1px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700"><span data-connection-message></span><button type="button" data-do="retry" style="margin-left:8px;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 10px">Thử kết nối lại</button></div></div>
 <nav>${[['list', '🎟️ Điểm danh'], ['boardrooms', '♟ Phòng cờ'], ['chat', '💬 Chat'], ['call', '📹 Mic/Video']].map(([k, l]) => `<button type="button" id="pzlTab-${k}" data-tab="${k}">${l}</button>`).join('')}</nav>
 <main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần để vào sảnh chờ. Nếu cần thay đổi giờ chơi, chọn “Sửa khung giờ của tôi” bên dưới.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>

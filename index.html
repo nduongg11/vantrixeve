@@ -781,17 +781,10 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-checkin,
 body.pz-guest-mode #guestHomeCard .pz-guest-action-dispatch { min-height:76px; background:linear-gradient(135deg,#315f83,#3e7397) !important; }
 body.pz-guest-mode #guestHomeCard .pz-guest-action-order,
 body.pz-guest-mode #guestHomeCard .pz-guest-action-lobby { min-height:64px; background:linear-gradient(135deg,#345f80,#426f90) !important; }
-body.pz-guest-mode #guestHomeCard .pz-guest-action-exit {
-  min-height:54px; justify-content:center; width:100%;
-  background:linear-gradient(135deg,#b42332,#dc3545) !important;
-  border-color:rgba(254,202,202,.55) !important;
-  color:#fff !important;
-}
 body.pz-guest-mode #guestHomeCard .pz-guest-action-icon { flex:0 0 auto; font-size:23px; line-height:1; }
 body.pz-guest-mode #guestHomeCard .pz-guest-action-copy { display:flex; flex-direction:column; gap:3px; min-width:0; }
 body.pz-guest-mode #guestHomeCard .pz-guest-action-copy b { display:block; color:#fff !important; font-size:12px; line-height:1.18; font-weight:900; letter-spacing:.015em; overflow-wrap:anywhere; }
 body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; color:#edf6ff !important; font-size:10px; line-height:1.2; font-weight:650; opacity:1; }
-body.pz-guest-mode #guestHomeCard .pz-guest-action-exit .pz-guest-action-copy b { font-size:12px; }
 @media (max-width:380px) {
   body.pz-guest-mode #guestHomeCard .pz-guest-main-actions { gap:7px; }
   body.pz-guest-mode #guestHomeCard .pz-guest-main-actions-grid { gap:7px; }
@@ -3264,7 +3257,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-exit .pz-guest-action-copy b 
             const enteredName = String(guestName || '').trim();
             if (existing) {
                 if (enteredName) existing.name = enteredName;
-                // Successful login after THOÁT PHÒNG starts a new visit on the
+                // Successful login after a previous room departure starts a new visit on the
                 // same athlete identity. Keep all accumulated statistics/orders.
                 if (existing.left === true) {
                     existing.left = false;
@@ -4533,7 +4526,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-exit .pz-guest-action-copy b 
             const cards = playerCards + bookingCards + orderCards;
             const personalHeading = `<p class="text-xs text-slate-500">Khách: <b class="text-slate-800">${esc(session.name || mine[0]?.name || 'Khách')}</b></p>`;
             const paymentTarget = document.getElementById('pzGuestPaymentResult') || document.getElementById('guestBillResult');
-            if (paymentTarget) paymentTarget.innerHTML = personalHeading + note + (cards || '<p class="text-xs text-slate-500">Chưa có khoản cần thanh toán của bạn.</p>') + `<div class="mt-4 pt-3 border-t border-[#40516a]"><button onclick="finishMyXeveSession()" class="w-full py-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold text-sm hover:bg-rose-500/20">🚪 Thoát phòng</button><p class="text-[10px] text-slate-500 mt-1 text-center">Chỉ kết thúc phiên của bạn; người chơi khác vẫn tiếp tục.</p></div>`;
+            if (paymentTarget) paymentTarget.innerHTML = personalHeading + note + (cards || '<p class="text-xs text-slate-500">Chưa có khoản cần thanh toán của bạn.</p>');
         }
         async function finishMyXeveSession() {
             if (!isGuest()) return;
@@ -9025,10 +9018,6 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
                     <span class="pz-guest-action-copy"><b>${window.PZIsXeveSocialMode?.() ? 'VÀO TRÀ ĐÁ VÂN TRÌ' : 'VÀO SẢNH CHỜ'}</b><small>${window.PZIsXeveSocialMode?.() ? 'Giao lưu tự do · không cần điểm danh' : 'Chat và giao lưu'}</small></span>
                 </button>
             </div>
-            <button type="button" onclick="window.PZLobbyExit && window.PZLobbyExit()" class="pz-guest-action-btn pz-guest-action-exit" aria-label="Thoát phòng hiện tại">
-                <span class="pz-guest-action-icon" aria-hidden="true">🚪</span>
-                <span class="pz-guest-action-copy"><b>THOÁT PHÒNG</b></span>
-            </button>
         </section>
         ${currentRoom.id && (typeof courtsOfRoom === 'function') ? `<section><details class="pz-fold">
             <summary>🏓 Chế độ đánh từng sân (Đơn / Đôi)</summary>
@@ -11440,7 +11429,7 @@ window.vtLeave=async function(playerHint, extraDue=0){
    (sessionId && String(o.sessionId || '') === sessionId) || matchesLegacySession(o)
  )).reduce((sum, o) => sum + Math.max(0, num(o.amount)), 0);
  const due=Math.max(0, num(billOf(p).due) + num(extraDue) + unlinkedOrderDue);
- // Nhấn thoát phòng sẽ mở thẳng ảnh tổng kết; nút THOÁT PHÒNG cuối popup mới hoàn tất đăng xuất.
+ // The session summary can be dismissed without a dedicated room-exit control.
  p.left=true;
  if(due)addAuditLog(`${p.name} thoát phòng, còn nợ ${fmtMoney(due)}`);
  saveState();
@@ -11729,7 +11718,7 @@ const st=document.createElement('style');st.textContent=`[onclick*="submitGuestR
         <p data-debt style="${btn}box-sizing:border-box;text-align:center;border:1.5px solid #b7791f;background:#392708;color:#ffdf8b;margin-bottom:0">${debtLabel}</p>
         ${summaryOrderHtml}
         <button type="button" data-save style="${btn}background:linear-gradient(#1e90ff,#0b5ed7)">⤓&ensp;TẢI ẢNH KẾT QUẢ</button>
-        <button type="button" data-exit style="${btn}border:1.5px solid #3b5bb5;background:#0a1647;margin-top:12px">THOÁT PHÒNG</button>
+        <p style="margin-top:12px;text-align:center;color:#94a3b8;font-size:11px">Chạm ra ngoài khung này hoặc nhấn Esc để đóng.</p>
       </div></div>`;
     const q = s => box.querySelector(s);
     let card, exited = false;
@@ -11754,12 +11743,20 @@ const st=document.createElement('style');st.textContent=`[onclick*="submitGuestR
     }
     document.body.appendChild(box);
     q('[data-avatar-trigger]').onclick = () => q('[data-av]').click();
-    q('[data-exit]').onclick = () => {
+    const closeResultCard = () => {
       if (exited) return;
       exited = true;
       box.remove();
+      document.removeEventListener('keydown', closeResultCardOnKey);
       if (typeof onClose === 'function') onClose();
     };
+    const closeResultCardOnKey = event => {
+      if (event.key === 'Escape') closeResultCard();
+    };
+    box.addEventListener('click', event => {
+      if (event.target === box) closeResultCard();
+    });
+    document.addEventListener('keydown', closeResultCardOnKey);
     q('[data-av]').onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       try {
@@ -12045,7 +12042,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 <style>body.pz-guest-mode :is([onclick^="openAddPlayerModal"],[onclick="openManualMatchModal()"],[onclick="autoPairMatch()"]){display:none!important}</style>
 <script src="/assets/js/21-peakzone-games.js"></script>
 <script src="/assets/js/21-peakzone-game.js"></script>
-    <script src="/assets/js/22-peakzone-lobby.js?v=20261225-rejoin-sql57-display-04&rev=20261225-rejoin-sql57-display-04"></script>
+    <script src="/assets/js/22-peakzone-lobby.js?v=20261225-no-room-exit-buttons-01&rev=20261225-no-room-exit-buttons-01"></script>
     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05&rev=20261225-boardroom-delete-palette-01"></script>
 <script src="/assets/js/17-push-notifications.js?v=20261225-private-push-member-id-01&fix=20261225-push-button-state-02&rev=20261225-push-button-state-02"></script>
 <script src="/assets/js/25-peakzone-community.js?v=20261225-feed-fast-dm-push-01"></script>

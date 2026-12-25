@@ -874,6 +874,7 @@
             };
             session = window.session;
             if (typeof selectedRoomId !== 'undefined') selectedRoomId = roomId;
+            try { window.PZLobbyOnGuestLogin?.(window.session); } catch (lobbyRestoreError) { console.warn('[PeakZone] lobby re-login restore', lobbyRestoreError); }
             try { sessionStorage.setItem('pz_guest_session', JSON.stringify(window.session)); } catch (err) {}
             if (typeof enterApp === 'function') enterApp();
             setTimeout(() => applyGuestPermissions(cfg), 50);
@@ -992,7 +993,18 @@
                 state.players.push(existing);
             }
             const enteredName = String(guestName || '').trim();
-            if (existing && enteredName) existing.name = enteredName;
+            if (existing) {
+                if (enteredName) existing.name = enteredName;
+                // A successful fresh guest login is a new visit to the same room.
+                // Reactivate the existing athlete row instead of leaving it hidden
+                // behind its previous `left` flag or creating a duplicate athlete.
+                if (existing.left === true) {
+                    existing.left = false;
+                    existing.approved = true;
+                    existing.lastLoginAt = Date.now();
+                    if (Object.prototype.hasOwnProperty.call(existing, 'leftAt')) existing.leftAt = null;
+                }
+            }
             const record = {
                 ...(saved || {}),
                 phone: key,
@@ -2173,7 +2185,7 @@
             const cards = playerCards + bookingCards;
             const personalHeading = `<p class="text-xs text-slate-500">Khách: <b class="text-slate-800">${esc(session.name || mine[0]?.name || 'Khách')}</b></p>`;
             const paymentTarget = document.getElementById('pzGuestPaymentResult') || document.getElementById('guestBillResult');
-            if (paymentTarget) paymentTarget.innerHTML = personalHeading + note + (cards || '<p class="text-xs text-slate-500">Chưa có khoản cần thanh toán của bạn.</p>') + `<div class="mt-4 pt-3 border-t border-[#40516a]"><button onclick="finishMyXeveSession()" class="w-full py-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold text-sm hover:bg-rose-500/20">🏁 Kết thúc xé vé của tôi</button><p class="text-[10px] text-slate-500 mt-1 text-center">Chỉ kết thúc phiên của bạn; người chơi khác vẫn tiếp tục.</p></div>`;
+            if (paymentTarget) paymentTarget.innerHTML = personalHeading + note + (cards || '<p class="text-xs text-slate-500">Chưa có khoản cần thanh toán của bạn.</p>');
         }
         async function finishMyXeveSession() {
             if (!isGuest()) return;

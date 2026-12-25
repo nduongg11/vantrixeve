@@ -37,5 +37,5 @@ for (const text of [
   if (!board.includes(text)) throw new Error(`Responsive board style missing: ${text}`);
 }
 if (!html.includes('23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05')) throw new Error('Chess board asset cache version was not bumped.');
-if (!html.includes('27-peakzone-tournaments.js?v=20261225-guest-athlete-profile-01')) throw new Error('Tournament asset cache version was not bumped.');
+if (!html.includes('27-peakzone-tournaments.js?v=20261225-stage4-realtime-multidevice-04')) throw new Error('Tournament asset cache version was not bumped.');
 console.log('PASS: PEAKZONE-profile DUPR, gender defaults (female 2.00 / male 2.50), mobile/desktop chess sizing and circular xiangqi pieces.');

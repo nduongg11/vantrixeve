@@ -12,7 +12,7 @@ if (!backend.includes('persistentGuestAuth(')) throw new Error('Backend is not v
 if (backend.includes('guestAuth(db, String(input.p_token))') || backend.includes('guestAuth(db,String(input.p_token))')) throw new Error('Backend still accepts lobby-presence token.');
 if (backend.includes(".from('pz_lobby_members')")) throw new Error('Tournament auth must not require lobby presence.');
 if (!backend.includes(".eq('status','active')") || !backend.includes(".eq('phone_hash',phoneHash)")) throw new Error('Backend must validate active session and matching phone hash.');
-if (!html.includes('20261225-guest-athlete-profile-01')) throw new Error('Tournament module cache version was not bumped.');
+if (!html.includes('20261225-stage4-realtime-multidevice-04')) throw new Error('Tournament module cache version was not bumped.');
 if (!frontend.includes('data-pzt-register-now')) throw new Error('Missing direct registration CTA on public tournament cards.');
 if (!frontend.includes('pzt-register-hero')) throw new Error('Missing prominent registration call-to-action in tournament detail.');
 if (!frontend.includes('Bạn đang dùng tài khoản Chủ sân')) throw new Error('Missing owner/player role guidance near registration.');
@@ -23,5 +23,5 @@ if (!html.includes("['tournament', '🏆', 'Giải đấu']")) throw new Error('
 if (!frontend.includes('participantProgressMarkup(d)')) throw new Error('Participant tournament progress panel is missing.');
 if (!frontend.includes('function guestTournamentDashboardCard(detail)')) throw new Error('Tournament tab is missing group, fixture and knockout rendering.');
 if (!frontend.includes('async function renderGuestRegistrationSection(force=false)')) throw new Error('Registration tab is missing its registration list loader.');
-if (!frontend.includes("['overview','registrations','profiles']")) throw new Error('Guest registration details should be separated from tournament stages.');
+if (!frontend.includes("const tabs=[['overview','Tổng quan'],['athletes','Vận động viên'],['groups','Bảng đấu'],['schedule','Lịch thi đấu'],['results','Kết quả'],['bracket','Sơ đồ đấu']]")) throw new Error('Guest tournament should provide six distinct viewing sections.');
 console.log('PASS: tournament access uses logged-in PEAKZONE session only; guest registration and tournament-stage tabs use separate data views.');

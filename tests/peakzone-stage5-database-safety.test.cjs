@@ -1,0 +1,25 @@
+const fs=require('fs'); const path=require('path'); const root=path.resolve(__dirname,'..');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const preflight=read('database/60_production_preflight_stage4_5.sql');
+const backup=read('database/60A_backup_before_stage4_5.sql');
+const migration=read('database/62_peakzone_pro_stage3_4_5_one_time_migration.sql');
+const postflight=read('database/63_post_migration_verify_stage3_4_5.sql');
+function ok(v,m){if(!v)throw new Error(m);}
+ok(!/\b(CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|TRUNCATE)\b/i.test(preflight.replace(/--.*$/gm,'')),'Preflight must remain read-only.');
+ok(preflight.includes('ORDER BY conrelid::regclass::text, conname;'),'Foreign-key preflight must use the qualified conrelid expression.');
+ok(!preflight.includes('ORDER BY table_name::text, conname;'),'Regression: do not use the invalid table_name cast in ORDER BY.');
+ok(preflight.includes("('pz_lobby_members', ARRAY["),'Preflight includes queue schema.');
+ok(preflight.includes("to_regprocedure('extensions.digest(bytea,text)')"),'Preflight checks crypto helper.');
+ok(backup.includes("'pz_lobby_members'"),'Snapshot includes queue membership rows.');
+ok(backup.includes("'guest_sessions'"),'Snapshot includes guest session rows.');
+ok(backup.includes('REVOKE ALL ON SCHEMA pz_backups FROM PUBLIC, anon, authenticated, service_role'),'Backup schema remains private.');
+ok(migration.includes('CREATE UNIQUE INDEX IF NOT EXISTS uq_pz_tournament_dupr_events_match_id ON public.pz_tournament_dupr_events(match_id)'),'Unique event guard protects one event per match.');
+ok(migration.includes('match_id uuid NOT NULL REFERENCES public.pz_tournament_matches(id) ON DELETE RESTRICT'),'Restrictive foreign key protects parent history.');
+ok(migration.indexOf('CREATE UNIQUE INDEX IF NOT EXISTS uq_pz_tournament_dupr_events_match_id')>migration.indexOf('CREATE TABLE IF NOT EXISTS public.pz_tournament_dupr_events'),'Unique index must be created after the event table.');
+ok(migration.includes('pz_tournament_dupr_audit_append_only'),'Combined migration creates append-only audit trigger.');
+ok(migration.includes('GRANT SELECT ON public.pz_tournament_dupr_events TO service_role'),'Edge function service role retains read access to events.');
+ok(!migration.includes('GRANT ALL ON public.pz_tournament_dupr_events TO service_role'),'Service role has no direct event mutation rights.');
+ok(postflight.includes('UNIQUE_MATCH_GUARD')&&postflight.includes('AUDIT_IMMUTABILITY'),'Postflight verifies unique guard and immutable audit.');
+const begins=(migration.match(/^BEGIN;$/gm)||[]).length, commits=(migration.match(/^COMMIT;$/gm)||[]).length;
+ok(begins===1&&commits===1,'Combined migration must use one transaction.');
+console.log('PASS: Stage 5 schema preflight, private snapshot, queue coverage, unique match events, append-only audit, least-privilege grants, transactional migration and postflight verification.');

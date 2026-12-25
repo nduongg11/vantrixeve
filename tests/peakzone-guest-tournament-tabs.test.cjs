@@ -27,9 +27,9 @@ for (const text of [
   'function participantProgressMarkup(detail)',
   'activePublicTab=\'overview\';await refreshCurrent();',
   'Đã gửi đăng ký thành công. Trạng thái hiện tại: chờ chủ sân duyệt.',
-  "['overview','registrations','profiles']"
+  "const tabs=[['overview','Tổng quan'],['athletes','Vận động viên'],['groups','Bảng đấu'],['schedule','Lịch thi đấu'],['results','Kết quả'],['bracket','Sơ đồ đấu']]"
 ]) {
   if (!js.includes(text)) throw new Error(`Tournament separation feature missing: ${text}`);
 }
 if (js.includes("$('pztGuestTournamentList')")) throw new Error('Legacy combined guest tournament list is still referenced.');
-console.log('PASS: Registration tab lists events for sign-up; Tournament tab shows group standings, fixtures and knockout brackets.');
+console.log('PASS: registration remains separate; tournament dashboard provides six sections and renders group standings, fixtures, results and knockout brackets.');

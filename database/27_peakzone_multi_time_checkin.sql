@@ -58,21 +58,50 @@ $f$;
 
 CREATE OR REPLACE FUNCTION public.pz_lobby_list(p_court text,p_room text,p_token text DEFAULT NULL,p_owner text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
-DECLARE c text:=upper(trim(coalesce(p_court,''))); r text:=upper(trim(coalesce(p_room,''))); hsh text; ok boolean:=false; is_owner boolean:=false; rowsj jsonb;
+DECLARE
+  v_court text:=upper(trim(coalesce(p_court,'')));
+  v_room text:=upper(trim(coalesce(p_room,'')));
+  v_token_hash text;
+  v_authorized boolean:=false;
+  v_is_owner boolean:=false;
+  v_rows jsonb;
 BEGIN
- IF coalesce(p_token,'')<>'' THEN
-  hsh:=encode(extensions.digest(convert_to(p_token,'UTF8'),'sha256'),'hex');
-  SELECT true INTO ok FROM public.pz_lobby_members WHERE token_hash=hsh AND court_code=c AND room_code=r AND left_at IS NULL AND last_seen>now()-interval '3 minutes'
-    AND EXISTS(SELECT 1 FROM public.guest_sessions g WHERE g.id=session_id AND g.status='active' AND g.expires_at>now() AND g.court_code=c AND g.room_code=r);
- ELSIF coalesce(p_owner,'')<>'' THEN
-  ok := public.pz_owner_token_court(p_owner)=c;
-  is_owner := coalesce(ok,false);
- END IF;
- IF NOT coalesce(ok,false) THEN RETURN jsonb_build_object('status','unauthorized'); END IF;
- SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'phone',CASE WHEN is_owner OR token_hash=hsh THEN phone ELSE '' END,
-   'name',display_name,'ready',ready,'online',last_seen>now()-interval '60 seconds','time_slots',time_slots) ORDER BY joined_at),'[]'::jsonb)
- INTO rowsj FROM public.pz_lobby_members WHERE court_code=c AND room_code=r AND left_at IS NULL;
- RETURN rowsj;
+  IF coalesce(p_token,'')<>'' THEN
+    v_token_hash:=encode(extensions.digest(convert_to(p_token,'UTF8'),'sha256'),'hex');
+    SELECT EXISTS(
+      SELECT 1 FROM public.pz_lobby_members AS member_row
+      WHERE member_row.token_hash=v_token_hash
+        AND member_row.court_code=v_court AND member_row.room_code=v_room
+        AND member_row.left_at IS NULL
+        AND member_row.last_seen>now()-interval '3 minutes'
+        AND EXISTS(
+          SELECT 1 FROM public.guest_sessions AS guest_session
+          WHERE guest_session.id=member_row.session_id
+            AND guest_session.status='active' AND guest_session.expires_at>now()
+            AND guest_session.court_code=v_court AND guest_session.room_code=v_room
+        )
+    ) INTO v_authorized;
+  ELSIF coalesce(p_owner,'')<>'' THEN
+    v_authorized:=public.pz_owner_token_court(p_owner)=v_court;
+    v_is_owner:=coalesce(v_authorized,false);
+  END IF;
+
+  IF NOT coalesce(v_authorized,false) THEN
+    RETURN jsonb_build_object('status','unauthorized');
+  END IF;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id',member_row.id,
+    'phone',CASE WHEN v_is_owner OR member_row.token_hash=v_token_hash THEN member_row.phone ELSE '' END,
+    'name',member_row.display_name,
+    'ready',member_row.ready,
+    'online',member_row.last_seen>now()-interval '60 seconds'
+  ) ORDER BY member_row.joined_at),'[]'::jsonb)
+  INTO v_rows
+  FROM public.pz_lobby_members AS member_row
+  WHERE member_row.court_code=v_court AND member_row.room_code=v_room AND member_row.left_at IS NULL;
+
+  RETURN v_rows;
 END;
 $f$;
 

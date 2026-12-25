@@ -55,86 +55,52 @@ END;$f$;
 
 CREATE OR REPLACE FUNCTION public.pz_lobby_list(p_court text,p_room text,p_token text DEFAULT NULL,p_owner text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
-DECLARE c text:=upper(trim(coalesce(p_court,''))); r text:=upper(trim(coalesce(p_room,''))); hsh text; ok boolean:=false; is_owner boolean:=false; rowsj jsonb;
+DECLARE
+  v_court text:=upper(trim(coalesce(p_court,'')));
+  v_room text:=upper(trim(coalesce(p_room,'')));
+  v_token_hash text;
+  v_authorized boolean:=false;
+  v_is_owner boolean:=false;
+  v_rows jsonb;
 BEGIN
- IF coalesce(p_token,'')<>'' THEN
-  hsh:=encode(extensions.digest(convert_to(p_token,'UTF8'),'sha256'),'hex');
-  SELECT true INTO ok FROM public.pz_lobby_members WHERE token_hash=hsh AND court_code=c AND room_code=r AND left_at IS NULL AND last_seen>now()-interval '3 minutes'
-    AND EXISTS(SELECT 1 FROM public.guest_sessions g WHERE g.id=session_id AND g.status='active' AND g.expires_at>now() AND g.court_code=c AND g.room_code=r);
- ELSIF coalesce(p_owner,'')<>'' THEN
-  -- Reuse the owner validator so email/PIN changes revoke lobby-read access too.
-  ok := public.pz_owner_token_court(p_owner)=c;
-  is_owner := coalesce(ok,false);
- END IF;
- IF NOT coalesce(ok,false) THEN RETURN jsonb_build_object('status','unauthorized'); END IF;
- SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'phone',CASE WHEN is_owner OR token_hash=hsh THEN phone ELSE '' END,'name',display_name,'ready',ready,'online',last_seen>now()-interval '60 seconds') ORDER BY joined_at),'[]'::jsonb)
- INTO rowsj FROM public.pz_lobby_members WHERE court_code=c AND room_code=r AND left_at IS NULL;
- RETURN rowsj;
-END;$f$;
-
-CREATE OR REPLACE FUNCTION public.pz_lobby_ping(p_token text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
-DECLARE hsh text; m public.pz_lobby_members%ROWTYPE;
-BEGIN
- hsh:=encode(extensions.digest(convert_to(coalesce(p_token,''),'UTF8'),'sha256'),'hex');
- SELECT * INTO m FROM public.pz_lobby_members WHERE token_hash=hsh AND left_at IS NULL FOR UPDATE;
- IF NOT FOUND THEN RETURN jsonb_build_object('status','gone'); END IF;
- IF NOT EXISTS(SELECT 1 FROM public.guest_sessions g WHERE g.id=m.session_id AND g.status='active' AND g.expires_at>now() AND g.court_code=m.court_code AND g.room_code=m.room_code) THEN
-  UPDATE public.pz_lobby_members SET left_at=now() WHERE id=m.id; RETURN jsonb_build_object('status','gone'); END IF;
- UPDATE public.pz_lobby_members SET last_seen=now() WHERE id=m.id;
- RETURN jsonb_build_object('status','ok','ready',m.ready);
-END;$f$;
-
-CREATE OR REPLACE FUNCTION public.pz_lobby_leave(p_token text)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
-DECLARE hsh text;
-BEGIN hsh:=encode(extensions.digest(convert_to(coalesce(p_token,''),'UTF8'),'sha256'),'hex');
- UPDATE public.pz_lobby_members SET left_at=now(),ready=false WHERE token_hash=hsh AND left_at IS NULL;
- RETURN jsonb_build_object('status','ok'); END;$f$;
-
-CREATE OR REPLACE FUNCTION public.pz_lobby_ready(p_token text,p_ready boolean)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
-DECLARE hsh text; mid uuid;
-BEGIN hsh:=encode(extensions.digest(convert_to(coalesce(p_token,''),'UTF8'),'sha256'),'hex');
- UPDATE public.pz_lobby_members m SET ready=coalesce(p_ready,false),last_seen=now() WHERE m.token_hash=hsh AND m.left_at IS NULL
- AND EXISTS(SELECT 1 FROM public.guest_sessions g WHERE g.id=m.session_id AND g.status='active' AND g.expires_at>now() AND g.court_code=m.court_code AND g.room_code=m.room_code) RETURNING m.id INTO mid;
- IF mid IS NULL THEN RETURN jsonb_build_object('status','gone'); END IF; RETURN jsonb_build_object('status','ok'); END;$f$;
-
-CREATE OR REPLACE FUNCTION public.pz_room_send(p_token text,p_event text,p_payload jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
-DECLARE hsh text; m public.pz_lobby_members%ROWTYPE; pay jsonb;
-BEGIN
- IF p_event NOT IN('chat','rtc') OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object' THEN RETURN jsonb_build_object('status','invalid'); END IF;
- hsh:=encode(extensions.digest(convert_to(coalesce(p_token,''),'UTF8'),'sha256'),'hex');
- SELECT * INTO m FROM public.pz_lobby_members WHERE token_hash=hsh AND left_at IS NULL AND last_seen>now()-interval '3 minutes';
- IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.guest_sessions g WHERE g.id=m.session_id AND g.status='active' AND g.expires_at>now() AND g.court_code=m.court_code AND g.room_code=m.room_code) THEN RETURN jsonb_build_object('status','gone'); END IF;
- IF EXISTS(SELECT 1 FROM public.pz_lobby_mutes WHERE court_code=m.court_code AND room_code=m.room_code AND member_id=m.id AND muted) THEN RETURN jsonb_build_object('status','muted'); END IF;
- IF p_event='chat' THEN
-  IF p_payload->>'kind'='voice' AND length(coalesce(p_payload->>'audio','')) BETWEEN 1 AND 500000 AND coalesce(p_payload->>'audio','') LIKE 'data:audio/%' THEN
-   pay:=jsonb_build_object('from',m.id,'name',left(m.display_name,60),'audio',p_payload->>'audio','kind','voice');
-  ELSE
-   pay:=jsonb_build_object('from',m.id,'name',left(m.display_name,60),'text',left(coalesce(p_payload->>'text',''),500),'kind','text');
+  IF coalesce(p_token,'')<>'' THEN
+    v_token_hash:=encode(extensions.digest(convert_to(p_token,'UTF8'),'sha256'),'hex');
+    SELECT EXISTS(
+      SELECT 1 FROM public.pz_lobby_members AS member_row
+      WHERE member_row.token_hash=v_token_hash
+        AND member_row.court_code=v_court AND member_row.room_code=v_room
+        AND member_row.left_at IS NULL
+        AND member_row.last_seen>now()-interval '3 minutes'
+        AND EXISTS(
+          SELECT 1 FROM public.guest_sessions AS guest_session
+          WHERE guest_session.id=member_row.session_id
+            AND guest_session.status='active' AND guest_session.expires_at>now()
+            AND guest_session.court_code=v_court AND guest_session.room_code=v_room
+        )
+    ) INTO v_authorized;
+  ELSIF coalesce(p_owner,'')<>'' THEN
+    v_authorized:=public.pz_owner_token_court(p_owner)=v_court;
+    v_is_owner:=coalesce(v_authorized,false);
   END IF;
- ELSE pay:=p_payload||jsonb_build_object('from',m.id,'name',left(m.display_name,60)); END IF;
- INSERT INTO public.pz_room_events(court_code,room_code,member_id,event_type,payload) VALUES(m.court_code,m.room_code,m.id,p_event,pay);
- UPDATE public.pz_lobby_members SET last_seen=now() WHERE id=m.id; RETURN jsonb_build_object('status','ok');
-END;$f$;
 
-CREATE OR REPLACE FUNCTION public.pz_room_pull(p_token text,p_after bigint DEFAULT 0)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
-DECLARE hsh text; m public.pz_lobby_members%ROWTYPE; ev jsonb; mu jsonb; cur bigint;
-BEGIN
- hsh:=encode(extensions.digest(convert_to(coalesce(p_token,''),'UTF8'),'sha256'),'hex');
- SELECT * INTO m FROM public.pz_lobby_members WHERE token_hash=hsh AND left_at IS NULL AND last_seen>now()-interval '3 minutes';
- IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.guest_sessions g WHERE g.id=m.session_id AND g.status='active' AND g.expires_at>now() AND g.court_code=m.court_code AND g.room_code=m.room_code) THEN
-  RETURN jsonb_build_object('status','gone','cursor',coalesce(p_after,0),'muted','[]'::jsonb,'events','[]'::jsonb); END IF;
- SELECT coalesce(jsonb_agg(member_id::text),'[]'::jsonb) INTO mu FROM public.pz_lobby_mutes WHERE court_code=m.court_code AND room_code=m.room_code AND muted;
- SELECT coalesce(max(id),coalesce(p_after,0)) INTO cur FROM public.pz_room_events WHERE court_code=m.court_code AND room_code=m.room_code;
- SELECT coalesce(jsonb_agg(jsonb_build_object('event',event_type,'payload',payload) ORDER BY id),'[]'::jsonb) INTO ev FROM public.pz_room_events
-  WHERE court_code=m.court_code AND room_code=m.room_code AND id>coalesce(p_after,0);
- UPDATE public.pz_lobby_members SET last_seen=now() WHERE id=m.id;
- RETURN jsonb_build_object('status','ok','cursor',cur,'muted',mu,'events',ev);
-END;$f$;
+  IF NOT coalesce(v_authorized,false) THEN
+    RETURN jsonb_build_object('status','unauthorized');
+  END IF;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id',member_row.id,
+    'phone',CASE WHEN v_is_owner OR member_row.token_hash=v_token_hash THEN member_row.phone ELSE '' END,
+    'name',member_row.display_name,
+    'ready',member_row.ready,
+    'online',member_row.last_seen>now()-interval '60 seconds'
+  ) ORDER BY member_row.joined_at),'[]'::jsonb)
+  INTO v_rows
+  FROM public.pz_lobby_members AS member_row
+  WHERE member_row.court_code=v_court AND member_row.room_code=v_room AND member_row.left_at IS NULL;
+
+  RETURN v_rows;
+END;
+$f$;
 
 REVOKE ALL ON FUNCTION public.pz_lobby_join(text,text,text,text,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.pz_lobby_list(text,text,text,text) FROM PUBLIC;

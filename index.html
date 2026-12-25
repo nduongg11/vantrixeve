@@ -2319,6 +2319,19 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
             const mt = MATCH_TYPES[normMatchType(t)];
             return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${mt.cls}">${mt.label}</span>`;
         }
+        // DUPR chỉ hiển thị, không can thiệp tính điểm hoặc thuật toán ghép trận.
+        function duprPlayerNameHtml(player, matchOrMode = 'both') {
+            if (window.PZDuprDisplay?.playerNameHtml) return window.PZDuprDisplay.playerNameHtml(player, matchOrMode);
+            return esc(player?.name || 'VĐV');
+        }
+        function duprTeamNameHtml(ids, matchOrMode = 'both') {
+            if (window.PZDuprDisplay?.teamNameHtml) return window.PZDuprDisplay.teamNameHtml(ids, state.players || [], matchOrMode);
+            return (ids || []).map(id => esc(getPlayer(id)?.name || '?')).join(' &amp; ');
+        }
+        function duprOptionLabel(player, mode) {
+            const rating = window.PZDuprDisplay?.ratingText?.(player, mode);
+            return `${player?.name || 'VĐV'} · ${rating || (mode === 'singles' ? 'ĐƠN —' : 'ĐÔI —')}`;
+        }
         function detectMatchTypeFromPlayers(players) {
             const arr = (players || []).filter(Boolean);
             if (arr.length !== 4) return 'OPEN';
@@ -2558,6 +2571,32 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
                 createdAt: num(pr && pr.createdAt)
             }));
             ['rooms', 'players', 'matches', 'logs', 'courts', 'waterProducts', 'auditLogs', 'shifts'].forEach(k => { if (!Array.isArray(st[k])) st[k] = []; });
+            ['duprEvents', 'duprAuditLog', 'duprProcessedMatchIds'].forEach(k => { if (!Array.isArray(st[k])) st[k] = []; });
+            // Give historical DUPR entries stable ids before 3-way sync. This lets
+            // concurrent devices merge the same match event instead of replacing
+            // whole unkeyed history arrays.
+            st.players.forEach(player => {
+                if (!Array.isArray(player.duprHistory)) player.duprHistory = [];
+                player.duprHistory.forEach((entry, index) => {
+                    if (!entry || typeof entry !== 'object') return;
+                    const matchId = String(entry.matchId || entry.match_id || '').trim();
+                    if (!entry.id) entry.id = matchId
+                        ? `dupr:${matchId}:${String(player.id || "legacy")}`
+                        : `dupr-legacy:${player.id}:${index}`;
+                });
+            });
+            st.duprEvents.forEach((entry, index) => {
+                if (entry && typeof entry === 'object' && !entry.id) {
+                    const matchId = String(entry.match_id || entry.matchId || '').trim();
+                    entry.id = matchId ? `dupr-event:${matchId}` : `dupr-event-legacy:${index}`;
+                }
+            });
+            st.duprAuditLog.forEach((entry, index) => {
+                if (entry && typeof entry === 'object' && !entry.id) {
+                    const matchId = String(entry.match_id || entry.matchId || '').trim();
+                    entry.id = matchId ? `dupr-audit:${matchId}` : `dupr-audit-legacy:${index}`;
+                }
+            });
 
             st.rooms.forEach(r => {
                 r.id = cid(r.id); r.ticketPrice = num(r.ticketPrice); r.maxSlots = num(r.maxSlots, 16); r.defaultBet = num(r.defaultBet, 2);
@@ -3483,7 +3522,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
             document.getElementById('rdSlotsCount').textContent = `${approved.length}/${r.maxSlots}`;
             document.getElementById('rdPlayersList').innerHTML = approved.map(p => `
                 <div class="p-3 rounded-xl bg-[#142238] border border-[#40516a] flex justify-between items-center">
-                    <div><p class="font-semibold text-sm text-white">${esc(p.name)}</p><p class="text-[11px] text-slate-400">${esc(p.level)} • ${p.playedCount || 0} trận • +${p.won}/-${p.lost}</p></div>
+                    <div><p class="font-semibold text-sm text-white">${duprPlayerNameHtml(p, 'both')}</p><p class="text-[11px] text-slate-400">${esc(p.level)} • ${p.playedCount || 0} trận • +${p.won}/-${p.lost}</p></div>
                     <div class="flex gap-1 shrink-0"><button onclick="openCheckinModal('${p.id}')" class="px-2 py-1 rounded bg-[#1877F2]/20 text-[#60a5fa] text-xs font-bold">📸</button>${isGuest() ? '' : `<button onclick="kickPlayer('${esc(p.id)}')" title="Kick khách khỏi phòng" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-xs font-bold">🚫 Kick</button>`}</div>
                 </div>`).join('');
 
@@ -3492,7 +3531,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
             document.getElementById('rdMatchesList').innerHTML = matches.length === 0 ? '<div class="pz-card p-5 text-xs text-slate-400 col-span-2">Chưa có trận đang đánh.</div>' : matches.map(m => `
                 <div class="pz-card p-4 border-t-4 border-t-emerald-400 space-y-2">
                     <div class="flex justify-between items-center gap-2"><div class="flex items-center gap-1.5 min-w-0"><span class="font-bold text-white truncate">${esc(m.courtName)}</span>${matchTypeBadge(m.matchType)}</div><span class="live-timer font-mono text-xs text-emerald-300 shrink-0" data-start="${m.startedAt}">${fmtElapsed(m.startedAt)}</span></div>
-                    <p class="text-xs text-white text-center font-bold">${m.teamA.map(id => esc(getPlayer(id)?.name || '?')).join(' & ')} VS ${m.teamB.map(id => esc(getPlayer(id)?.name || '?')).join(' & ')}</p>
+                    <p class="text-xs text-white text-center font-bold">${duprTeamNameHtml(m.teamA, m)} <span class="text-slate-500 font-normal">VS</span> ${duprTeamNameHtml(m.teamB, m)}</p>
                     ${matchBetControl(m, isGuest())}
                     ${m.reportedDone && !isGuest() ? '<p class="text-[11px] text-center text-[#22d3ee] font-bold">🔔 Khách báo đã xong trận</p>' : ''}
                     ${isGuest() ? scoreBlock(m) : scoreBlock(m) + ownerMatchControls(m)}
@@ -3805,6 +3844,10 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
         }
         function autoPairMatch(roomIdArg, silent) {
             if (guardAdmin()) return;
+            if (state.settings?.serverAutoDispatch === true) {
+                if (!silent) toast('Hệ thống đang ghép trận tự động trên máy chủ; không tạo trận thủ công trùng lượt chờ.', 'info');
+                return;
+            }
             const r = getRoom(typeof roomIdArg === 'string' ? roomIdArg : selectedRoomId); if (!r) return;
             const say = (m, t) => { if (!silent) toast(m, t); };
             const pool = getSmartQueue(r);   // chỉ người đã sẵn sàng
@@ -3844,6 +3887,20 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
             const mt = courtMatchType(r, court);
             const sel = document.getElementById('mmMatchType'); if (sel) sel.value = mt;
             updateManualMatchSlots();
+            refreshManualMatchPlayerOptions();
+        }
+        function refreshManualMatchPlayerOptions() {
+            const mode = isSinglesType(document.getElementById('mmMatchType')?.value) ? 'singles' : 'doubles';
+            const busyIds = busyPlayerIds();
+            const candidates = state.players.filter(player => player.roomId === selectedRoomId && player.approved !== false && !busyIds.has(player.id));
+            ['mmA1', 'mmA2', 'mmB1', 'mmB2'].forEach((id, index) => {
+                const select = document.getElementById(id);
+                if (!select) return;
+                const previous = select.value;
+                select.innerHTML = candidates.map(player => `<option value="${esc(player.id)}">${esc(duprOptionLabel(player, mode))}</option>`).join('');
+                if (candidates.some(player => String(player.id) === String(previous))) select.value = previous;
+                else if (candidates.length) select.selectedIndex = Math.min(index, candidates.length - 1);
+            });
         }
         function updateManualMatchSlots() {
             const singles = isSinglesType(document.getElementById('mmMatchType')?.value);
@@ -3866,7 +3923,8 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
             if (mtEl) { const court0 = freeCourtFor(r) || courtsOfRoom(r)[0]; mtEl.value = courtMatchType(r,court0); }
             const required = isSinglesType(mtEl?.value) ? 2 : 4;
             if (list.length < required) { toast(`Cần ít nhất ${required} người đang rảnh cho trận ${required === 2 ? 'đơn' : 'đôi'}!`, 'error'); return; }
-            const opts = list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+            const currentMode = isSinglesType(mtEl?.value) ? 'singles' : 'doubles';
+            const opts = list.map(p => `<option value="${esc(p.id)}">${esc(duprOptionLabel(p, currentMode))}</option>`).join('');
             ['mmA1', 'mmA2', 'mmB1', 'mmB2'].forEach((id, i) => {
                 const el = document.getElementById(id);
                 el.innerHTML = opts;
@@ -3960,23 +4018,30 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
             const teamBet = m.betEnabled !== false && m.betQty > 0 ? num(m.betQty) : 0;
             const bet = isSinglesType(m.matchType) ? teamBet : teamBet / 2;
             const now = Date.now();
+            let duprUpdateRes;
+            try {
+                duprUpdateRes = applyPeakZoneDuprMatch(m, finalScore, now);
+            } catch (duprError) {
+                console.error('[PeakZone DUPR] Không thể ghi nhận DUPR cho trận', m.id, duprError);
+                toast('Chưa ghi nhận kết quả: DUPR Engine gặp lỗi. Trận vẫn được giữ để thử lại.', 'error');
+                return;
+            }
             const rkW = winIds.map(getPlayer).filter(Boolean).map(rankRef), rkL = loseIds.map(getPlayer).filter(Boolean).map(rankRef), rkDay = dayKeyOf(now);
             winIds.forEach(pid => { const p = getPlayer(pid); if (p) { p.won += bet; p.lastFinishedAt = now; } });
             loseIds.forEach(pid => { const p = getPlayer(pid); if (p) { p.lost += bet; p.lastFinishedAt = now; } });
-            const winPsForDupr = winIds.map(getPlayer).filter(Boolean);
-            const losePsForDupr = loseIds.map(getPlayer).filter(Boolean);
-            const duprUpdateRes = applyDuprMatchUpdate(winPsForDupr, losePsForDupr, normMatchType(m.matchType));
-            if (duprUpdateRes.deltaW === 0) {
-                toast(`⚖️ DUPR (${duprUpdateRes.mode === 'singles' ? 'Đơn' : 'Đôi'}): ${duprUpdateRes.reason}`, 'info');
-            } else {
-                toast(`📈 DUPR (${duprUpdateRes.mode === 'singles' ? 'Đơn' : 'Đôi'}): +${duprUpdateRes.deltaW.toFixed(3)} / ${duprUpdateRes.deltaL.toFixed(3)}`, 'success');
+            if (duprUpdateRes.status === 'applied') {
+                toast(`📈 DUPR ${duprUpdateRes.mode === 'singles' ? 'Đơn' : 'Đôi'}: TB đội thắng ${duprUpdateRes.deltaW >= 0 ? '+' : ''}${duprUpdateRes.deltaW.toFixed(3)} / đội thua ${duprUpdateRes.deltaL.toFixed(3)}`, 'success');
+            } else if (duprUpdateRes.status === 'pending_score') {
+                toast('⚖️ Kết quả trận đã ghi nhận; DUPR chờ tỷ số chính xác để tính hệ số M.', 'info');
+            } else if (duprUpdateRes.status === 'duplicate') {
+                toast('Trận này đã được tính DUPR trước đó; không cộng/trừ điểm lần hai.', 'info');
             }
             const nm = ids => ids.map(pid => getPlayer(pid)?.name || '?');
             const rmObj = getRoom(m.roomId);
             const facId = rmObj?.facilityId || state.settings.facilities?.[0]?.id || 'fac_main';
             const sesId = m.sessionId || (rmObj?.sessionLabel ? 'ses_' + m.roomId + '_' + rkDay + '_' + nameKey(rmObj.sessionLabel).slice(2, 18) : 'ses_' + m.roomId + '_' + rkDay);
             const mType = normMatchType(m.matchType);
-            pushLog({ id: 'lm_' + m.id, kind: 'match', matchId: m.id, matchType: mType, roomId: m.roomId, facilityId: facId, sessionId: sesId, sessionLabel: rmObj?.sessionLabel || '', winTeam: w, time: nowTime(), ts: now, winIds: [...winIds], loseIds: [...loseIds], winNames: nm(winIds), loseNames: nm(loseIds), qty: bet, courtName: m.courtName, score: finalScore, match: JSON.parse(JSON.stringify(m)), undone: false, cancelled: false, status: 'completed', day: rkDay, rk: { w: rkW, l: rkL }, duprMode: duprUpdateRes.mode, duprDeltas: duprUpdateRes.deltas || {} });
+            pushLog({ id: 'lm_' + m.id, kind: 'match', matchId: m.id, matchType: mType, roomId: m.roomId, facilityId: facId, sessionId: sesId, sessionLabel: rmObj?.sessionLabel || '', winTeam: w, time: nowTime(), ts: now, winIds: [...winIds], loseIds: [...loseIds], winNames: nm(winIds), loseNames: nm(loseIds), qty: bet, courtName: m.courtName, score: finalScore, match: JSON.parse(JSON.stringify(m)), undone: false, cancelled: false, status: 'completed', day: rkDay, rk: { w: rkW, l: rkL }, duprMode: duprUpdateRes.mode, duprDeltas: duprUpdateRes.deltas || {}, duprStatus: duprUpdateRes.status || 'pending_score', duprAlgorithmVersion: window.PeakZoneDuprEngine?.VERSION || '', duprEventId: duprUpdateRes.event?.match_id || null });
             state.matches = state.matches.filter(x => x.id !== id);
             saveState(); renderAll();
             const room = getRoom(m.roomId);
@@ -4810,7 +4875,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
 
         function openTvModal() { renderTvModal(); document.getElementById('tvModal').classList.remove('hidden'); }
         function renderTvModal() {
-            document.getElementById('tvMatches').innerHTML = state.matches.map(m => `<div class="pz-card p-4"><p class="font-bold text-[#2dd4bf]">${esc(m.courtName)}</p><p class="text-white font-bold mt-2">${m.teamA.map(id => esc(getPlayer(id)?.name || '?')).join(' & ')} VS ${m.teamB.map(id => esc(getPlayer(id)?.name || '?')).join(' & ')}</p></div>`).join('') || '<p class="text-slate-400">Chưa có trận.</p>';
+            document.getElementById('tvMatches').innerHTML = state.matches.map(m => `<div class="pz-card p-4"><p class="font-bold text-[#2dd4bf]">${esc(m.courtName)}</p><p class="text-white font-bold mt-2">${duprTeamNameHtml(m.teamA, m)} <span class="text-slate-500 font-normal">VS</span> ${duprTeamNameHtml(m.teamB, m)}</p></div>`).join('') || '<p class="text-slate-400">Chưa có trận.</p>';
             document.getElementById('tvLeaderboard').innerHTML = [...state.players].filter(p => p.approved !== false).sort((a, b) => b.won - a.won).slice(0, 5).map((p, i) => `<div class="flex justify-between p-2 rounded bg-[#142238]"><span>#${i + 1} ${esc(p.name)}</span><b class="text-[#2dd4bf]">+${p.won}c</b></div>`).join('');
         }
 
@@ -6223,7 +6288,8 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
             const isSingles = mode === 'singles' || mode === 'S';
             const raw = isSingles ? p?.duprSingles : p?.duprDoubles;
             if (Number.isFinite(Number(raw)) && Number(raw) >= 2.0 && Number(raw) <= 8.0) return Number(raw);
-            if (Number.isFinite(Number(p?.dupr)) && Number(p.dupr) >= 1.5 && Number(p.dupr) <= 8.0) return Number(p.dupr);
+            // Legacy `dupr` is the historical doubles value only; never reuse it for singles.
+            if (!isSingles && Number.isFinite(Number(p?.dupr)) && Number(p.dupr) >= 1.5 && Number(p.dupr) <= 8.0) return Number(p.dupr);
             const gender = String(p?.gender || p?.sex || '').trim().toLowerCase();
             if (['f', 'female', 'woman', 'women', 'nu', 'nữ', '2'].includes(gender)) return 2.0;
             return 2.5;
@@ -6237,91 +6303,107 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
         }
 
         // Thuật toán tính điểm DUPR hiện hành (Tách riêng Đơn/Đôi + Quy tắc chênh 0.625 + Reliability Score + Lịch sử biến động)
-        function applyDuprMatchUpdate(winPlayers, losePlayers, matchType) {
-            const mode = (isSinglesType(matchType) || (winPlayers.length === 1 && losePlayers.length === 1)) ? 'singles' : 'doubles';
-            const field = mode === 'singles' ? 'duprSingles' : 'duprDoubles';
-            const relField = mode === 'singles' ? 'duprSinglesMatches' : 'duprDoublesMatches';
-
-            const avg = arr => arr.reduce((s, p) => s + effectiveDupr(p, mode), 0) / Math.max(1, arr.length);
-            const wAvg = avg(winPlayers);
-            const lAvg = avg(losePlayers);
-            const diff = wAvg - lAvg;
-
-            // Quy tắc DUPR hiện hành: Chênh >= 0.625 và đội mạnh thắng -> giữ nguyên điểm (0.000)
-            if (diff >= 0.625) {
-                return {
-                    mode,
-                    diff: Number(diff.toFixed(3)),
-                    deltaW: 0,
-                    deltaL: 0,
-                    reason: 'Chênh ≥ 0.625 (Đội mạnh thắng) — giữ nguyên 0.000 điểm'
-                };
-            }
-
-            // Hệ số biến động (K) dựa trên số trận / độ tin cậy (Reliability Score)
-            const calcK = (p) => {
-                const played = num(p[relField], p.playedCount || 0);
-                if (played < 5) return 0.16;   // Độ tin cậy thấp (< 40%)
-                if (played < 15) return 0.10;  // Trung bình (40% - 75%)
-                return 0.05;                   // Cao (> 75%)
-            };
-
-            const expectedW = 1 / (1 + Math.pow(10, (lAvg - wAvg) / 0.625));
-            const upsetBonus = diff <= -0.625 ? 1.5 : 1.0;
-
-            let lastDeltaW = 0, lastDeltaL = 0;
-            const deltas = {};
-            const today = dayKeyOf(Date.now());
-            const tNow = nowTime();
-            const gStore = loadGlobalAthletesStore();
-
-            const recordHist = (p, newVal, delta, isWin) => {
-                const k = playerKey(p);
-                if (!gStore[k]) gStore[k] = syncGlobalAthleteProfile(p);
-                deltas[p.id] = delta;
-                if (gStore[k]) {
-                    gStore[k].duprHistory = Array.isArray(gStore[k].duprHistory) ? gStore[k].duprHistory : [];
-                    gStore[k].duprHistory.push({
-                        day: today,
-                        time: tNow,
-                        dupr: newVal,
-                        delta,
-                        mode,
-                        note: `${isWin ? 'Thắng' : 'Thua'} ${mode === 'singles' ? 'Đơn' : 'Đôi'} (Lệch ${diff >= 0 ? '+' : ''}${diff.toFixed(2)})`
-                    });
-                    if (gStore[k].duprHistory.length > 40) gStore[k].duprHistory.shift();
-                    if (mode === 'doubles') gStore[k].dupr = newVal;
+        function applyPeakZoneDuprMatch(match, finalScore, playedAt) {
+            const mode = isSinglesType(match.matchType) ? 'singles' : 'doubles';
+            if (!finalScore) return { status: 'pending_score', mode, reason: 'Chưa có tỷ số chính xác; chưa thể tính hệ số M.', deltas: {} };
+            const bridge = window.PeakZoneDuprMatchBridge;
+            const engine = window.PeakZoneDuprEngine;
+            if (!bridge || !engine) throw new Error('Không tải được PEAKZONE DUPR Engine hoặc Match Bridge.');
+            state.duprProcessedMatchIds = Array.isArray(state.duprProcessedMatchIds) ? state.duprProcessedMatchIds : [];
+            state.duprEvents = Array.isArray(state.duprEvents) ? state.duprEvents : [];
+            state.duprAuditLog = Array.isArray(state.duprAuditLog) ? state.duprAuditLog : [];
+            let applied;
+            try {
+                applied = bridge.applyMatch(engine, state.players, match, finalScore, {
+                    processedMatchIds: state.duprProcessedMatchIds,
+                    playedAt: new Date(playedAt || Date.now()).toISOString()
+                });
+            } catch (engineError) {
+                if (engineError?.code === 'DUPLICATE_MATCH') {
+                    return { status: 'duplicate', mode, reason: engineError.message, deltas: {} };
                 }
+                throw engineError;
+            }
+            if (applied.status !== 'applied') return applied;
+
+            const updatedById = new Map(applied.players.map(p => [String(p.id), p]));
+            state.players.forEach(player => {
+                const updated = updatedById.get(String(player.id));
+                if (updated) Object.assign(player, updated);
+            });
+
+            const matchId = String(match.id);
+            if (!state.duprProcessedMatchIds.includes(matchId)) state.duprProcessedMatchIds.push(matchId);
+            const event = {
+                ...applied.event,
+                id: `dupr-event:${matchId}`,
+                room_id: match.roomId,
+                court_name: match.courtName || '',
+                match_type: normMatchType(match.matchType),
+                source: 'xeve'
             };
+            state.duprEvents.push(event);
+            state.duprAuditLog.push({ ...applied.audit, id: `dupr-audit:${matchId}` });
+            if (state.duprEvents.length > 5000) state.duprEvents.splice(0, state.duprEvents.length - 5000);
+            if (state.duprAuditLog.length > 5000) state.duprAuditLog.splice(0, state.duprAuditLog.length - 5000);
 
-            winPlayers.forEach(p => {
-                const cur = effectiveDupr(p, mode);
-                const delta = Math.round(calcK(p) * (1 - expectedW) * upsetBonus * 1000) / 1000;
-                const nextVal = Math.min(8.0, Math.max(2.0, Math.round((cur + delta) * 1000) / 1000));
-                p[field] = nextVal;
-                p[relField] = num(p[relField], 0) + 1;
-                if (mode === 'doubles') p.dupr = nextVal;
-                recordHist(p, nextVal, delta, true);
-                lastDeltaW = delta;
-            });
-
-            losePlayers.forEach(p => {
-                const cur = effectiveDupr(p, mode);
-                const delta = Math.round(calcK(p) * (0 - (1 - expectedW)) * upsetBonus * 1000) / 1000;
-                const nextVal = Math.min(8.0, Math.max(2.0, Math.round((cur + delta) * 1000) / 1000));
-                p[field] = nextVal;
-                p[relField] = num(p[relField], 0) + 1;
-                if (mode === 'doubles') p.dupr = nextVal;
-                recordHist(p, nextVal, delta, false);
-                lastDeltaL = delta;
-            });
-
+            // Persist exact per-match deltas into the athlete profile history.
+            // The old profile helper rounded at 0.1 and ignored changes < 0.05;
+            // the engine's 0.001 precision must be preserved instead.
+            const gStore = loadGlobalAthletesStore();
+            const when = new Date(applied.event.played_at);
+            const day = dayKeyOf(when.getTime());
+            const time = when.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+            const venueLabel = `${state.settings.courtCode || 'PZ'} • ${state.settings.venueName || 'Cụm sân'}`;
+            for (const change of applied.calculation.playerUpdates) {
+                const player = state.players.find(p => String(p.id) === String(change.playerId));
+                if (!player) continue;
+                const key = playerKey(player);
+                const profile = gStore[key] || {
+                    profileCode: athleteProfileCode(key), key, name: player.name || 'Vận động viên',
+                    phone: player.phone || '', level: player.level || 'Trung Bình',
+                    dupr: Number(player.duprDoubles ?? player.dupr ?? 2.5),
+                    duprHistory: [], venuesVisited: [], updatedAt: Date.now()
+                };
+                profile.name = player.name || profile.name;
+                profile.phone = player.phone || profile.phone || '';
+                profile.level = player.level || profile.level || 'Trung Bình';
+                if (player.duprSingles !== undefined) profile.duprSingles = player.duprSingles;
+                if (player.duprDoubles !== undefined) profile.duprDoubles = player.duprDoubles;
+                if (mode === 'doubles') profile.dupr = player.duprDoubles;
+                else if (profile.dupr === undefined && player.dupr !== undefined) profile.dupr = player.dupr;
+                profile.duprHistory = Array.isArray(profile.duprHistory) ? profile.duprHistory : [];
+                if (!profile.duprHistory.some(item => String(item.matchId || item.match_id || '') === matchId)) {
+                    profile.duprHistory.push({
+                        id: `dupr:${matchId}:${change.playerId}`,
+                        matchId, source: 'xeve', mode, day, time,
+                        dupr: change.ratingAfter, delta: change.delta,
+                        ratingBefore: change.ratingBefore, ratingAfter: change.ratingAfter,
+                        k: change.k, expectedWinProbability: change.expectedWinProbability,
+                        marginMultiplier: applied.calculation.marginMultiplier,
+                        score: { ...applied.calculation.score },
+                        algorithmVersion: engine.VERSION,
+                        note: `${change.result === 'win' ? 'Thắng' : 'Thua'} ${mode === 'singles' ? 'đơn' : 'đôi'} ${applied.calculation.score.a}-${applied.calculation.score.b}`
+                    });
+                }
+                const venues = new Set([...(profile.venuesVisited || []), venueLabel]);
+                profile.venuesVisited = [...venues];
+                profile.updatedAt = Date.now();
+                gStore[key] = profile;
+            }
             saveGlobalAthletesStore(gStore);
 
-            const reason = diff <= -0.625
-                ? 'Đội yếu lội ngược dòng (chênh ≥ 0.625) — thưởng điểm cao'
-                : 'Tính theo kết quả thắng/thua & độ tin cậy (chênh < 0.625)';
-            return { mode, diff: Number(diff.toFixed(3)), deltaW: lastDeltaW, deltaL: lastDeltaL, reason, deltas };
+            const winnerSide = applied.calculation.winner;
+            const winners = applied.calculation.playerUpdates.filter(item => item.side === winnerSide);
+            const losers = applied.calculation.playerUpdates.filter(item => item.side !== winnerSide);
+            const average = list => list.length ? list.reduce((sum, item) => sum + item.delta, 0) / list.length : 0;
+            return {
+                status: 'applied', mode, event, audit: applied.audit,
+                deltas: Object.fromEntries(applied.calculation.playerUpdates.map(item => [item.playerId, item.delta])),
+                deltaW: average(winners), deltaL: average(losers),
+                calculation: applied.calculation,
+                reason: `PEAKZONE DUPR ${engine.VERSION}`
+            };
         }
         function updateRoomSmartConfig() {
             if (guardAdmin()) return;
@@ -8828,7 +8910,9 @@ function renderGuestHomeCard() {
     const allPlayers = Array.isArray(st.players) ? st.players : [];
     const pById = {}; allPlayers.forEach(p => { pById[p.id] = p; });
     const nameOf = id => (pById[id] && pById[id].name) || '?';
-    const teamName = ids => esc((ids || []).map(nameOf).join(' & '));
+    const teamName = (ids, matchOrMode = 'both') => window.PZDuprDisplay?.teamNameHtml
+        ? window.PZDuprDisplay.teamNameHtml(ids, allPlayers, matchOrMode)
+        : esc((ids || []).map(nameOf).join(' & '));
     const athletes = allPlayers.filter(p => p.approved !== false && inScope(p.roomId));
 
     // Hồ sơ của khách theo SĐT (ưu tiên đúng phòng)
@@ -8858,7 +8942,7 @@ function renderGuestHomeCard() {
     (st.matches || []).forEach(m => [...(m.teamA || []), ...(m.teamB || [])].forEach(id => busy.add(id)));
     const scoreStr = sc => (sc && Number.isFinite(Number(sc.a)) && Number.isFinite(Number(sc.b))) ? `${sc.a} - ${sc.b}` : '';
     const liveMatches = (st.matches || []).filter(m => inScope(m.roomId)).map(m => ({
-        id: m.id, raw: m, court: esc(m.courtName || '-'), teamA: teamName(m.teamA), teamB: teamName(m.teamB), score: scoreStr(m.score),
+        id: m.id, raw: m, court: esc(m.courtName || '-'), teamA: teamName(m.teamA, m), teamB: teamName(m.teamB, m), score: scoreStr(m.score),
         mine: !!(myAthlete && [...(m.teamA || []), ...(m.teamB || [])].includes(myAthlete.id))
     }));
     // Hàng chờ TRỰC TIẾP dùng đúng nguồn chung của hệ thống.
@@ -9042,7 +9126,7 @@ ${currentRoom.id ? `<p class="text-[11px] text-cyan-200 mt-1.5">🎟️ Vé <b>$
             </div>
             <div id="gGuestLobbyQueue" class="space-y-2 pt-2">
                 <div class="text-[11px] uppercase font-semibold text-amber-400">Đang chờ ra sân (${waitingPlayers.length})</div>
-                ${waitingPlayers.length ? '<div class="flex flex-wrap gap-1.5">' + waitingPlayers.map(p => `<span class="px-2.5 py-1 rounded-full text-xs bg-amber-500/10 border border-amber-500/30 text-amber-200 ${digitsOf(p.phone) === phoneDigits && phoneDigits ? 'font-bold ring-1 ring-amber-400' : ''}">${esc(p.name)}</span>`).join('') + '</div>' : '<div class="text-xs text-slate-500">Không có ai đang chờ.</div>'}
+                ${waitingPlayers.length ? '<div class="flex flex-wrap gap-1.5">' + waitingPlayers.map(p => `<span class="px-2.5 py-1 rounded-full text-xs bg-amber-500/10 border border-amber-500/30 text-amber-200 ${digitsOf(p.phone) === phoneDigits && phoneDigits ? 'font-bold ring-1 ring-amber-400' : ''}">${window.PZDuprDisplay?.playerNameHtml ? window.PZDuprDisplay.playerNameHtml(p, 'both') : esc(p.name)}</span>`).join('') + '</div>' : '<div class="text-xs text-slate-500">Không có ai đang chờ.</div>'}
             </div>
             <div class="space-y-2 pt-2">
                 <div class="text-[11px] uppercase font-semibold text-slate-400">Đã hoàn thành hôm nay (${doneMatches.length})</div>
@@ -12072,14 +12156,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 })();
 </script>
 <style>body.pz-guest-mode :is([onclick^="openAddPlayerModal"],[onclick="openManualMatchModal()"],[onclick="autoPairMatch()"]){display:none!important}</style>
+<script src="/assets/js/peakzone-dupr-engine.js?v=20261225-dupr-engine-v1-1-2-independent-singles"></script>
+<script src="/assets/js/peakzone-dupr-display.js?v=20261225-dupr-name-badges-01"></script>
+<script src="/assets/js/peakzone-dupr-match-bridge.js?v=20261225-dupr-stage4-tournament-atomic-01"></script>
 <script src="/assets/js/21-peakzone-games.js"></script>
 <script src="/assets/js/21-peakzone-game.js"></script>
-    <script src="/assets/js/22-peakzone-lobby.js?v=20261225-no-room-exit-buttons-01&rev=20261225-no-room-exit-buttons-01&fix=20261225-rejoin-stale-lobby-token-02&login=20261225-guest-login-active-session-fallback-01"></script>
+    <script src="/assets/js/22-peakzone-lobby.js?v=20261225-stage3-queue-session-01&rev=20261225-stage3-queue-session-01&fix=20261225-rejoin-stale-lobby-token-02&login=20261225-guest-login-active-session-fallback-01&dupr=20261225-dupr-name-badges-01"></script>
     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05&rev=20261225-boardroom-delete-palette-01"></script>
 <script src="/assets/js/17-push-notifications.js?v=20261225-private-push-member-id-01&fix=20261225-push-button-state-02&rev=20261225-push-button-state-02"></script>
 <script src="/assets/js/25-peakzone-community.js?v=20261225-feed-fast-dm-push-01"></script>
 <script src="/assets/js/26-peakzone-native-calls.js?v=20261225-native-bridge-register-cancel-02"></script>
-<script src="/assets/js/27-peakzone-tournaments.js?v=20261225-guest-athlete-profile-01&manualRoster=20261225-01&rev=20261225-guest-athlete-profile-01"></script>
+<script src="/assets/js/27-peakzone-tournaments.js?v=20261225-stage4-realtime-multidevice-04&rev=20261225-stage4-realtime-multidevice-04"></script>
 <script>
 /* Khách trong phòng được điều phối trận của chính phòng đó */
 (function(){
@@ -12105,14 +12192,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
     if(session?.role!=='guest' || !mine()) return toast('Bạn cần có lượt chơi trong phòng để sử dụng điều phối trận.','error');
     selectedRoomId=session.roomId;
     const box=document.createElement('div');box.style.cssText='position:fixed;inset:0;z-index:10030;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px';
-    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), names=ids=>esc((ids||[]).map(i=>getPlayer(i)?.name||'?').join(', '));
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+    const names=(ids,match)=>window.PZDuprDisplay?.teamNameHtml
+      ? window.PZDuprDisplay.teamNameHtml(ids,state.players||[],match)
+      : esc((ids||[]).map(i=>getPlayer(i)?.name||'?').join(', '));
     const btn=(act,id,t)=>`<button type="button" data-act="${act}" data-id="${esc(id||'')}" style="margin:3px;padding:8px 10px;border-radius:8px;background:#334155;color:#fff">${t}</button>`;
     const roomNow=state.rooms.find(r=>r.id===session.roomId);
     const autoDispatchOn=!!(roomNow&&roomNow.autoDispatch);
     box.innerHTML=`<div style="background:#142238;color:#fff;border-radius:16px;padding:16px;width:100%;max-width:360px;max-height:85vh;overflow:auto"><b>Điều phối trận</b>`
       +`<div data-auto-dispatch-status style="margin:10px 0;padding:9px;border-radius:9px;background:#0f172a;color:${autoDispatchOn?'#86efac':'#fbbf24'};font-size:12px;font-weight:700">🤖 Ghép tự động toàn phòng: ${autoDispatchOn?'ĐANG BẬT':'ĐANG TẮT'}</div>`
       +`<div>${btn('toggleDispatch','',autoDispatchOn?'⏸ Dừng ghép tự động':'▶ Bật ghép tự động')}${btn('auto','','⚡ Ghép ngay')}${btn('manual','','👥 Ghép thủ công')}</div>`
-      +state.matches.filter(m=>m.roomId===session.roomId).map(m=>`<div style="border-top:1px solid #334155;padding:8px 0">${esc(m.courtName)}: ${names(m.teamA)} <i>vs</i> ${names(m.teamB)}<div>${btn('A',m.id,'Đội A thắng')}${btn('B',m.id,'Đội B thắng')}${btn('move',m.id,'Chuyển sân')}${btn('cancel',m.id,'Hủy trận')}</div></div>`).join('')
+      +state.matches.filter(m=>m.roomId===session.roomId).map(m=>`<div style="border-top:1px solid #334155;padding:8px 0">${esc(m.courtName)}: ${names(m.teamA,m)} <i>vs</i> ${names(m.teamB,m)}<div>${btn('A',m.id,'Đội A thắng')}${btn('B',m.id,'Đội B thắng')}${btn('move',m.id,'Chuyển sân')}${btn('cancel',m.id,'Hủy trận')}</div></div>`).join('')
       +`<div>${btn('close','','Đóng')}</div></div>`;
     box.onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const {act,id}=b.dataset;
       if(act==='toggleDispatch'){
@@ -12246,6 +12336,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
   }, true);
 })();
 </script>
+<script src="/assets/js/28-peakzone-dupr-profile-dashboard.js?v=20261225-stage6-dupr-profile-responsive-02"></script>
 </body>
 </html>
 

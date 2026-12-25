@@ -17,6 +17,20 @@ const singles = (t: string) => ['S', 'MS', 'WS'].includes(t);
 const validType = (t: unknown) => ['OPEN', 'OD', 'S', 'MS', 'WS', 'MD', 'WD', 'XD'].includes(str(t)) ? str(t) : 'OD';
 const uid = () => `m_${Date.now().toString(36)}${crypto.randomUUID().replaceAll('-', '').slice(0, 8)}`;
 
+function stableHash64(value: string, seed = 14695981039346656037n) {
+  let hash = seed;
+  for (const byte of new TextEncoder().encode(value)) {
+    hash ^= BigInt(byte);
+    hash = BigInt.asUintN(64, hash * 1099511628211n);
+  }
+  return hash.toString(36);
+}
+function stableMatchId(courtCode: string, room: any, court: string, type: string, players: any[]) {
+  const members = players.map((p: any) => `${str(p.id)}:${num(p.playedCount)}:${str(p.queueSessionId || p.lobbyMemberId || digits(p.phone))}`).sort().join('|');
+  const source = `${str(courtCode).toUpperCase()}|${str(room.id)}|${str(court)}|${str(type)}|${members}`;
+  return `pz_${stableHash64(source)}${stableHash64(source, 7809847782465536322n)}`;
+}
+
 
 function effectiveDupr(p: any) {
   const raw = Number(p?.duprDoubles);
@@ -54,33 +68,52 @@ function syncLobbyPlayers(state: any, room: any, members: any[]) {
   const busy = new Set((state.matches || []).flatMap((m: any) => [...(m.teamA || []), ...(m.teamB || [])]));
   for (const e of members) {
     const phone = digits(e.phone);
-    if (!phone || !e.ready || room?.kicked?.[phone]) continue;
+    if (!phone) continue;
+    const kicked = !!room?.kicked?.[phone];
     let p = state.players.find((x: any) => x.roomId === room.id && digits(x.phone) === phone);
+    // A checked-in or paused member remains known to the room, but only ready=true
+    // creates/keeps an eligible queue player. Offline is metadata only.
+    if (!p && (!e.ready || kicked)) continue;
     if (!p) {
       const old = state.players.find((x: any) => digits(x.phone) === phone) || {};
       p = {
-        id: `p_lb_${room.id}_${phone}`, roomId: room.id, name: e.display_name || 'Khách', phone, lobbyMemberId: e.id,
+        id: `p_lb_${room.id}_${phone}`, roomId: room.id, name: e.display_name || 'Khách', phone,
+        lobbyMemberId: e.id, queueSessionId: e.queue_session_id || '',
+        queueStatus: e.queue_status || (e.ready ? 'active' : 'checked_in'),
+        lobbyOnline: !!e.online,
         level: old.level || 'Trung Bình', group: old.group || '', gender: old.gender || 'U',
-        ticketStartedAt: Date.now(), won: 0, lost: 0, redeemed: 0, playedCount: 0,
+        ticketStartedAt: (e.queue_started_at ? Date.parse(e.queue_started_at) : 0) || Date.now(), won: 0, lost: 0, redeemed: 0, playedCount: 0,
         approved: true, ticketPaid: false, ticketPaidAmt: 0, lostPaid: 0, waterPaidAmt: 0,
         redeemHistory: [], lastFinishedAt: 0, viaLobby: true,
       };
-      if (old.dupr !== undefined) p.dupr = old.dupr;
-      if (old.duprSingles !== undefined) p.duprSingles = old.duprSingles;
-      if (old.duprDoubles !== undefined) p.duprDoubles = old.duprDoubles;
+      for (const field of ['dupr', 'duprSingles', 'duprDoubles', 'duprSinglesMatches', 'duprDoublesMatches', 'duprHistory']) {
+        if (old[field] !== undefined) p[field] = structuredClone(old[field]);
+      }
       state.players.push(p); changed = true;
     } else {
       if (p.lobbyMemberId !== e.id) { p.lobbyMemberId = e.id; changed = true; }
+      if (p.queueSessionId !== (e.queue_session_id || '')) { p.queueSessionId = e.queue_session_id || ''; changed = true; }
+      const nextStatus = e.queue_status || (e.ready ? 'active' : 'checked_in');
+      if (p.queueStatus !== nextStatus) { p.queueStatus = nextStatus; changed = true; }
+      if (p.lobbyOnline !== !!e.online) { p.lobbyOnline = !!e.online; changed = true; }
+      if (e.queue_started_at) {
+        const startedAt = Date.parse(e.queue_started_at);
+        if (Number.isFinite(startedAt) && startedAt > 0 && p.ticketStartedAt !== startedAt) { p.ticketStartedAt = startedAt; changed = true; }
+      }
       if (!p.viaLobby || p.left) { p.viaLobby = true; p.left = false; delete p.manualReady; changed = true; }
     }
   }
-  const here = new Set(members.map((e: any) => digits(e.phone)));
+  // Membership rows remain present even when offline; only a genuinely absent
+  // member row or an explicit left_at is allowed to release a non-playing player.
+  const here = new Set(members.map((e: any) => digits(e.phone)).filter(Boolean));
   for (const p of state.players) {
-    if (p.roomId === room.id && p.viaLobby && !p.left && !here.has(digits(p.phone)) && !busy.has(p.id)) { p.left = true; changed = true; }
+    if (p.roomId === room.id && p.viaLobby && !p.left && !here.has(digits(p.phone)) && !busy.has(p.id)) {
+      p.left = true; changed = true;
+    }
   }
   return changed;
 }
-function autoMatchRoom(state: any, room: any) {
+function autoMatchRoom(state: any, room: any, courtCode: string) {
   if (room.lobbyAuto === undefined) { room.lobbyAuto = true; room.autoDispatch = true; }
   if (!room.autoDispatch) return 0;
   let made = 0;
@@ -112,14 +145,52 @@ function autoMatchRoom(state: any, room: any) {
       } else { teamA = [selected[0], selected[3]]; teamB = [selected[1], selected[2]]; }
     }
     if (!matchValid(type, teamA, teamB)) break;
+    const selectedPlayers = [...teamA, ...teamB];
+    const matchId = stableMatchId(courtCode, room, court, type, selectedPlayers);
+    // Same queue snapshot + same court must always produce the same match_id.
+    // This is a second idempotency layer behind the per-court lease and state revision.
+    if ((state.matches || []).some((m: any) => str(m.id) === matchId)) break;
     const bet = Math.max(0, num(room.defaultBet));
-    for (const p of [...teamA, ...teamB]) p.playedCount = num(p.playedCount) + 1;
-    state.matches.push({ id: uid(), roomId: room.id, courtName: court, matchType: type,
+    for (const p of selectedPlayers) p.playedCount = num(p.playedCount) + 1;
+    state.matches.push({ id: matchId, roomId: room.id, courtName: court, matchType: type,
+      source: 'xeve', queueSessionIds: selectedPlayers.map(p => p.queueSessionId).filter(Boolean),
       teamA: teamA.map(p => p.id), teamB: teamB.map(p => p.id), startedAt: Date.now(),
       betEnabled: bet > 0, betQty: bet });
     made++;
   }
   return made;
+}
+
+
+async function syncMemberMatchStatuses(supabase: any, courtCode: string, members: any[], state: any) {
+  const busyPlayerIds = new Set((state.matches || []).flatMap((m: any) => [...(m.teamA || []), ...(m.teamB || [])]));
+  const inMatchIds: string[] = [];
+  const returnActiveIds: string[] = [];
+  for (const member of members || []) {
+    if (!member?.id || !member.ready || member.left_at) continue; // never override explicit pause/leave
+    const room = (state.rooms || []).find((r: any) => str(r.code).toUpperCase() === str(member.room_code).toUpperCase());
+    if (!room) continue;
+    const phone = digits(member.phone);
+    const player = (state.players || []).find((p: any) => p.roomId === room.id &&
+      ((member.id && str(p.lobbyMemberId) === str(member.id)) || (phone && digits(p.phone) === phone)));
+    if (!player) continue;
+    if (busyPlayerIds.has(player.id) && member.queue_status !== 'in_match') inMatchIds.push(member.id);
+    else if (!busyPlayerIds.has(player.id) && member.queue_status === 'in_match') returnActiveIds.push(member.id);
+  }
+  let updatedInMatch = 0, updatedActive = 0;
+  if (inMatchIds.length) {
+    const { data, error } = await supabase.from('pz_lobby_members')
+      .update({ queue_status: 'in_match' }).in('id', [...new Set(inMatchIds)]).eq('ready', true).is('left_at', null).select('id');
+    if (error) throw error;
+    updatedInMatch = data?.length || 0;
+  }
+  if (returnActiveIds.length) {
+    const { data, error } = await supabase.from('pz_lobby_members')
+      .update({ queue_status: 'active' }).in('id', [...new Set(returnActiveIds)]).eq('ready', true).eq('queue_status', 'in_match').is('left_at', null).select('id');
+    if (error) throw error;
+    updatedActive = data?.length || 0;
+  }
+  return { inMatch: updatedInMatch, active: updatedActive };
 }
 
 Deno.serve(async (req) => {
@@ -147,7 +218,7 @@ Deno.serve(async (req) => {
       continue; // Fail closed: do not auto-create matches if the mode cannot be verified.
     }
     if (mode.social_lounge === true) {
-      const { error } = await supabase.from('pz_lobby_members').update({ ready: false })
+      const { error } = await supabase.from('pz_lobby_members').update({ ready: false, queue_status: 'completed', queue_started_at: null })
         .eq('court_code', courtCode).is('left_at', null);
       summary.push({ court_code: courtCode, skipped: 'social_lounge', ready_reset: !error, error: error?.message });
       continue;
@@ -163,7 +234,7 @@ Deno.serve(async (req) => {
       state.players = Array.isArray(state.players) ? state.players : [];
       state.matches = Array.isArray(state.matches) ? state.matches : [];
       const { data: members, error: memberError } = await supabase.from('pz_lobby_members')
-        .select('id,room_code,phone,display_name,ready,last_seen,left_at')
+        .select('id,room_code,phone,display_name,ready,last_seen,left_at,queue_status,queue_started_at,queue_session_id')
         .eq('court_code', courtCode).is('left_at', null);
       if (memberError) throw memberError;
       let changed = false, matchesMade = 0;
@@ -171,16 +242,17 @@ Deno.serve(async (req) => {
         const roomCode = str(room.code).toUpperCase();
         const roomMembers = (members || []).filter((m: any) => str(m.room_code).toUpperCase() === roomCode)
           .map((m: any) => ({ ...m, online: Date.now() - new Date(m.last_seen).getTime() <= 60000 }));
-        // Preserve the app's 60-second online rule. Offline-but-live sessions are not eligible.
-        const eligibleMembers = roomMembers.filter((m: any) => m.ready && m.online);
+        // Participation is server-persisted in `ready`; online is display-only.
+        // An offline player remains eligible until they explicitly pause, leave, or are removed by the owner.
+        const eligibleMembers = roomMembers.filter((m: any) => m.ready && !room?.kicked?.[digits(m.phone)]);
         const allRoomMembers = roomMembers.map((m: any) => ({ ...m, ready: !!m.ready }));
-        // syncRoom historically imports ready members, then getSmartQueue filters by online.
+        // Import participation state independently from connection presence.
         if (syncLobbyPlayers(state, room, allRoomMembers)) changed = true;
         const readyPhones = new Set(eligibleMembers.map((m: any) => digits(m.phone)));
         for (const p of state.players) if (p.roomId === room.id && p.viaLobby) p._lobbyReady = readyPhones.has(digits(p.phone));
         const before = state.matches.length;
         const priorLobbyAuto = room.lobbyAuto, priorAutoDispatch = room.autoDispatch;
-        matchesMade += autoMatchRoom(state, room);
+        matchesMade += autoMatchRoom(state, room, courtCode);
         if (state.matches.length !== before || room.lobbyAuto !== priorLobbyAuto || room.autoDispatch !== priorAutoDispatch) changed = true;
       }
       // Internal eligibility marker must never be persisted in player records.
@@ -196,7 +268,8 @@ Deno.serve(async (req) => {
           continue;
         }
       }
-      summary.push({ court_code: courtCode, matches: matchesMade, synced: !!(changed || matchesMade) });
+      const queueStatusSync = await syncMemberMatchStatuses(supabase, courtCode, members || [], state);
+      summary.push({ court_code: courtCode, matches: matchesMade, synced: !!(changed || matchesMade), queue_status: queueStatusSync });
     } catch (error) {
       summary.push({ court_code: courtCode, error: error instanceof Error ? error.message : String(error) });
     } finally {

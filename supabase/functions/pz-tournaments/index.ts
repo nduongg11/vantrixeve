@@ -95,7 +95,9 @@ async function duprForProfile(db:any,court:string,profile:any,mode:'singles'|'do
   // starting rating is used only when that profile has no rating for this format.
   const valid=(v:any)=>{const n=Number(v);return v!==null&&v!==undefined&&v!==''&&Number.isFinite(n)&&n>=2&&n<=8?Number(n.toFixed(3)):null;};
   const general=valid(match?.dupr);
-  const singles=valid(match?.duprSingles) ?? general;
+  // The legacy `dupr` field belongs to the historical doubles rating only.
+  // Never leak it into singles; each format remains independent.
+  const singles=valid(match?.duprSingles);
   const doubles=valid(match?.duprDoubles) ?? general;
   const existing=mode==='singles'?singles:doubles;
   const gender=normalizePlayerGender(match) || categoryGenderFallback(categoryCode);
@@ -131,8 +133,14 @@ async function getTournament(db:any,id:string,court:string,owner:boolean,profile
     if(r.error)throw r.error;if(g.error)throw g.error;if(m.error)throw m.error;regs=r.data||[];groups=g.data||[];matches=m.data||[];
     if(groups.length){const {data:en,error:e}=await db.from('pz_tournament_group_entries').select('*').in('group_id',groups.map((x:any)=>x.id));if(e)throw e;entries=en||[];}
   }
-  const [gal,su]=await Promise.all([db.from('pz_tournament_gallery').select('*').eq('tournament_id',id).order('created_at',{ascending:false}).limit(200),db.from('pz_tournament_summaries').select('*').eq('tournament_id',id).maybeSingle()]);
-  if(gal.error)throw gal.error;if(su.error)throw su.error;gallery=(gal.data||[]).map((x:any)=>({...x,url:publicUrl(db,x.media_path)}));summary=su.data&&(owner||su.data.published)?{...su.data,poster_url:publicUrl(db,su.data.poster_path)}:null;
+  const [gal,su,duprResult]=await Promise.all([
+    db.from('pz_tournament_gallery').select('*').eq('tournament_id',id).order('created_at',{ascending:false}).limit(200),
+    db.from('pz_tournament_summaries').select('*').eq('tournament_id',id).maybeSingle(),
+    db.from('pz_tournament_dupr_events').select('id,match_id,status,mode,score_a,score_b,algorithm_version,skip_reason,applied_at,reversed_at').eq('tournament_id',id)
+  ]);
+  if(gal.error)throw gal.error;if(su.error)throw su.error;if(duprResult.error)throw duprResult.error;
+  gallery=(gal.data||[]).map((x:any)=>({...x,url:publicUrl(db,x.media_path)}));summary=su.data&&(owner||su.data.published)?{...su.data,poster_url:publicUrl(db,su.data.poster_path)}:null;
+  const duprByMatch=new Map((duprResult.data||[]).map((x:any)=>[x.match_id,x]));
   const profIds=regs.flatMap((r:any)=>[r.player_one_profile_id,r.player_two_profile_id]).filter(Boolean);
   const profiles=await getProfileMap(db,profIds);
   const enrichedRegs=regs.map((r:any)=>({...r,
@@ -141,7 +149,7 @@ async function getTournament(db:any,id:string,court:string,owner:boolean,profile
     player_two:r.player_two_profile_id?profiles.get(r.player_two_profile_id)||null:(r.manual_player_two_name?{id:null,display_name:r.manual_player_two_name,avatar_url:'',is_manual:true}:null)
   }));
   const regMap=new Map(enrichedRegs.map((r:any)=>[r.id,r]));
-  const enrichedMatches=matches.map((m:any)=>({...m,team_a:regMap.get(m.team_a_registration_id)||null,team_b:regMap.get(m.team_b_registration_id)||null,winner:regMap.get(m.winner_registration_id)||null}));
+  const enrichedMatches=matches.map((m:any)=>({...m,team_a:regMap.get(m.team_a_registration_id)||null,team_b:regMap.get(m.team_b_registration_id)||null,winner:regMap.get(m.winner_registration_id)||null,dupr_event:duprByMatch.get(m.id)||null}));
   return {tournament:{...t,cover_url:publicUrl(db,t.cover_path)},categories:cats||[],registrations:enrichedRegs,groups:groups||[],group_entries:entries||[],matches:enrichedMatches,gallery,summary};
 }
 function makeStandings(group:any,entries:any[],matches:any[],regMap:Map<string,any>){
@@ -316,6 +324,25 @@ async function handle(req:Request):Promise<Response>{
       const {data,error}=await db.rpc('pz_admin_import_tournament_roster',{p_category_id:categoryId,p_players:players});if(error)throw error;
       return json(req,{ok:true,...(data&&typeof data==='object'?data:{})});
     }
+    if(action==='append_roster'){
+      if(!owner)return json(req,{error:'Chỉ chủ sân mới được thêm vận động viên vào giải đang mở.'},403);
+      const categoryId=String(input.category_id||'');
+      if(!uuidRe.test(categoryId)||!Array.isArray(input.players)||input.players.length<1||input.players.length>256)return json(req,{error:'Danh sách hoặc mã nội dung không hợp lệ.'},400);
+      if(!await ensureCategoryCourt(db,categoryId,court))return json(req,{error:'Nội dung thi đấu không thuộc sân này.'},404);
+      const {data:cat,error:ce}=await db.from('pz_tournament_categories').select('id,code,bracket_locked').eq('id',categoryId).maybeSingle();if(ce)throw ce;if(!cat)return json(req,{error:'Không tìm thấy nội dung thi đấu.'},404);
+      // Live roster additions are allowed; SQL RPC appends safely without mutating a locked KO bracket.
+      const isDouble=String(cat.code||'').endsWith('_doubles');
+      const players=input.players.map((p:any,index:number)=>{
+        const name=safe(p?.name,100),partnerName=safe(p?.partner_name,100);
+        const rating=(value:any)=>{if(value===null||value===undefined||String(value).trim()==='')return null;const n=Number(String(value).replace(',','.'));if(!Number.isFinite(n)||n<2||n>8)throw new Error(`Dòng ${index+1}: DUPR phải nằm trong khoảng 2.00 đến 8.00.`);return Number(n.toFixed(2));};
+        if(!name)throw new Error(`Dòng ${index+1}: thiếu tên vận động viên.`);
+        if(isDouble&&!partnerName)throw new Error(`Dòng ${index+1}: nội dung đôi cần tên VĐV thứ hai.`);
+        if(!isDouble&&partnerName)throw new Error(`Dòng ${index+1}: nội dung đơn không nhận đồng đội.`);
+        return {name,partner_name:partnerName||null,dupr:rating(p?.dupr),partner_dupr:rating(p?.partner_dupr),gender:safe(p?.gender,12),partner_gender:safe(p?.partner_gender,12),group_label:safe(p?.group_label,24).replace(/^bảng\s*/i,'').trim().toUpperCase(),team_name:safe(p?.team_name,120)};
+      });
+      const {data,error}=await db.rpc('pz_admin_append_tournament_roster',{p_category_id:categoryId,p_players:players});if(error)throw error;
+      return json(req,{ok:true,...(data&&typeof data==='object'?data:{})});
+    }
     if(action==='registration_decision'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới duyệt đăng ký.'},403);
       const id=String(input.registration_id||''),status=String(input.status||'');if(!uuidRe.test(id)||!['approved','rejected'].includes(status))return json(req,{error:'Dữ liệu duyệt không hợp lệ.'},400);
@@ -414,36 +441,36 @@ async function handle(req:Request):Promise<Response>{
     }
     if(action==='record_result'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới nhập kết quả.'},403);
-      const id=String(input.match_id||''),sa=Number(input.score_a),sb=Number(input.score_b);if(!uuidRe.test(id))return json(req,{error:'Mã trận không hợp lệ.'},400);if(!await ensureMatchCourt(db,id,court))return json(req,{error:'Không tìm thấy trận.'},404);if(!Number.isInteger(sa)||!Number.isInteger(sb)||sa<0||sb<0||sa===sb)return json(req,{error:'Tỷ số không hợp lệ. Hai bên cần có tỷ số khác nhau.'},400);
-      const {data:match,error:me}=await db.from('pz_tournament_matches').select('*').eq('id',id).maybeSingle();if(me)throw me;if(!match||!match.team_a_registration_id||!match.team_b_registration_id)return json(req,{error:'Trận đấu chưa đủ hai đội.'},404);
-      if(match.stage==='knockout'){const {data:cat,error:ce}=await db.from('pz_tournament_categories').select('bracket_locked').eq('id',match.category_id).maybeSingle();if(ce)throw ce;if(!cat?.bracket_locked)return json(req,{error:'Chủ sân cần khóa sơ đồ Knock-out trước khi nhập kết quả.'},409);}
-      if(match.stage==='knockout'&&match.next_match_id){
-        const {data:next,error:ne}=await db.from('pz_tournament_matches').select('id,status,is_bye').eq('id',match.next_match_id).maybeSingle();if(ne)throw ne;
-        if(['completed','forfeit'].includes(next?.status)&&!next.is_bye)return json(req,{error:'Vòng kế tiếp đã có kết quả. Hãy xử lý trận sau trước khi sửa kết quả trận này.'},409);
-      }
-      const old={score_a:match.score_a,score_b:match.score_b,status:match.status,winner_registration_id:match.winner_registration_id};
-      const winner=sa>sb?match.team_a_registration_id:match.team_b_registration_id;
-      const {data:updated,error}=await db.from('pz_tournament_matches').update({score_a:sa,score_b:sb,status:'completed',winner_registration_id:winner,result_note:safe(input.note,500),updated_at:new Date().toISOString()}).eq('id',id).select('*').single();if(error)throw error;
-      const {error:ae}=await db.from('pz_tournament_result_audit').insert({match_id:id,changed_by:'owner',old_result:old,new_result:{score_a:sa,score_b:sb,status:'completed',winner_registration_id:winner}});if(ae)throw ae;
-      if(match.stage==='knockout'&&match.next_match_id){const slot=match.next_slot==='b'?'team_b_registration_id':'team_a_registration_id';const {data:nm,error:ne}=await db.from('pz_tournament_matches').select('*').eq('id',match.next_match_id).single();if(ne)throw ne;const patch:any={[slot]:winner,updated_at:new Date().toISOString()};const {error:pe}=await db.from('pz_tournament_matches').update(patch).eq('id',nm.id);if(pe)throw pe;}
-      return json(req,{ok:true,match:updated,previous:old});
+      const id=String(input.match_id||''),sa=Number(input.score_a),sb=Number(input.score_b);
+      if(!uuidRe.test(id))return json(req,{error:'Mã trận không hợp lệ.'},400);
+      if(!Number.isInteger(sa)||!Number.isInteger(sb)||sa<0||sb<0||sa===sb)return json(req,{error:'Tỷ số không hợp lệ. Hai bên cần có tỷ số khác nhau.'},400);
+      if(!await ensureMatchCourt(db,id,court))return json(req,{error:'Không tìm thấy trận.'},404);
+      const {data,error}=await db.rpc('pz_tournament_record_result_atomic',{
+        p_match_id:id,p_score_a:sa,p_score_b:sb,p_note:safe(input.note,500),p_changed_by:'owner'
+      });
+      if(error)throw error;
+      return json(req,{ok:true,...(data&&typeof data==='object'?data:{})});
+    }
+    if(action==='revert_result'){
+      if(!owner)return json(req,{error:'Chỉ chủ sân mới được hoàn tác kết quả.'},403);
+      const id=String(input.match_id||'');if(!uuidRe.test(id))return json(req,{error:'Mã trận không hợp lệ.'},400);
+      if(!await ensureMatchCourt(db,id,court))return json(req,{error:'Không tìm thấy trận.'},404);
+      const {data,error}=await db.rpc('pz_tournament_revert_result_atomic',{
+        p_match_id:id,p_reason:safe(input.reason,500)||'Chủ sân hoàn tác kết quả',p_changed_by:'owner'
+      });
+      if(error)throw error;
+      return json(req,{ok:true,...(data&&typeof data==='object'?data:{})});
     }
     if(action==='forfeit_match'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới xử lý bỏ cuộc.'},403);
       const id=String(input.match_id||''),slot=String(input.winner_slot||'');
       if(!uuidRe.test(id)||!['a','b'].includes(slot))return json(req,{error:'Dữ liệu bỏ cuộc không hợp lệ.'},400);
       if(!await ensureMatchCourt(db,id,court))return json(req,{error:'Không tìm thấy trận.'},404);
-      const {data:match,error:me}=await db.from('pz_tournament_matches').select('*').eq('id',id).maybeSingle();if(me)throw me;
-      if(!match?.team_a_registration_id||!match?.team_b_registration_id)return json(req,{error:'Trận đấu chưa đủ hai đội.'},409);
-      if(match.stage==='knockout'){const {data:cat,error:ce}=await db.from('pz_tournament_categories').select('bracket_locked').eq('id',match.category_id).maybeSingle();if(ce)throw ce;if(!cat?.bracket_locked)return json(req,{error:'Chủ sân cần khóa sơ đồ Knock-out trước khi xác nhận bỏ cuộc.'},409);}
-      if(match.next_match_id){const {data:next,error:ne}=await db.from('pz_tournament_matches').select('id,status,is_bye').eq('id',match.next_match_id).maybeSingle();if(ne)throw ne;if(['completed','forfeit'].includes(next?.status)&&!next.is_bye)return json(req,{error:'Vòng kế tiếp đã có kết quả, không thể sửa trận này.'},409);}
-      const winner=slot==='a'?match.team_a_registration_id:match.team_b_registration_id;
-      const old={score_a:match.score_a,score_b:match.score_b,status:match.status,winner_registration_id:match.winner_registration_id};
-      const note=safe(input.note,500)||`Bỏ cuộc: đội ${slot==='a'?'2':'1'}`;
-      const {data:updated,error}=await db.from('pz_tournament_matches').update({score_a:null,score_b:null,status:'forfeit',winner_registration_id:winner,result_note:note,updated_at:new Date().toISOString()}).eq('id',id).select('*').single();if(error)throw error;
-      const {error:ae}=await db.from('pz_tournament_result_audit').insert({match_id:id,changed_by:'owner',old_result:old,new_result:{status:'forfeit',winner_registration_id:winner,result_note:note}});if(ae)throw ae;
-      if(match.stage==='knockout'&&match.next_match_id){const slotCol=match.next_slot==='b'?'team_b_registration_id':'team_a_registration_id';const {error:pe}=await db.from('pz_tournament_matches').update({[slotCol]:winner,updated_at:new Date().toISOString()}).eq('id',match.next_match_id);if(pe)throw pe;}
-      return json(req,{ok:true,match:updated});
+      const {data,error}=await db.rpc('pz_tournament_forfeit_result_atomic',{
+        p_match_id:id,p_winner_slot:slot,p_note:safe(input.note,500),p_changed_by:'owner'
+      });
+      if(error)throw error;
+      return json(req,{ok:true,...(data&&typeof data==='object'?data:{})});
     }
     if(action==='schedule_match'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới xếp lịch trận.'},403);

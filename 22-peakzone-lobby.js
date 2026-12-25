@@ -590,10 +590,30 @@
         const p = await rpc('pz_lobby_ping', { p_token: old.token });
         if (p.status === 'ok') {
           const allowed = roomTimeSlots(room);
-          // Phiên đã điểm danh còn hiệu lực: mở lại sảnh, không bắt điểm danh/chọn giờ lần nữa.
-          // Khách muốn đổi lịch sẽ dùng nút "Sửa giờ của tôi" bên trong sảnh.
+          // Ping chỉ xác nhận heartbeat của token. Xác thực thêm token với RPC
+          // danh sách sảnh trước khi dùng lại: một số phiên cũ vẫn ping được
+          // nhưng token_hash/member binding đã không còn được pz_lobby_list chấp nhận.
           const selected = pzSocialMode() ? [] : (Array.isArray(old.timeSlots) ? old.timeSlots.filter(x => allowed.includes(x)) : []);
-          me = Object.assign(old, { ready: pzSocialMode() ? false : !!p.ready, queueStatus: p.queue_status || (p.ready ? 'active' : old.queueStatus || 'checked_in'), timeSlots: selected, social: pzSocialMode() || !!p.social }); keep(); return await enter();
+          me = Object.assign(old, {
+            ready: pzSocialMode() ? false : !!p.ready,
+            queueStatus: p.queue_status || (p.ready ? 'active' : old.queueStatus || 'checked_in'),
+            timeSlots: selected,
+            social: pzSocialMode() || !!p.social
+          });
+          keep();
+          try {
+            await fetchList(me.court, me.room, { kind: 'member', token: me.token });
+            return await enter();
+          } catch (listError) {
+            const listMessage = String(listError?.message || listError?.details || listError || '');
+            const staleLobbyToken = /phiên đọc danh sách sảnh không hợp lệ|unauthorized|invalid.*token|member.*token/i.test(listMessage);
+            if (!staleLobbyToken) throw listError;
+            // Token lobby cũ không còn được list RPC chấp nhận. Không xóa guest
+            // session và không tạo lượt mới: để SQL57 khôi phục cùng member row
+            // và phát token mới cho đúng guest_sessions.id đang active.
+            console.warn('[PeakZone lobby] cached lobby token rejected by list RPC; rotating through pz_lobby_resume', listError);
+            me = null;
+          }
         }
       }
       // Khi khách đăng nhập lại, token cục bộ có thể đã bị xóa bởi thao tác

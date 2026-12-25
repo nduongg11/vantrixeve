@@ -3145,6 +3145,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-exit .pz-guest-action-copy b 
             };
             session = window.session;
             if (typeof selectedRoomId !== 'undefined') selectedRoomId = roomId;
+            try { window.PZLobbyOnGuestLogin?.(window.session); } catch (lobbyRestoreError) { console.warn('[PeakZone] lobby session restore', lobbyRestoreError); }
             try { sessionStorage.setItem('pz_guest_session', JSON.stringify(window.session)); } catch (err) {}
             if (typeof enterApp === 'function') enterApp();
             setTimeout(() => applyGuestPermissions(cfg), 50);
@@ -3261,7 +3262,17 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-exit .pz-guest-action-copy b 
                 state.players.push(existing);
             }
             const enteredName = String(guestName || '').trim();
-            if (existing && enteredName) existing.name = enteredName;
+            if (existing) {
+                if (enteredName) existing.name = enteredName;
+                // Successful login after THOÁT PHÒNG starts a new visit on the
+                // same athlete identity. Keep all accumulated statistics/orders.
+                if (existing.left === true) {
+                    existing.left = false;
+                    existing.approved = true;
+                    existing.lastLoginAt = Date.now();
+                    if (Object.prototype.hasOwnProperty.call(existing, 'leftAt')) existing.leftAt = null;
+                }
+            }
             const record = {
                 ...(saved || {}),
                 phone: key,
@@ -9393,6 +9404,7 @@ async function handleGuestLogin(e) {
         session = window.session;
         if (typeof selectedRoomId !== 'undefined') selectedRoomId = roomId;
         restoreGuestOnLogin(phoneRaw, room || { id: roomId, code: rc }, guestName);
+        try { window.PZLobbyOnGuestLogin?.(window.session); } catch (lobbyRestoreError) { console.warn('[PeakZone] lobby re-login restore', lobbyRestoreError); }
         const persisted = savePersistentGuestSession({ sessionId, userId: guestUserId, courtCode: cc, roomCode: rc, roomId, phone: phoneRaw, name: guestName, guestConfig });
         if (!persisted) {
             session = { role: null, roomId: null, email: '', phone: '' }; window.session = session;
@@ -12033,7 +12045,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 <style>body.pz-guest-mode :is([onclick^="openAddPlayerModal"],[onclick="openManualMatchModal()"],[onclick="autoPairMatch()"]){display:none!important}</style>
 <script src="/assets/js/21-peakzone-games.js"></script>
 <script src="/assets/js/21-peakzone-game.js"></script>
-    <script src="/assets/js/22-peakzone-lobby.js?v=20261225-private-push-member-id-fab-position-01&rev=20261225-private-push-member-id-fab-position-01"></script>
+    <script src="/assets/js/22-peakzone-lobby.js?v=20261225-rejoin-sql57-display-04&rev=20261225-rejoin-sql57-display-04"></script>
     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05&rev=20261225-boardroom-delete-palette-01"></script>
 <script src="/assets/js/17-push-notifications.js?v=20261225-private-push-member-id-01&fix=20261225-push-button-state-02&rev=20261225-push-button-state-02"></script>
 <script src="/assets/js/25-peakzone-community.js?v=20261225-feed-fast-dm-push-01"></script>

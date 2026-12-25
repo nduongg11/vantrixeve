@@ -79,13 +79,6 @@ function normalizePlayerGender(player:any):'male'|'female'|null {
   if(['f','female','woman','women','nu','2'].includes(value))return 'female';
   return null;
 }
-function categoryGenderFallback(categoryCode:string):'male'|'female'|null {
-  const code=String(categoryCode||'').toLowerCase();
-  if(code.startsWith('mens_'))return 'male';
-  if(code.startsWith('womens_'))return 'female';
-  // Mixed doubles must use each player's gender from the PEAKZONE profile.
-  return null;
-}
 async function duprForProfile(db:any,court:string,profile:any,mode:'singles'|'doubles',categoryCode='') {
   const {data,error}=await db.from('peakzone_state').select('data').eq('court_code',court).maybeSingle();
   const players=(!error&&data?.data&&Array.isArray(rootState(data.data)?.players))?rootState(data.data).players:[];
@@ -95,22 +88,22 @@ async function duprForProfile(db:any,court:string,profile:any,mode:'singles'|'do
   // starting rating is used only when that profile has no rating for this format.
   const valid=(v:any)=>{const n=Number(v);return v!==null&&v!==undefined&&v!==''&&Number.isFinite(n)&&n>=2&&n<=8?Number(n.toFixed(3)):null;};
   const general=valid(match?.dupr);
-  // The legacy `dupr` field belongs to the historical doubles rating only.
-  // Never leak it into singles; each format remains independent.
+  // The legacy `dupr` field belongs to historical doubles only.
+  // Missing singles and doubles ratings each receive the same PEAKZONE 2.000 baseline.
   const singles=valid(match?.duprSingles);
   const doubles=valid(match?.duprDoubles) ?? general;
   const existing=mode==='singles'?singles:doubles;
-  const gender=normalizePlayerGender(match) || categoryGenderFallback(categoryCode);
-  const defaultRating=gender==='female'?2.0:(gender==='male'?2.5:null);
-  const selected=existing ?? defaultRating;
+  const baseline=2.0;
+  const selected=existing ?? baseline;
+  const gender=normalizePlayerGender(match);
   return {
     general,
-    singles,
-    doubles,
+    singles: singles ?? baseline,
+    doubles: doubles ?? baseline,
     selected,
     gender,
-    default_applied:existing==null && defaultRating!=null,
-    source:existing!=null?'peakzone_state.players':(defaultRating!=null?'gender_default':'not_found'),
+    default_applied:existing==null,
+    source:existing!=null?'peakzone_state.players':'baseline_2.000',
   };
 }
 function isDoubles(code:string){return code.endsWith('_doubles');}
@@ -143,11 +136,20 @@ async function getTournament(db:any,id:string,court:string,owner:boolean,profile
   const duprByMatch=new Map((duprResult.data||[]).map((x:any)=>[x.match_id,x]));
   const profIds=regs.flatMap((r:any)=>[r.player_one_profile_id,r.player_two_profile_id]).filter(Boolean);
   const profiles=await getProfileMap(db,profIds);
-  const enrichedRegs=regs.map((r:any)=>({...r,
-    is_mine:!!profileId&&(r.player_one_profile_id===profileId||r.player_two_profile_id===profileId),
-    player_one:profiles.get(r.player_one_profile_id)||(r.manual_player_one_name?{id:null,display_name:r.manual_player_one_name,avatar_url:'',is_manual:true}:null),
-    player_two:r.player_two_profile_id?profiles.get(r.player_two_profile_id)||null:(r.manual_player_two_name?{id:null,display_name:r.manual_player_two_name,avatar_url:'',is_manual:true}:null)
-  }));
+  const manualAthleteIds=regs.flatMap((r:any)=>[r.manual_player_one_athlete_id,r.manual_player_two_athlete_id]).filter(Boolean);
+  const {data:manualAthletes,error:maError}=manualAthleteIds.length
+    ? await db.from('pz_tournament_athlete_profiles').select('id,court_code,display_name,gender,dupr_singles,dupr_doubles,dupr_singles_matches,dupr_doubles_matches,dupr_singles_source,dupr_doubles_source').in('id',[...new Set(manualAthleteIds)])
+    : {data:[],error:null};
+  if(maError)throw maError;
+  const manualAthleteMap=new Map((manualAthletes||[]).map((x:any)=>[x.id,{id:x.id,display_name:x.display_name,avatar_url:'',is_tournament_only:true,gender:x.gender,dupr_singles:Number(x.dupr_singles),dupr_doubles:Number(x.dupr_doubles),dupr_singles_matches:Number(x.dupr_singles_matches||0),dupr_doubles_matches:Number(x.dupr_doubles_matches||0),dupr_singles_source:x.dupr_singles_source,dupr_doubles_source:x.dupr_doubles_source}]));
+  const categoryById=new Map((cats||[]).map((x:any)=>[x.id,x]));
+  const enrichedRegs=regs.map((r:any)=>{
+    const one=profiles.get(r.player_one_profile_id)||manualAthleteMap.get(r.manual_player_one_athlete_id)||(r.manual_player_one_name?{id:r.manual_player_one_athlete_id||null,display_name:r.manual_player_one_name,avatar_url:'',is_manual:true}:null);
+    const two=profiles.get(r.player_two_profile_id)||manualAthleteMap.get(r.manual_player_two_athlete_id)||(r.manual_player_two_name?{id:r.manual_player_two_athlete_id||null,display_name:r.manual_player_two_name,avatar_url:'',is_manual:true}:null);
+    return {...r,dupr_mode:String(categoryById.get(r.category_id)?.code||'').endsWith('_singles')?'singles':'doubles',
+      is_mine:!!profileId&&(r.player_one_profile_id===profileId||r.player_two_profile_id===profileId),
+      player_one:one,player_two:two};
+  });
   const regMap=new Map(enrichedRegs.map((r:any)=>[r.id,r]));
   const enrichedMatches=matches.map((m:any)=>({...m,team_a:regMap.get(m.team_a_registration_id)||null,team_b:regMap.get(m.team_b_registration_id)||null,winner:regMap.get(m.winner_registration_id)||null,dupr_event:duprByMatch.get(m.id)||null}));
   return {tournament:{...t,cover_url:publicUrl(db,t.cover_path)},categories:cats||[],registrations:enrichedRegs,groups:groups||[],group_entries:entries||[],matches:enrichedMatches,gallery,summary};
@@ -193,7 +195,7 @@ async function handle(req:Request):Promise<Response>{
       if(owner||!profile)return json(req,{error:'Hồ sơ cá nhân chỉ dành cho tài khoản người chơi.'},403);
       const rating=await duprForProfile(db,court,profile,'singles');
       const genderLabel=rating.gender==='female'?'Nữ':(rating.gender==='male'?'Nam':'Chưa cập nhật');
-      const defaultRating=rating.gender==='female'?2.0:(rating.gender==='male'?2.5:null);
+      const defaultRating=2.0;
       return json(req,{ok:true,profile:{
         id:profile.id,
         display_name:profile.display_name||auth?.member?.display_name||'Vận động viên',

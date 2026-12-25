@@ -36,7 +36,7 @@ assert(sql.includes("queue_status='left'"), 'explicit room exit must remain dist
 assert(/'queue_status',\s*member_row\.queue_status/.test(sql) && /'online',\s*member_row\.last_seen\s*>\s*now\(\)\s*-\s*interval '60 seconds'/.test(sql), 'RPC must expose queue state separately from connectivity');
 assert(/queue_status NOT IN \('completed','left'\)/.test(sql), 'completed sessions must not block new check-ins when checking room capacity');
 assert(!/DELETE\s+FROM\s+public\.(pz_lobby_members|guest_sessions|pz_room_events)/i.test(sql), 'migration must not delete queue, session or room history data');
-assert(html.includes('20261225-stage3-queue-session-01'), 'HTML must invalidate the lobby script cache after removing room-exit controls');
+assert(html.includes('20261226-final-requests-03'), 'HTML must invalidate the lobby script cache after removing room-exit controls');
 assert(client.includes('🎾 BẮT ĐẦU XÉ VÉ</button>'), 'lobby start control must have a visible fallback label before RPC returns');
 assert(/try \{ renderPanel\(\); \}\s*catch \(renderError\)[\s\S]*?try \{ connect\(\); \}\s*catch \(connectError\)[\s\S]*?try \{ await refresh\(\); \}/.test(client), 'lobby must render session controls before loading the remote member list');
 assert(client.includes('ready state render'), 'start/pause button must update immediately after explicit ready/pause succeeds');

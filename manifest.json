@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Sân Pickleball Vân Trì",
-  "short_name": "Sân Pickleball Vân Trì",
-  "description": "Ứng dụng quản lý sân, điểm danh, giao lưu và trò chuyện của Sân Pickleball Vân Trì.",
+  "name": "Vân Trì Pickleball",
+  "short_name": "Vân Trì Pickleball",
+  "description": "Ứng dụng quản lý sân, điểm danh, giao lưu và trò chuyện của Vân Trì Pickleball.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -35,8 +35,8 @@ ok(sql.includes('revision=coalesce(revision,0)+1,updated_at=now()'), 'DUPR write
 ok(sql.includes("CHECK (stage IN ('group','knockout'))"), 'Both group and knockout stages must be supported.');
 ok(sql.includes("CASE WHEN v_count<=4 THEN 0.06 WHEN v_count<=14 THEN 0.04 WHEN v_count<=29 THEN 0.03 ELSE 0.02 END"), 'SQL must use the agreed reduced K values.');
 ok(engine.includes("0.06") && engine.includes("0.04") && engine.includes("0.03") && engine.includes("0.02"), 'Engine must contain reduced K thresholds.');
-ok(sql.includes("'peakzone-dupr-v1.1.2'"), 'SQL history algorithm version must match Engine.');
-ok(sql.includes("'algorithmVersion','peakzone-dupr-v1.1.2'"), 'Per-player history must record the current engine version.');
+ok(sql.includes("'peakzone-dupr-v1.2.0'"), 'SQL history algorithm version must match Engine.');
+ok(sql.includes("'algorithmVersion','peakzone-dupr-v1.2.0'"), 'Per-player history must record the current engine version.');
 ok(sql.includes("'reversed'"), 'DUPR events must retain reversed status rather than be deleted.');
 ok(sql.includes("INSERT INTO public.pz_tournament_dupr_audit"), 'DUPR audit log is required.');
 ok(sql.includes('pz_tournament_dupr_audit_append_only') && sql.includes('BEFORE TRUNCATE ON public.pz_tournament_dupr_audit'), 'DUPR audit log must be append-only.');
@@ -83,7 +83,8 @@ ok(combinedMigration.includes('SQL59') && combinedMigration.includes('SQL61'), '
 ok(combinedMigration.match(/\nBEGIN;/g)?.length === 1 && combinedMigration.match(/\nCOMMIT;/g)?.length === 1, 'Combined migration must use one atomic transaction.');
 
 // Engine version and script cache bust are aligned.
-ok(engine.includes('peakzone-dupr-v1.1.2'), 'Current shared DUPR Engine v1.1.2 is required.');
+ok(engine.includes('peakzone-dupr-v1.2.0'), 'Current shared DUPR Engine v1.2.0 is required.');
+ok(sql.includes('ELSE 2.000 END;'), 'Tournament RPC must initialize unranked players at 2.000.');
 ok(html.includes('20261225-stage4-realtime-multidevice-04'), 'Tournament script cache-buster must be bumped.');
 const effectiveDuprInline = html.split("function effectiveDupr(p, mode = 'doubles')")[1]?.split('function duprReliability')[0] || '';
 ok(effectiveDuprInline.includes('if (!isSingles && Number.isFinite(Number(p?.dupr))'), 'Inline runtime must never reuse legacy doubles rating for singles.');

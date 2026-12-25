@@ -1,0 +1,52 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+const index = read('index.html');
+const lobby = read('assets/js/22-peakzone-lobby.js');
+const community = read('assets/js/25-peakzone-community.js');
+const edge = read('supabase/functions/pz-community/index.ts');
+const migration66 = read('database/66_peakzone_community_owner_auth_health.sql');
+const migration67 = read('database/67_peakzone_owner_lobby_heartbeat.sql');
+const tournamentSql = read('database/65_peakzone_tournament_only_athlete_profiles.sql');
+const tournamentUi = read('assets/js/27-peakzone-tournaments.js');
+const tournamentEdge = read('supabase/functions/pz-tournaments/index.ts');
+const styles = read('assets/css/styles.css');
+
+assert.match(index, /pz-hide-guest-config-final[\s\S]*#guestConfigSection\{display:none!important\}/, 'Guest config UI is hidden without deleting the section');
+assert.match(index, /Logo Vân Trì Pickleball/, 'Login/app shell use the supplied Vân Trì logo');
+assert.match(index, /peakzone-v3-transparent-192\.png\?v=20261226-vantri-brand-01/, 'Login gate uses branded icon cache version');
+assert.match(index, /<div class="pz-guest-brand"><img/, 'Guest header uses the supplied logo image');
+assert.match(styles, /\.pz-guest-brand img/, 'Guest logo scales correctly');
+assert.doesNotMatch(index, /M0 44 L26 6 L38 24 L47 12 L74 44 Z/, 'No three-mountain logo remains in index inline renderer');
+assert.doesNotMatch(read('assets/js/20-pz-result-card.js'), /M0 44 L26 6 L38 24 L47 12 L74 44 Z/, 'No three-mountain logo remains in result card module');
+assert.match(index, /data:image\/png;base64,/, 'Result-card inline SVG embeds the supplied brand logo');
+assert.match(read('assets/js/04-guest-security.js'), /pz-guest-brand"><img/, 'Legacy guest render uses the supplied logo');
+
+assert.match(lobby, /pz_lobby_owner_ping[\s\S]*p_owner:\s*ownerToken[\s\S]*p_token:\s*token/, 'Owner lounge heartbeat uses the owner-only RPC');
+assert.match(lobby, /if \(me\.isOwnerLounge\)[\s\S]*kind:\s*'owner'/, 'Owner lounge refresh uses owner list authorization');
+assert.match(lobby, /ownerToken:me\.isOwnerLounge[\s\S]*PZOwner/, 'Community context carries an owner token for owner lounge');
+assert.match(community, /p_owner:c\.ownerToken/, 'Community calls send the owner token only when present');
+assert.match(community, /action:'health'/, 'Community client verifies deployed Edge Function health');
+assert.match(community, /2026-12-26-owner-lounge-auth-health-03/, 'Community client requires the new Edge Function build');
+assert.match(edge, /if \(ownerToken\)[\s\S]*pz_owner_token_court[\s\S]*isOwner:\s*true/, 'Owner authentication validates owner token and same court');
+assert.match(edge, /guest_sessions[\s\S]*eq\('status',\s*'active'\)/, 'Guest authentication still validates an active guest session');
+assert.match(edge, /identityHash: await sha256\('peakzone:community-owner:'/,'Owner gets a stable venue-only community identity');
+assert.match(edge, /migration43_community_tables[\s\S]*migration49_push_delivery_table[\s\S]*owner_lobby_ping_rpc/, 'Health endpoint verifies migration 43, 49 and owner heartbeat RPC');
+assert.match(migration66, /GRANT EXECUTE ON FUNCTION public\.pz_owner_token_court\(text\) TO service_role/, 'Service role can securely validate owner tokens');
+assert.match(migration67, /CREATE OR REPLACE FUNCTION public\.pz_lobby_owner_ping\(p_owner text, p_token text\)/, 'SQL67 provides dedicated owner heartbeat');
+assert.match(migration67, /public\.pz_owner_token_court\(p_owner\)/, 'SQL67 verifies the owner token server-side');
+assert.match(migration67, /UPDATE public\.pz_lobby_members[\s\S]*SET last_seen=now\(\)/, 'SQL67 refreshes only the owner member heartbeat');
+assert.match(migration67, /GRANT EXECUTE ON FUNCTION public\.pz_lobby_owner_ping\(text,text\) TO anon,authenticated,service_role/, 'Owner heartbeat is callable by clients and trusted health probe');
+assert.match(migration67, /has_function_privilege\('service_role','public\.pz_lobby_owner_ping\(text,text\)','EXECUTE'\)/, 'Edge health probe can check owner heartbeat RPC using service role');
+assert.doesNotMatch(migration67, /INSERT\s+INTO\s+public\.guest_sessions/i, 'Owner heartbeat never manufactures guest sessions');
+assert.doesNotMatch(migration67, /UPDATE\s+public\.pz_lobby_members[\s\S]*ready\s*=/i, 'Owner heartbeat never changes queue readiness');
+
+assert.match(tournamentSql, /CREATE TABLE IF NOT EXISTS public\.pz_tournament_athlete_profiles/, 'Tournament-only profiles are available for athletes who have not joined the app');
+assert.match(tournamentSql, /DEFAULT 2\.000/, 'Tournament-only athletes use 2.000 baseline');
+assert.match(tournamentSql, /skipped_unlinked/, 'Previously unlinked tournament results can be retried');
+assert.match(tournamentUi, /data-pzt-retry-dupr/, 'Tournament UI allows owner to retry skipped DUPR result');
+assert.match(tournamentEdge, /pz_tournament_athlete_profiles/, 'Tournament Edge Function returns tournament-only athlete profiles');
+
+console.log('PASS: 31 PEAKZONE final-requirements assertions (manual athlete profiles, hide Guest config, Vân Trì logo replacement, migration43/49 health, owner-lounge auth/heartbeat).');

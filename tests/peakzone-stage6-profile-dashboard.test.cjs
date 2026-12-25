@@ -14,7 +14,8 @@ test('keeps singles and doubles ratings independent', () => {
   const player = { duprSingles: 2.875, duprDoubles: 3.125, dupr: 3.125 };
   assert.equal(api.playerRating(player, 'singles'), 2.875);
   assert.equal(api.playerRating(player, 'doubles'), 3.125);
-  assert.equal(api.playerRating({ dupr: 3.2 }, 'singles'), null);
+  assert.equal(api.playerRating({ dupr: 3.2 }, 'singles'), 2.0);
+  assert.equal(api.playerRating({ dupr: null }, 'doubles'), 2.0);
 });
 
 test('filters match history by format and preserves outcomes/deltas', () => {
@@ -133,7 +134,7 @@ test('index loads the responsive DUPR dashboard once and bridges guest pause/res
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const lobby = fs.readFileSync(path.join(root, 'assets/js/22-peakzone-lobby.js'), 'utf8');
   assert.equal((html.match(/28-peakzone-dupr-profile-dashboard\.js/g) || []).length, 1);
-  assert.match(html, /20261225-stage6-dupr-profile-responsive-02/);
+  assert.match(html, /20261225-stage6-dupr-profile-baseline-2-0-03/);
   assert.match(lobby, /window\.PZLobbySetReady = async function \(on\)/);
   assert.match(lobby, /queueSessionId:/);
   assert.match(html, /id=\"gSecProfile\"/);

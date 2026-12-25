@@ -10,5 +10,5 @@ assert(html.includes("if (activeErr || active !== true)"), 'fallback must refuse
 assert(html.includes("window.session = { role: 'guest', name: guestName"), 'verified fallback must continue through the normal guest app-entry path');
 assert(!html.includes("rpc('revoke_guest_session_self', { p_session_id: sessionId })"), 'snapshot errors must not self-revoke the session');
 assert(html.includes("retaining verified session for retry"), 'startup restore must preserve an active session when snapshot is unavailable');
-assert(html.includes('login=20261225-guest-login-active-session-fallback-01'), 'lobby client cache key must change with the login fix');
+assert(html.includes('login=20261226-final-requests-03'), 'lobby client cache key must change with the login fix');
 console.log('PASS: verified active guest sessions can enter with synced room fallback; invalid sessions remain blocked; snapshot errors do not revoke/delete sessions.');

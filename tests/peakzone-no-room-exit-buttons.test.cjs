@@ -13,6 +13,6 @@ assert(!/aria-label=["']Thoát phòng hiện tại["']/.test(html), 'Guest home 
 assert(!/data-exit/.test(html), 'Session result card must not render an exit button');
 assert(!/THOÁT PHÒNG|Thoát phòng<\/button>|Kết thúc xé vé của tôi/.test(allUi), 'No guest-facing room-exit or session-finish button labels may remain');
 assert(html.includes('Chạm ra ngoài khung này hoặc nhấn Esc để đóng.'), 'Session result card must remain dismissible without an exit button');
-assert(html.includes('20261225-stage3-queue-session-01'), 'Lobby bundle cache version must be bumped');
+assert(html.includes('20261226-final-requests-03'), 'Lobby bundle cache version must be bumped');
 
 console.log('PASS: explicit room-exit buttons removed from guest home, lobby header, billing and session-result UI; session result remains dismissible; lobby cache version bumped.');

@@ -14,12 +14,12 @@ for (const source of [html, revenueJs]) {
 assert(html.includes('<script id="pz-fixed-app-zoom-v1">'), 'Zoom controller must be a standalone script block.');
 assert((html.match(/<script\b/g) || []).length === (html.match(/<\/script>/g) || []).length, 'Inline script tags are not balanced.');
 
-// Gender defaults: female 2.00, male/unselected 2.50; manual edits are preserved.
+// Unranked players leave rating fields unset; Engine initializes both formats at 2.000 on first valid result.
 for (const source of [html, coreJs]) {
-  assert(source.includes("const rating = gender === 'F' ? '2.00' : '2.50';"), 'Gender-based DUPR defaults are missing.');
+  assert(source.includes("const rating = '';"), 'New-player DUPR fields must stay unset until a valid result.');
   assert(source.includes("input.dataset.pzAutoDefault !== '0'"), 'Gender change should preserve manually entered DUPR.');
   assert(source.includes("input.dataset.pzAutoDefault = '0'"), 'Manual DUPR input should disable auto-overwrite.');
-  assert(source.includes("['f', 'female', 'woman', 'women', 'nu', 'nữ', '2'].includes(gender)"), 'Female fallback is missing from effectiveDupr.');
+  assert(source.includes('return 2.0;'), 'Neutral 2.000 baseline is missing from effectiveDupr.');
 }
 
 // Athlete deletion is owner-only, blocks active players, and carries shift accounting.
@@ -33,4 +33,4 @@ for (const source of [html, coreJs]) {
   assert(body.includes('targets.forEach(carryOutPlayer)'), 'Delete handler must preserve shift accounting.');
 }
 
-console.log('PASS: revenue templates, script integrity, gender-based DUPR defaults and owner-only athlete deletion.');
+console.log('PASS: revenue templates, script integrity, neutral DUPR baseline and owner-only athlete deletion.');

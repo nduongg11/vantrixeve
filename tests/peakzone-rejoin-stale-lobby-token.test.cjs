@@ -13,7 +13,7 @@ assert(/staleLobbyToken\s*=\s*\/.*unauthorized/.test(client),
   'only an authorization/token failure may rotate the lobby token');
 assert(client.includes('cached lobby token rejected by list RPC; rotating through pz_lobby_resume'),
   'the fallback path must be traceable in browser logs');
-assert(html.includes('fix=20261225-rejoin-stale-lobby-token-02'),
+assert(html.includes('fix=20261226-final-requests-03'),
   'HTML must bust cache for the updated lobby script');
 const recoveryStart = client.indexOf('cached lobby token rejected by list RPC; rotating through pz_lobby_resume');
 const recoveryEnd = client.indexOf('const resumed = await rpc(\'pz_lobby_resume\'', recoveryStart);

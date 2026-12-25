@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS public.pz_tournament_dupr_events (
   mode text NOT NULL CHECK (mode IN ('singles','doubles')),
   score_a integer NOT NULL,
   score_b integer NOT NULL,
-  algorithm_version text NOT NULL DEFAULT 'peakzone-dupr-v1.1.2',
+  algorithm_version text NOT NULL DEFAULT 'peakzone-dupr-v1.2.0',
   status text NOT NULL DEFAULT 'applied' CHECK (status IN ('applied','skipped_unlinked','reversed')),
   skip_reason text,
   calculation jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -287,7 +287,7 @@ BEGIN
           v_rating := CASE
             WHEN coalesce(v_player->>v_rating_field,'') ~ '^\d+(\.\d+)?$' THEN (v_player->>v_rating_field)::numeric
             WHEN v_mode='doubles' AND coalesce(v_player->>'dupr','') ~ '^\d+(\.\d+)?$' THEN (v_player->>'dupr')::numeric
-            ELSE 2.500 END;
+            ELSE 2.000 END;
           v_count := CASE WHEN coalesce(v_player->>v_matches_field,'') ~ '^\d+$' THEN (v_player->>v_matches_field)::integer ELSE 0 END;
           IF v_rating < 2 OR v_rating > 8 THEN
             v_status := 'skipped_unlinked';
@@ -389,7 +389,7 @@ BEGIN
         'ratingBefore',(v_update->>'rating_before')::numeric,'ratingAfter',(v_update->>'rating_after')::numeric,
         'delta',(v_update->>'delta')::numeric,'k',(v_update->>'k')::numeric,
         'expectedWinProbability',(v_update->>'expected_win_probability')::numeric,
-        'marginMultiplier',round(v_m,6),'algorithmVersion','peakzone-dupr-v1.1.2'
+        'marginMultiplier',round(v_m,6),'algorithmVersion','peakzone-dupr-v1.2.0'
       ));
       SELECT coalesce(jsonb_agg(
         CASE WHEN encode(extensions.digest(convert_to('peakzone:phone:'||regexp_replace(coalesce(p->>'phone',''),'[^0-9]','','g'),'UTF8'),'sha256'),'hex')=v_update->>'phone_hash'

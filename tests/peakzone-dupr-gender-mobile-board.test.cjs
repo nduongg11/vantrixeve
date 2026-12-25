@@ -9,13 +9,13 @@ for (const text of [
   'function normalizePlayerGender',
   "if(['m','male','man','men','nam','1'].includes(value))return 'male'",
   "if(['f','female','woman','women','nu','2'].includes(value))return 'female'",
-  "code.startsWith('mens_')",
-  "code.startsWith('womens_')",
-  "gender==='female'?2.0",
-  "gender==='male'?2.5",
-  'const selected=existing ?? defaultRating',
+  "const baseline=2.0;",
+  "singles: singles ?? baseline",
+  "doubles: doubles ?? baseline",
+  'const baseline=2.0;',
+  'const selected=existing ?? baseline',
   "'peakzone_state.players'",
-  'default_applied:existing==null && defaultRating!=null'
+  'default_applied:existing==null'
 ]) {
   if (!edge.includes(text)) throw new Error(`DUPR default behavior missing: ${text}`);
 }
@@ -38,4 +38,4 @@ for (const text of [
 }
 if (!html.includes('23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05')) throw new Error('Chess board asset cache version was not bumped.');
 if (!html.includes('27-peakzone-tournaments.js?v=20261225-stage4-realtime-multidevice-04')) throw new Error('Tournament asset cache version was not bumped.');
-console.log('PASS: PEAKZONE-profile DUPR, gender defaults (female 2.00 / male 2.50), mobile/desktop chess sizing and circular xiangqi pieces.');
+console.log('PASS: PEAKZONE-profile DUPR baseline 2.000 independent of gender, mobile/desktop chess sizing and circular xiangqi pieces.');

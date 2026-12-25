@@ -32,12 +32,14 @@ function stableMatchId(courtCode: string, room: any, court: string, type: string
 }
 
 
-function effectiveDupr(p: any) {
-  const raw = Number(p?.duprDoubles);
+function effectiveDupr(p: any, mode: 'singles' | 'doubles' = 'doubles') {
+  const raw = Number(mode === 'singles' ? p?.duprSingles : p?.duprDoubles);
   if (Number.isFinite(raw) && raw >= 2 && raw <= 8) return raw;
-  const common = Number(p?.dupr);
-  if (Number.isFinite(common) && common >= 1.5 && common <= 8) return common;
-  return 2.5;
+  if (mode === 'doubles') {
+    const common = Number(p?.dupr);
+    if (Number.isFinite(common) && common >= 2 && common <= 8) return common;
+  }
+  return 2.0;
 }
 function roomCourts(room: any): string[] {
   if (Array.isArray(room?.courts) && room.courts.length) return room.courts.map((x: unknown) => str(x).trim()).filter(Boolean);
@@ -134,7 +136,7 @@ function autoMatchRoom(state: any, room: any, courtCode: string) {
     if (pool.length < required) break;
     let teamA: any[], teamB: any[];
     if (singles(type)) {
-      const selected = pool.slice(0, 2).sort((a: any, b: any) => effectiveDupr(b) - effectiveDupr(a));
+      const selected = pool.slice(0, 2).sort((a: any, b: any) => effectiveDupr(b, 'singles') - effectiveDupr(a, 'singles'));
       teamA = [selected[0]]; teamB = [selected[1]];
     } else {
       const selected = pool.slice(0, 4).sort((a: any, b: any) => (num(b.won) - num(b.lost)) - (num(a.won) - num(a.lost)));

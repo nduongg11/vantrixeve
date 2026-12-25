@@ -125,8 +125,8 @@ test('singles does not read the legacy doubles-only dupr field as a singles rati
   const a = p('A', { dupr: 4.8, duprDoubles: 4.8, duprSinglesMatches: 0 });
   const b = p('B', { dupr: 4.2, duprDoubles: 4.2, duprSinglesMatches: 0 });
   const result = Engine.calculateMatch(match({ teamA: [a], teamB: [b] }));
-  assert.equal(result.teamRatingA, 2.5);
-  assert.equal(result.teamRatingB, 2.5);
+  assert.equal(result.teamRatingA, 2.0);
+  assert.equal(result.teamRatingB, 2.0);
   assert.equal(result.playerUpdates.find(x => x.playerId === 'A').ratingSource, 'default');
 });
 

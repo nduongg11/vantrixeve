@@ -29,7 +29,8 @@ test('does not use the legacy doubles rating as a singles rating', () => {
   const player = { id: 'p1', name: 'Minh', dupr: 3.45 };
   const html = api.playerNameHtml(player, 'singles');
   assert.match(html, /ĐƠN/);
-  assert.match(html, /—/);
+  assert.match(html, /2\.000/);
+  assert.match(html, /Điểm nền 2\.000/);
   assert.doesNotMatch(html, /3\.450/);
 });
 

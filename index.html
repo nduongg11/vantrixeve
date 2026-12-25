@@ -3115,21 +3115,25 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
                 return false;
             }
 
+            const room = (state.rooms || []).find(r => String(r.code || '').toUpperCase() === String(saved.roomCode || '').toUpperCase() || r.id === saved.roomId);
             const { data: snap, error: snapErr } = await sbClient.rpc('get_guest_room_snapshot', {
                 p_court_code: saved.courtCode,
                 p_room_code: saved.roomCode,
                 p_session_id: saved.sessionId
             });
             const snapObj = Array.isArray(snap) ? snap[0] : snap;
-            if (snapErr) { console.warn('[PeakZone] Guest room check failed (network?):', snapErr); return null; }
-            if (!snapObj || snapObj.status !== 'ok') {
-                clearPersistentGuestSession();
-                console.warn('[PeakZone] Cannot restore guest room:', snapObj?.message);
-                return false;
+            const snapshotOk = !snapErr && !!snapObj && snapObj.status === 'ok';
+            if (!snapshotOk && !room) {
+                // Do not erase a verified bearer session just because the optional room
+                // snapshot RPC failed. Keep it for retry once the court state is available.
+                console.warn('[PeakZone] Guest snapshot unavailable; retaining verified session for retry:', snapErr || snapObj);
+                return null;
+            }
+            if (!snapshotOk) {
+                console.warn('[PeakZone] Snapshot unavailable, restoring from the already-synced public court state; session is verified active:', snapErr || snapObj);
             }
 
-            const cfg = snapObj?.config || snapObj?.guest_config || saved.guestConfig || {};
-            const room = (state.rooms || []).find(r => String(r.code || '').toUpperCase() === saved.roomCode || r.id === saved.roomId);
+            const cfg = snapObj?.config || snapObj?.guest_config || saved.guestConfig || room?.guestConfig || room?.guest_config || {};
             const ownRoom = saved.ownRoomId ? (state.rooms || []).find(r => r.id === saved.ownRoomId) : null;
             const roomId = saved.ownRoomId || snapObj?.room?.id || snapObj?.room_id || room?.id || saved.roomId || saved.roomCode;
             window.session = {
@@ -9336,6 +9340,9 @@ function resetGuestRankFilters() {
     filterGuestRankTable();
 }
 // submitGuestRequest: xem khối script pz-guest-requests-v13 ở cuối trang
+// PEAKZONE guest login fix: snapshot fallback only after server confirms this exact session is active.
+window.PZGuestLoginBuild = '20261225-guest-login-active-session-fallback-01';
+console.info('[PeakZone] guest-login-build=' + window.PZGuestLoginBuild);
 // 6. Đăng nhập khách: không OTP, không hết hạn theo thời gian; chủ sân vẫn có thể thu hồi.
 async function handleGuestLogin(e) {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -9375,18 +9382,43 @@ async function handleGuestLogin(e) {
         }
         const sessionId = createdObj.session_id;
         const guestUserId = createdObj.user_id || ('guest_' + sessionId);
+        const serverCourt = String(createdObj.court_code || cc).trim().toUpperCase();
+        const serverRoom = String(createdObj.room_code || rc).trim().toUpperCase();
+        if (serverCourt !== cc || serverRoom !== rc) {
+            console.error('[PeakZone] Guest session was bound to a different venue/room:', { serverCourt, serverRoom, requestedCourt: cc, requestedRoom: rc });
+            if (typeof toast === 'function') toast('Máy chủ trả về phiên không khớp mã sân/mã phòng. Vui lòng thử lại hoặc liên hệ chủ sân.', 'error');
+            return;
+        }
+
         const { data: snap, error: snapErr } = await sbClient.rpc('get_guest_room_snapshot', {
             p_court_code: cc, p_room_code: rc, p_session_id: sessionId
         });
         const snapObj = Array.isArray(snap) ? snap[0] : snap;
-        if (snapErr || !snapObj || snapObj.status !== 'ok') {
-            // A snapshot/setup failure is not an explicit logout or owner revocation.
-            // Keep the same database identity active so a retry can reuse this session_id.
-            console.warn('[Pickleball Vân Trì] Guest snapshot unavailable; preserving session for retry:', snapErr || snapObj);
-            if (typeof toast === 'function') toast(snapErr?.message || snapObj?.message || 'Chưa tải được thông tin phòng. Dữ liệu tài khoản vẫn được giữ; vui lòng thử đăng nhập lại.', 'error');
-            return;
+        const snapshotOk = !snapErr && !!snapObj && snapObj.status === 'ok';
+        if (!snapshotOk) {
+            // The court+room data has already been loaded above, and create_guest_session
+            // returned a server-issued ID bound to those exact values. Verify that ID
+            // independently before allowing entry. A failing optional snapshot must not
+            // strand the customer outside the app or revoke their valid session.
+            const { data: active, error: activeErr } = await sbClient.rpc('is_guest_session_active', {
+                p_session_id: sessionId
+            });
+            if (activeErr || active !== true) {
+                console.error('[PeakZone] Guest snapshot and active-session verification failed:', {
+                    snapshotError: snapErr || snapObj,
+                    activeError: activeErr,
+                    activeResult: active
+                });
+                if (typeof toast === 'function') toast(
+                    activeErr?.message || snapErr?.message || snapObj?.message ||
+                    'Máy chủ chưa xác nhận được phiên khách. Phiên vẫn được giữ; vui lòng thử lại.', 'error'
+                );
+                return;
+            }
+            console.warn('[PeakZone] Snapshot RPC unavailable/rejected, but the exact server-issued guest session is active. Continue with synced room state:', snapErr || snapObj);
+            if (typeof toast === 'function') toast('Đã xác thực phiên khách. Đang mở phòng bằng dữ liệu sân đã đồng bộ.', 'info');
         }
-        const guestConfig = snapObj?.config || snapObj?.guest_config || {};
+        const guestConfig = snapObj?.config || snapObj?.guest_config || room?.guestConfig || room?.guest_config || {};
         const roomId = snapObj?.room?.id || room?.id || rc;
 
         window.session = { role: 'guest', name: guestName, roomId, roomCode: rc, courtCode: cc, phone: phoneRaw, userId: guestUserId, sessionId, guestConfig };
@@ -12042,7 +12074,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 <style>body.pz-guest-mode :is([onclick^="openAddPlayerModal"],[onclick="openManualMatchModal()"],[onclick="autoPairMatch()"]){display:none!important}</style>
 <script src="/assets/js/21-peakzone-games.js"></script>
 <script src="/assets/js/21-peakzone-game.js"></script>
-    <script src="/assets/js/22-peakzone-lobby.js?v=20261225-no-room-exit-buttons-01&rev=20261225-no-room-exit-buttons-01&fix=20261225-rejoin-stale-lobby-token-02"></script>
+    <script src="/assets/js/22-peakzone-lobby.js?v=20261225-no-room-exit-buttons-01&rev=20261225-no-room-exit-buttons-01&fix=20261225-rejoin-stale-lobby-token-02&login=20261225-guest-login-active-session-fallback-01"></script>
     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05&rev=20261225-boardroom-delete-palette-01"></script>
 <script src="/assets/js/17-push-notifications.js?v=20261225-private-push-member-id-01&fix=20261225-push-button-state-02&rev=20261225-push-button-state-02"></script>
 <script src="/assets/js/25-peakzone-community.js?v=20261225-feed-fast-dm-push-01"></script>

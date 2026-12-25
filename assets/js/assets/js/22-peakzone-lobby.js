@@ -2635,7 +2635,7 @@
   /* ---------- Cờ vua / cờ tướng ---------- */
   let game = null, invite = null, pick = -1;
   const GLYPH = {
-    chess: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' },
+    chess: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙', k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' },
     xiangqi: { K: '帥', A: '仕', E: '相', H: '傌', R: '俥', C: '炮', P: '兵', k: '將', a: '士', e: '象', h: '馬', r: '車', c: '砲', p: '卒' }
   };
   const KIND = { chess: 'Cờ vua', xiangqi: 'Cờ tướng' };
@@ -2752,7 +2752,7 @@
       for (let i = 0; i < W * g.H; i++) {
         const sq = game.white ? i : W * g.H - 1 - i, p = game.s.b[sq];
         const dark = ((sq % 8) + (sq >> 3)) % 2;
-        const glyph = p ? GLYPH.chess[p.toUpperCase()] : '';
+        const glyph = p ? GLYPH.chess[p] : '';
         cells += `<button type="button" data-sq="${sq}" class="${dark ? 'dk' : ''}${sq === pick ? ' sel' : ''}${targets.has(sq) ? ' to' : ''}" ${game.waiting || game.over || game.s.turn !== mine ? 'disabled' : ''}>${glyph ? `<i class="${g.side(p)} ${p.toLowerCase() === 'p' ? 'pawn' : ''}">${glyph}</i>` : ''}</button>`;
       }
       boardMarkup = `<div class="board chess">${cells}</div>`;

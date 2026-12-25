@@ -732,6 +732,9 @@ async function handleGuestLogin(e) {
         session = window.session;
         if (typeof selectedRoomId !== 'undefined') selectedRoomId = roomId;
         restoreGuestOnLogin(phoneRaw, room || { id: roomId, code: rc }, guestName);
+        // Reset the previous room-exit guard and discard a token belonging to an
+        // older guest session before this successful login opens the lobby again.
+        try { window.PZLobbyOnGuestLogin?.(window.session); } catch (lobbyRestoreError) { console.warn('[PeakZone] lobby re-login restore', lobbyRestoreError); }
         const persisted = savePersistentGuestSession({ sessionId, userId: guestUserId, courtCode: cc, roomCode: rc, roomId, phone: phoneRaw, name: guestName, guestConfig });
         if (!persisted) {
             session = { role: null, roomId: null, email: '', phone: '' }; window.session = session;

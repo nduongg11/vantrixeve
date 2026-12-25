@@ -59,7 +59,8 @@
     return out.length ? out : [raw];
   }
   function renderMemberRows(list, room, view) {
-    const row = e => `<div class="row"><span>${h(e.name)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span>${room ? statusText(e, room) : ''}</div>`;
+    const memberName = e => window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(e, 'both') : h(e.name);
+    const row = e => `<div class="row"><span>${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span>${room ? statusText(e, room) : ''}</div>`;
     if (view === 'all') return list.map(row).join('') || '<p>Chưa có người điểm danh.</p>';
     const groups = new Map();
     list.forEach(e => (Array.isArray(e.time_slots) ? e.time_slots : []).forEach(slot => {
@@ -174,6 +175,8 @@
     if (mine) {
       me.socialOnly = !!mine.is_social_only;
       if (Array.isArray(mine.time_slots)) me.timeSlots = mine.time_slots;
+      if (mine.queue_session_id) me.queueSessionId = mine.queue_session_id;
+      me.queueStatus = mine.queue_status || me.queueStatus || (mine.ready ? 'active' : 'checked_in');
       keep();
     }
     problem = ''; warned = false;
@@ -197,7 +200,7 @@
     // ready/queue_status quyết định người có được ghép trận hay không.
     // online chỉ là trạng thái kết nối; offline KHÔNG đồng nghĩa tạm dừng.
     return (cache[code] || []).filter(e => {
-      if (!e || !e.id || !truthy(e.ready)) return false;
+      if (!e || !e.id || !truthy(e.ready) || e.queue_status === 'in_match') return false;
       const phone = dg(e.phone);
       return !(phone && room?.kicked?.[phone]);
     })
@@ -214,7 +217,8 @@
             lobbyMemberId: String(e.id),
             ticketStartedAt: Number.isFinite(startedAt) && startedAt > 0 ? startedAt : (Number.isFinite(persistedQueueStart) && persistedQueueStart > 0 ? persistedQueueStart : Date.now()),
             lobbyOnline: e.online == null ? true : truthy(e.online),
-            queueStatus: e.queue_status || 'active'
+            queueStatus: e.queue_status || 'active',
+            queueSessionId: e.queue_session_id || existing.queueSessionId || ''
           });
         }
         return {
@@ -223,7 +227,7 @@
           approved: true, viaLobby: true, left: false, playedCount: 0,
           ticketStartedAt: Number(e.queue_started_at ? Date.parse(e.queue_started_at) : 0) || Date.now(),
           lastFinishedAt: 0, lobbyOnline: e.online == null ? true : truthy(e.online),
-          queueStatus: e.queue_status || 'active'
+          queueStatus: e.queue_status || 'active', queueSessionId: e.queue_session_id || ''
         };
       }).filter(p => !busy.has(p.id));
   };
@@ -244,9 +248,9 @@
     const seen = new Set();
     const rows = (cache[code] || []).filter(e => {
       if (!e || !e.id) return false;
-      // `ready` is canonical. `queue_status` is its persisted companion;
+      // `ready` is canonical. `queue_status` only excludes a player already in a match;
       // online/queued presentation flags never make a paused member eligible.
-      const ready = truthy(e.ready) || e.queue_status === 'active';
+      const ready = truthy(e.ready) && e.queue_status !== 'in_match';
       const phone = dg(e.phone);
       return ready && !(phone && room?.kicked?.[phone]);
     }).map(e => {
@@ -264,6 +268,7 @@
       p.lobbyMemberId = memberId;
       p.lobbyOnline = e.online == null ? true : truthy(e.online);
       p.queueStatus = e.queue_status || (ready ? 'active' : 'checked_in');
+      p.queueSessionId = e.queue_session_id || p.queueSessionId || '';
       p.ticketStartedAt = toTime(p.ticketStartedAt) || toTime(e.queue_started_at) || toTime(e.ticketStartedAt) ||
         toTime(e.readyAt) || toTime(e.ready_at) || toTime(e.joinedAt) ||
         toTime(e.joined_at) || toTime(e.createdAt) || toTime(e.created_at);
@@ -458,7 +463,7 @@
     const displayQueue = typeof window.PZLobbyDisplayWaitingPlayers === 'function'
       ? window.PZLobbyDisplayWaitingPlayers(r.code)
       : getSmartQueue(r);
-    const queueMarkup = `<section class="pzl-queue-section"><div class="pzl-queue-title"><b>⏳ Danh sách chờ ghép trận</b><b>${displayQueue.length} người</b></div>${displayQueue.map((p,i)=>`<div class="pzl-queue-item"><span class="pzl-queue-number">${i+1}</span><span class="pzl-queue-name">${h(p.name || 'Khách')}<small>${p.lobbyOnline === false ? 'Offline · vẫn giữ lượt chờ ghép trận' : 'Đang chờ ghép trận'}</small></span></div>`).join('') || '<p class="pzl-queue-empty">Chưa có khách nào đang tham gia hàng chờ ghép trận.</p>'}</section>`;
+    const queueMarkup = `<section class="pzl-queue-section"><div class="pzl-queue-title"><b>⏳ Danh sách chờ ghép trận</b><b>${displayQueue.length} người</b></div>${displayQueue.map((p,i)=>`<div class="pzl-queue-item"><span class="pzl-queue-number">${i+1}</span><span class="pzl-queue-name">${window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(p, 'both') : h(p.name || 'Khách')}<small>${p.lobbyOnline === false ? 'Offline · vẫn giữ lượt chờ ghép trận' : 'Đang chờ ghép trận'}</small></span></div>`).join('') || '<p class="pzl-queue-empty">Chưa có khách nào đang tham gia hàng chờ ghép trận.</p>'}</section>`;
     const ownerRows = entries => entries.map(e => `<div class="flex justify-between py-1 text-slate-200"><span>${h(e.name)}${om.muted.has(e.id) ? ' <b style="color:#f87171">🔇 Đã khóa mõm</b>' : ''}</span><span>${statusText(e, r)} <button type="button" data-mute="${h(e.id)}" data-on="${om.muted.has(e.id) ? '' : '1'}" class="px-2 py-1 rounded font-bold ${om.muted.has(e.id) ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${om.muted.has(e.id) ? 'MỞ KHÓA' : 'KHÓA MÕM'}</button></span></div>`).join('');
     let ownerDirectory = ownerRows(loungeGuests);
     if (ownerView === 'time') {
@@ -597,6 +602,7 @@
           me = Object.assign(old, {
             ready: pzSocialMode() ? false : !!p.ready,
             queueStatus: p.queue_status || (p.ready ? 'active' : old.queueStatus || 'checked_in'),
+            queueSessionId: p.queue_session_id || old.queueSessionId || '',
             timeSlots: selected,
             social: pzSocialMode() || !!p.social
           });
@@ -627,6 +633,7 @@
           court: s.courtCode, room: s.roomCode, phone: dg(s.phone), sessionId: s.sessionId,
           token: resumed.token, id: resumed.id, ready: social ? false : !!resumed.ready,
           queueStatus: resumed.queue_status || (resumed.ready ? 'active' : 'checked_in'),
+          queueSessionId: resumed.queue_session_id || '',
           timeSlots: selected, social, socialOnly: !!resumed.social_only
         };
         keep();
@@ -660,6 +667,7 @@
             me = { court:s.courtCode, room:s.roomCode, phone:dg(s.phone), sessionId:s.sessionId,
               token:again.token, id:again.id, ready:socialAgain ? false : !!again.ready,
               queueStatus:again.queue_status || (again.ready ? 'active' : 'checked_in'),
+              queueSessionId:again.queue_session_id || '',
               timeSlots:socialAgain ? [] : (Array.isArray(again.time_slots) ? again.time_slots : []),
               social:socialAgain, socialOnly:!!again.social_only };
             keep(); return await enter();
@@ -670,7 +678,7 @@
       }
       me = { court: s.courtCode, room: s.roomCode, phone: dg(s.phone), sessionId: s.sessionId, token: res.token, id: res.id,
         ready: pzSocialMode() ? false : !!res.ready, queueStatus: res.queue_status || 'checked_in',
-        timeSlots: selected, social: pzSocialMode() || !!res.social, socialOnly: !!res.social_only };
+        queueSessionId: res.queue_session_id || '', timeSlots: selected, social: pzSocialMode() || !!res.social, socialOnly: !!res.social_only };
       keep(); await enter();
     } catch (e) {
       fail(e);
@@ -837,6 +845,7 @@
       else if (r.status === 'ok') {
         me.ready = on;
         me.queueStatus = r.queue_status || (on ? 'active' : 'paused');
+        if (r.queue_session_id) me.queueSessionId = r.queue_session_id;
         keep();
         // Update the button immediately; the display must not depend on the
         // subsequent list RPC completing successfully.
@@ -863,7 +872,7 @@
   // It deliberately does not change room.autoDispatch or other members' ready state.
   window.PZLobbyGuestStatus = function () {
     if (!me || session?.role !== 'guest') return { active: false, ready: false, roomCode: '' };
-    return { active: true, ready: pzSocialMode() ? false : !!me.ready, queueStatus: me.queueStatus || (me.ready ? 'active' : 'checked_in'), social: pzSocialOnlySession(), roomCode: String(me.room || '').toUpperCase() };
+    return { active: true, ready: pzSocialMode() ? false : !!me.ready, queueStatus: me.queueStatus || (me.ready ? 'active' : 'checked_in'), social: pzSocialOnlySession(), roomCode: String(me.room || '').toUpperCase(), queueSessionId: String(me.queueSessionId || ''), connected: true };
   };
   window.PZLobbySetReady = async function (on) {
     if (pzSocialOnlySession()) { if (me) { me.ready = false; me.social = true; keep(); } toast('Chủ sân đi ngủ rồi. Sảnh Trà đá Vân Trì vẫn mở để giao lưu; xé vé sẽ mở lại khi chủ sân bắt đầu ngày mới.', 'info'); return false; }
@@ -4165,8 +4174,9 @@
       ? '👋 Chủ sân đang tham gia giao lưu cùng thành viên trong phòng. Tài khoản chủ sân không chiếm lượt điểm danh hoặc slot xé vé.'
       : (socialMode
         ? '🍵 Trà đá Vân Trì đang mở xuyên đêm. Chủ sân đi ngủ rồi: điểm danh, xé vé và gọi đồ tạm khóa; chat, gửi ảnh, gọi thoại/video và chơi cờ vẫn hoạt động.'
-        : (me.ready ? 'Bạn đang trong hàng chờ. Mất mạng hoặc đóng ứng dụng không làm mất lượt; chỉ TẠM DỪNG XÉ VÉ mới ngừng ghép trận mới.'
-          : (me.queueStatus === 'paused' ? 'Bạn đã tạm dừng xé vé. Bấm TIẾP TỤC XÉ VÉ để trở lại hàng chờ.' : 'Bạn đã điểm danh và có slot. Bấm BẮT ĐẦU XÉ VÉ để tham gia hàng chờ ghép trận.')));
+        : (me.queueStatus === 'in_match' ? 'Bạn đang ở trong trận. Tạm dừng lúc này không hủy trận hiện tại; hệ thống chỉ ngừng ghép trận mới sau khi trận đang chơi kết thúc.'
+          : (me.ready ? 'Bạn đang trong hàng chờ. Mất mạng hoặc đóng ứng dụng không làm mất lượt; chỉ TẠM DỪNG XÉ VÉ mới ngừng ghép trận mới.'
+            : (me.queueStatus === 'paused' ? 'Bạn đã tạm dừng xé vé. Bấm TIẾP TỤC XÉ VÉ để trở lại hàng chờ.' : 'Bạn đã điểm danh và có slot. Bấm BẮT ĐẦU XÉ VÉ để tham gia hàng chờ ghép trận.'))));
     const checkinState = $('pzlCheckinState');
     const checkinSlots = $('pzlCheckinSlots');
     const checkinEdit = $('pzlCheckinEdit');
@@ -5138,7 +5148,7 @@
     const totalMatches = summaries.reduce((n, x) => n + x.matches.length, 0);
     const cards = summaries.map(x => {
       const r = x.r;
-      const queueRows = x.queue.slice(0, 7).map((p, i) => `<div class="pzol-person"><span class="pzol-num">${i+1}</span><span>${h(p.name || 'Khách')}</span><b style="margin-left:auto;color:${p.lobbyOnline === false ? '#fbbf24' : '#86efac'};font-size:10px">${p.lobbyOnline === false ? 'OFFLINE · GIỮ CHỜ' : 'ĐANG CHỜ'}</b></div>`).join('');
+      const queueRows = x.queue.slice(0, 7).map((p, i) => `<div class="pzol-person"><span class="pzol-num">${i+1}</span><span>${window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(p, 'both') : h(p.name || 'Khách')}</span><b style="margin-left:auto;color:${p.lobbyOnline === false ? '#fbbf24' : '#86efac'};font-size:10px">${p.lobbyOnline === false ? 'OFFLINE · GIỮ CHỜ' : 'ĐANG CHỜ'}</b></div>`).join('');
       const loadedNote = x.loaded ? '' : '<p class="pzol-empty">Đang đồng bộ dữ liệu sảnh từ máy chủ…</p>';
       const emptyNote = x.loaded && !x.queue.length ? '<p class="pzol-empty">Chưa có khách trong hàng chờ ghép trận.</p>' : '';
       const venue = Array.isArray(r.courts) && r.courts.length ? r.courts.join(', ') : (r.courtName || 'Chưa gán sân');

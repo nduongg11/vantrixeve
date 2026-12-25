@@ -1,0 +1,938 @@
+[
+  {
+    "id": "pickleball-men-01",
+    "file": "/assets/stickers/pickleball-men-01.webp",
+    "label": "Pickleball nam 1",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 242,
+    "height": 283
+  },
+  {
+    "id": "pickleball-men-02",
+    "file": "/assets/stickers/pickleball-men-02.webp",
+    "label": "Pickleball nam 2",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 296,
+    "height": 300
+  },
+  {
+    "id": "pickleball-men-03",
+    "file": "/assets/stickers/pickleball-men-03.webp",
+    "label": "Pickleball nam 3",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 232,
+    "height": 323
+  },
+  {
+    "id": "pickleball-men-04",
+    "file": "/assets/stickers/pickleball-men-04.webp",
+    "label": "Pickleball nam 4",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 250,
+    "height": 246
+  },
+  {
+    "id": "pickleball-men-05",
+    "file": "/assets/stickers/pickleball-men-05.webp",
+    "label": "Pickleball nam 5",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 331,
+    "height": 296
+  },
+  {
+    "id": "pickleball-men-06",
+    "file": "/assets/stickers/pickleball-men-06.webp",
+    "label": "Pickleball nam 6",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 207,
+    "height": 298
+  },
+  {
+    "id": "pickleball-men-07",
+    "file": "/assets/stickers/pickleball-men-07.webp",
+    "label": "Pickleball nam 7",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 373,
+    "height": 221
+  },
+  {
+    "id": "pickleball-men-08",
+    "file": "/assets/stickers/pickleball-men-08.webp",
+    "label": "Pickleball nam 8",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 325,
+    "height": 276
+  },
+  {
+    "id": "pickleball-men-09",
+    "file": "/assets/stickers/pickleball-men-09.webp",
+    "label": "Pickleball nam 9",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 241,
+    "height": 262
+  },
+  {
+    "id": "pickleball-men-10",
+    "file": "/assets/stickers/pickleball-men-10.webp",
+    "label": "Pickleball nam 10",
+    "category": "pickleball-men",
+    "categoryLabel": "Pickleball nam",
+    "width": 289,
+    "height": 251
+  },
+  {
+    "id": "tea-life-01",
+    "file": "/assets/stickers/tea-life-01.webp",
+    "label": "Trà đá & đời thường 1",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 234,
+    "height": 321
+  },
+  {
+    "id": "tea-life-02",
+    "file": "/assets/stickers/tea-life-02.webp",
+    "label": "Trà đá & đời thường 2",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 229,
+    "height": 327
+  },
+  {
+    "id": "tea-life-03",
+    "file": "/assets/stickers/tea-life-03.webp",
+    "label": "Trà đá & đời thường 3",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 255,
+    "height": 319
+  },
+  {
+    "id": "tea-life-04",
+    "file": "/assets/stickers/tea-life-04.webp",
+    "label": "Trà đá & đời thường 4",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 179,
+    "height": 254
+  },
+  {
+    "id": "tea-life-05",
+    "file": "/assets/stickers/tea-life-05.webp",
+    "label": "Trà đá & đời thường 5",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 283,
+    "height": 288
+  },
+  {
+    "id": "tea-life-06",
+    "file": "/assets/stickers/tea-life-06.webp",
+    "label": "Trà đá & đời thường 6",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 221,
+    "height": 284
+  },
+  {
+    "id": "tea-life-07",
+    "file": "/assets/stickers/tea-life-07.webp",
+    "label": "Trà đá & đời thường 7",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 265,
+    "height": 297
+  },
+  {
+    "id": "tea-life-08",
+    "file": "/assets/stickers/tea-life-08.webp",
+    "label": "Trà đá & đời thường 8",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 203,
+    "height": 331
+  },
+  {
+    "id": "tea-life-09",
+    "file": "/assets/stickers/tea-life-09.webp",
+    "label": "Trà đá & đời thường 9",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 232,
+    "height": 333
+  },
+  {
+    "id": "tea-life-10",
+    "file": "/assets/stickers/tea-life-10.webp",
+    "label": "Trà đá & đời thường 10",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 217,
+    "height": 313
+  },
+  {
+    "id": "tea-life-11",
+    "file": "/assets/stickers/tea-life-11.webp",
+    "label": "Trà đá & đời thường 11",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 209,
+    "height": 278
+  },
+  {
+    "id": "tea-life-12",
+    "file": "/assets/stickers/tea-life-12.webp",
+    "label": "Trà đá & đời thường 12",
+    "category": "tea-life",
+    "categoryLabel": "Trà đá & đời thường",
+    "width": 273,
+    "height": 275
+  },
+  {
+    "id": "cute-animals-01",
+    "file": "/assets/stickers/cute-animals-01.webp",
+    "label": "Thú cưng đáng yêu 1",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 155,
+    "height": 165
+  },
+  {
+    "id": "cute-animals-02",
+    "file": "/assets/stickers/cute-animals-02.webp",
+    "label": "Thú cưng đáng yêu 2",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 164,
+    "height": 170
+  },
+  {
+    "id": "cute-animals-03",
+    "file": "/assets/stickers/cute-animals-03.webp",
+    "label": "Thú cưng đáng yêu 3",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 150,
+    "height": 170
+  },
+  {
+    "id": "cute-animals-04",
+    "file": "/assets/stickers/cute-animals-04.webp",
+    "label": "Thú cưng đáng yêu 4",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 180,
+    "height": 206
+  },
+  {
+    "id": "cute-animals-05",
+    "file": "/assets/stickers/cute-animals-05.webp",
+    "label": "Thú cưng đáng yêu 5",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 168,
+    "height": 159
+  },
+  {
+    "id": "cute-animals-06",
+    "file": "/assets/stickers/cute-animals-06.webp",
+    "label": "Thú cưng đáng yêu 6",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 163,
+    "height": 162
+  },
+  {
+    "id": "cute-animals-07",
+    "file": "/assets/stickers/cute-animals-07.webp",
+    "label": "Thú cưng đáng yêu 7",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 180,
+    "height": 177
+  },
+  {
+    "id": "cute-animals-08",
+    "file": "/assets/stickers/cute-animals-08.webp",
+    "label": "Thú cưng đáng yêu 8",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 150,
+    "height": 178
+  },
+  {
+    "id": "cute-animals-09",
+    "file": "/assets/stickers/cute-animals-09.webp",
+    "label": "Thú cưng đáng yêu 9",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 161,
+    "height": 135
+  },
+  {
+    "id": "cute-animals-10",
+    "file": "/assets/stickers/cute-animals-10.webp",
+    "label": "Thú cưng đáng yêu 10",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 210,
+    "height": 241
+  },
+  {
+    "id": "cute-animals-11",
+    "file": "/assets/stickers/cute-animals-11.webp",
+    "label": "Thú cưng đáng yêu 11",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 178,
+    "height": 203
+  },
+  {
+    "id": "cute-animals-12",
+    "file": "/assets/stickers/cute-animals-12.webp",
+    "label": "Thú cưng đáng yêu 12",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 180,
+    "height": 183
+  },
+  {
+    "id": "cute-animals-13",
+    "file": "/assets/stickers/cute-animals-13.webp",
+    "label": "Thú cưng đáng yêu 13",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 154,
+    "height": 137
+  },
+  {
+    "id": "cute-animals-14",
+    "file": "/assets/stickers/cute-animals-14.webp",
+    "label": "Thú cưng đáng yêu 14",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 152,
+    "height": 160
+  },
+  {
+    "id": "cute-animals-15",
+    "file": "/assets/stickers/cute-animals-15.webp",
+    "label": "Thú cưng đáng yêu 15",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 166,
+    "height": 167
+  },
+  {
+    "id": "cute-animals-16",
+    "file": "/assets/stickers/cute-animals-16.webp",
+    "label": "Thú cưng đáng yêu 16",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 151,
+    "height": 161
+  },
+  {
+    "id": "cute-animals-17",
+    "file": "/assets/stickers/cute-animals-17.webp",
+    "label": "Thú cưng đáng yêu 17",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 189,
+    "height": 125
+  },
+  {
+    "id": "cute-animals-18",
+    "file": "/assets/stickers/cute-animals-18.webp",
+    "label": "Thú cưng đáng yêu 18",
+    "category": "cute-animals",
+    "categoryLabel": "Thú cưng đáng yêu",
+    "width": 144,
+    "height": 123
+  },
+  {
+    "id": "pickleball-fun-01",
+    "file": "/assets/stickers/pickleball-fun-01.webp",
+    "label": "Pickleball vui nhộn 1",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 223,
+    "height": 255
+  },
+  {
+    "id": "pickleball-fun-02",
+    "file": "/assets/stickers/pickleball-fun-02.webp",
+    "label": "Pickleball vui nhộn 2",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 267,
+    "height": 299
+  },
+  {
+    "id": "pickleball-fun-03",
+    "file": "/assets/stickers/pickleball-fun-03.webp",
+    "label": "Pickleball vui nhộn 3",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 242,
+    "height": 288
+  },
+  {
+    "id": "pickleball-fun-04",
+    "file": "/assets/stickers/pickleball-fun-04.webp",
+    "label": "Pickleball vui nhộn 4",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 193,
+    "height": 284
+  },
+  {
+    "id": "pickleball-fun-05",
+    "file": "/assets/stickers/pickleball-fun-05.webp",
+    "label": "Pickleball vui nhộn 5",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 215,
+    "height": 266
+  },
+  {
+    "id": "pickleball-fun-06",
+    "file": "/assets/stickers/pickleball-fun-06.webp",
+    "label": "Pickleball vui nhộn 6",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 375,
+    "height": 262
+  },
+  {
+    "id": "pickleball-fun-07",
+    "file": "/assets/stickers/pickleball-fun-07.webp",
+    "label": "Pickleball vui nhộn 7",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 373,
+    "height": 163
+  },
+  {
+    "id": "pickleball-fun-08",
+    "file": "/assets/stickers/pickleball-fun-08.webp",
+    "label": "Pickleball vui nhộn 8",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 329,
+    "height": 431
+  },
+  {
+    "id": "pickleball-fun-09",
+    "file": "/assets/stickers/pickleball-fun-09.webp",
+    "label": "Pickleball vui nhộn 9",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 283,
+    "height": 273
+  },
+  {
+    "id": "pickleball-fun-10",
+    "file": "/assets/stickers/pickleball-fun-10.webp",
+    "label": "Pickleball vui nhộn 10",
+    "category": "pickleball-fun",
+    "categoryLabel": "Pickleball vui nhộn",
+    "width": 327,
+    "height": 242
+  },
+  {
+    "id": "pickleball-women-01",
+    "file": "/assets/stickers/pickleball-women-01.webp",
+    "label": "Pickleball nữ 1",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 275,
+    "height": 296
+  },
+  {
+    "id": "pickleball-women-02",
+    "file": "/assets/stickers/pickleball-women-02.webp",
+    "label": "Pickleball nữ 2",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 281,
+    "height": 295
+  },
+  {
+    "id": "pickleball-women-03",
+    "file": "/assets/stickers/pickleball-women-03.webp",
+    "label": "Pickleball nữ 3",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 238,
+    "height": 294
+  },
+  {
+    "id": "pickleball-women-04",
+    "file": "/assets/stickers/pickleball-women-04.webp",
+    "label": "Pickleball nữ 4",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 189,
+    "height": 256
+  },
+  {
+    "id": "pickleball-women-05",
+    "file": "/assets/stickers/pickleball-women-05.webp",
+    "label": "Pickleball nữ 5",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 302,
+    "height": 279
+  },
+  {
+    "id": "pickleball-women-06",
+    "file": "/assets/stickers/pickleball-women-06.webp",
+    "label": "Pickleball nữ 6",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 210,
+    "height": 283
+  },
+  {
+    "id": "pickleball-women-07",
+    "file": "/assets/stickers/pickleball-women-07.webp",
+    "label": "Pickleball nữ 7",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 199,
+    "height": 258
+  },
+  {
+    "id": "pickleball-women-08",
+    "file": "/assets/stickers/pickleball-women-08.webp",
+    "label": "Pickleball nữ 8",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 200,
+    "height": 283
+  },
+  {
+    "id": "pickleball-women-09",
+    "file": "/assets/stickers/pickleball-women-09.webp",
+    "label": "Pickleball nữ 9",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 278,
+    "height": 274
+  },
+  {
+    "id": "pickleball-women-10",
+    "file": "/assets/stickers/pickleball-women-10.webp",
+    "label": "Pickleball nữ 10",
+    "category": "pickleball-women",
+    "categoryLabel": "Pickleball nữ",
+    "width": 313,
+    "height": 268
+  },
+  {
+    "id": "vantri-funny-01",
+    "file": "/assets/stickers/vantri-funny-01.webp",
+    "label": "Good Game",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 351,
+    "height": 286
+  },
+  {
+    "id": "vantri-funny-02",
+    "file": "/assets/stickers/vantri-funny-02.webp",
+    "label": "Haha",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 341,
+    "height": 286
+  },
+  {
+    "id": "vantri-funny-03",
+    "file": "/assets/stickers/vantri-funny-03.webp",
+    "label": "Ngầu lòi",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 316,
+    "height": 286
+  },
+  {
+    "id": "vantri-funny-04",
+    "file": "/assets/stickers/vantri-funny-04.webp",
+    "label": "Pickleball đỉnh quá",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 324,
+    "height": 286
+  },
+  {
+    "id": "vantri-funny-05",
+    "file": "/assets/stickers/vantri-funny-05.webp",
+    "label": "Thư giãn thôi",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 372,
+    "height": 286
+  },
+  {
+    "id": "vantri-funny-06",
+    "file": "/assets/stickers/vantri-funny-06.webp",
+    "label": "Huhu",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 326,
+    "height": 266
+  },
+  {
+    "id": "vantri-funny-07",
+    "file": "/assets/stickers/vantri-funny-07.webp",
+    "label": "Thả tim",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 311,
+    "height": 266
+  },
+  {
+    "id": "vantri-funny-08",
+    "file": "/assets/stickers/vantri-funny-08.webp",
+    "label": "Cố lên",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 321,
+    "height": 266
+  },
+  {
+    "id": "vantri-funny-09",
+    "file": "/assets/stickers/vantri-funny-09.webp",
+    "label": "Dzô",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 336,
+    "height": 266
+  },
+  {
+    "id": "vantri-funny-10",
+    "file": "/assets/stickers/vantri-funny-10.webp",
+    "label": "Vào bếp thôi",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 357,
+    "height": 266
+  },
+  {
+    "id": "vantri-funny-11",
+    "file": "/assets/stickers/vantri-funny-11.webp",
+    "label": "Chill thôi",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 308,
+    "height": 271
+  },
+  {
+    "id": "vantri-funny-12",
+    "file": "/assets/stickers/vantri-funny-12.webp",
+    "label": "Dỗi rồi",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 416,
+    "height": 271
+  },
+  {
+    "id": "vantri-funny-13",
+    "file": "/assets/stickers/vantri-funny-13.webp",
+    "label": "Đang suy nghĩ",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 246,
+    "height": 271
+  },
+  {
+    "id": "vantri-funny-14",
+    "file": "/assets/stickers/vantri-funny-14.webp",
+    "label": "Cơ bắp",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 316,
+    "height": 271
+  },
+  {
+    "id": "vantri-funny-15",
+    "file": "/assets/stickers/vantri-funny-15.webp",
+    "label": "Hi!",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 342,
+    "height": 271
+  },
+  {
+    "id": "vantri-funny-16",
+    "file": "/assets/stickers/vantri-funny-16.webp",
+    "label": "Đi xe thôi",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 316,
+    "height": 280
+  },
+  {
+    "id": "vantri-funny-17",
+    "file": "/assets/stickers/vantri-funny-17.webp",
+    "label": "Đánh thôi",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 336,
+    "height": 280
+  },
+  {
+    "id": "vantri-funny-18",
+    "file": "/assets/stickers/vantri-funny-18.webp",
+    "label": "Yeah!",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 326,
+    "height": 280
+  },
+  {
+    "id": "vantri-funny-19",
+    "file": "/assets/stickers/vantri-funny-19.webp",
+    "label": "Ôm tim",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 291,
+    "height": 280
+  },
+  {
+    "id": "vantri-funny-20",
+    "file": "/assets/stickers/vantri-funny-20.webp",
+    "label": "Hehe",
+    "category": "vantri-funny",
+    "categoryLabel": "Anh Vân Trì – Hài hước",
+    "width": 324,
+    "height": 280
+  },
+  {
+    "id": "vantri-meme-01",
+    "file": "/assets/stickers/vantri-meme-01.webp",
+    "label": "Good Game",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 301,
+    "height": 286
+  },
+  {
+    "id": "vantri-meme-02",
+    "file": "/assets/stickers/vantri-meme-02.webp",
+    "label": "Đánh bóng",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 251,
+    "height": 281
+  },
+  {
+    "id": "vantri-meme-03",
+    "file": "/assets/stickers/vantri-meme-03.webp",
+    "label": "Vua Pickleball",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 286,
+    "height": 286
+  },
+  {
+    "id": "vantri-meme-04",
+    "file": "/assets/stickers/vantri-meme-04.webp",
+    "label": "Chốt kèo",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 256,
+    "height": 276
+  },
+  {
+    "id": "vantri-meme-05",
+    "file": "/assets/stickers/vantri-meme-05.webp",
+    "label": "Ngầu kính đen",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 266,
+    "height": 283
+  },
+  {
+    "id": "vantri-meme-06",
+    "file": "/assets/stickers/vantri-meme-06.webp",
+    "label": "Dễ thương",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 267,
+    "height": 286
+  },
+  {
+    "id": "vantri-meme-07",
+    "file": "/assets/stickers/vantri-meme-07.webp",
+    "label": "Ngủ thôi",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 301,
+    "height": 266
+  },
+  {
+    "id": "vantri-meme-08",
+    "file": "/assets/stickers/vantri-meme-08.webp",
+    "label": "Bực mình",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 261,
+    "height": 266
+  },
+  {
+    "id": "vantri-meme-09",
+    "file": "/assets/stickers/vantri-meme-09.webp",
+    "label": "Haha",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 281,
+    "height": 266
+  },
+  {
+    "id": "vantri-meme-10",
+    "file": "/assets/stickers/vantri-meme-10.webp",
+    "label": "Ngạc nhiên",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 261,
+    "height": 266
+  },
+  {
+    "id": "vantri-meme-11",
+    "file": "/assets/stickers/vantri-meme-11.webp",
+    "label": "Lau mồ hôi",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 271,
+    "height": 266
+  },
+  {
+    "id": "vantri-meme-12",
+    "file": "/assets/stickers/vantri-meme-12.webp",
+    "label": "Ôm bóng",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 267,
+    "height": 266
+  },
+  {
+    "id": "vantri-meme-13",
+    "file": "/assets/stickers/vantri-meme-13.webp",
+    "label": "Cơ bắp",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 271,
+    "height": 276
+  },
+  {
+    "id": "vantri-meme-14",
+    "file": "/assets/stickers/vantri-meme-14.webp",
+    "label": "Trà đá Vân Trì",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 276,
+    "height": 276
+  },
+  {
+    "id": "vantri-meme-15",
+    "file": "/assets/stickers/vantri-meme-15.webp",
+    "label": "Nằm chill",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 306,
+    "height": 276
+  },
+  {
+    "id": "vantri-meme-16",
+    "file": "/assets/stickers/vantri-meme-16.webp",
+    "label": "Suy tư",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 251,
+    "height": 241
+  },
+  {
+    "id": "vantri-meme-17",
+    "file": "/assets/stickers/vantri-meme-17.webp",
+    "label": "Ăn mì",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 266,
+    "height": 276
+  },
+  {
+    "id": "vantri-meme-18",
+    "file": "/assets/stickers/vantri-meme-18.webp",
+    "label": "Dzô",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 271,
+    "height": 276
+  },
+  {
+    "id": "vantri-meme-19",
+    "file": "/assets/stickers/vantri-meme-19.webp",
+    "label": "Đi xe máy",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 275,
+    "height": 260
+  },
+  {
+    "id": "vantri-meme-20",
+    "file": "/assets/stickers/vantri-meme-20.webp",
+    "label": "Đi vệ sinh",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 256,
+    "height": 260
+  },
+  {
+    "id": "vantri-meme-21",
+    "file": "/assets/stickers/vantri-meme-21.webp",
+    "label": "Bốc lửa",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 316,
+    "height": 260
+  },
+  {
+    "id": "vantri-meme-22",
+    "file": "/assets/stickers/vantri-meme-22.webp",
+    "label": "Trọng tài",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 266,
+    "height": 260
+  },
+  {
+    "id": "vantri-meme-23",
+    "file": "/assets/stickers/vantri-meme-23.webp",
+    "label": "Khóc nhè",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 256,
+    "height": 260
+  },
+  {
+    "id": "vantri-meme-24",
+    "file": "/assets/stickers/vantri-meme-24.webp",
+    "label": "Nâng ly",
+    "category": "vantri-meme",
+    "categoryLabel": "Anh Vân Trì – Meme bựa",
+    "width": 272,
+    "height": 260
+  }
+]

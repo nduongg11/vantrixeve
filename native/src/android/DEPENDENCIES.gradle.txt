@@ -1,0 +1,4 @@
+// Add these dependencies to the generated android/app/build.gradle.kts (adapt syntax if Groovy):
+implementation("com.google.firebase:firebase-messaging:24.1.2")
+implementation("androidx.core:core-ktx:1.16.0")
+// Also apply the Google Services Gradle plugin and add Firebase google-services.json.

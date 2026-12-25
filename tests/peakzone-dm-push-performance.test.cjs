@@ -1,0 +1,36 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+
+const community = read('assets/js/25-peakzone-community.js');
+const communityEdge = read('supabase/functions/pz-community/index.ts');
+const tournament = read('assets/js/27-peakzone-tournaments.js');
+const lobby = read('assets/js/22-peakzone-lobby.js');
+const pushClient = read('assets/js/17-push-notifications.js');
+const pushEdge = read('supabase/functions/pz-send-push/index.ts');
+const worker = read('service-worker.js');
+const migration = read('database/49_peakzone_performance_and_dm_push.sql');
+
+assert.match(communityEdge, /pz_community_feed_stats/, 'feed edge must use the bounded aggregate endpoint');
+assert.match(communityEdge, /rpc\('pz_community_feed_stats'/, 'community edge must avoid loading every comment/reaction for each post');
+assert.match(community, /void loadRoomProfiles\(\)/, 'room-profile enrichment must not block the feed first paint');
+assert.match(community, /lastLoadedAt/ , 'community feed should reuse a short-lived same-user cache');
+assert.match(tournament, /publicListCache|adminListCache/, 'tournament lists should use a short-lived cache');
+assert.match(tournament, /Promise\.all\(requests\)/, 'tournament details and partner options should load concurrently');
+assert.match(tournament, /},45000\)/, 'tournament detail auto-refresh should be less aggressive');
+assert.match(lobby, /pzSendPrivateChatPush/, 'persisted direct messages should trigger a non-blocking push attempt');
+assert.match(pushClient, /action:'chat_push'/, 'push client must call the dedicated private-message action');
+assert.match(pushEdge, /if \(action === 'chat_push'\)/, 'push edge must implement private-message delivery');
+assert.match(pushEdge, /chatPayload\.directTo/ , 'push edge must verify the persisted recipient');
+assert.match(pushEdge, /recipient_push_not_registered/, 'push edge must report when recipient has no registered device');
+assert.match(pushEdge, /Bạn có tin nhắn riêng mới trên PEAKZONE/, 'push content must not expose the private message body');
+assert.match(worker, /const isChat = payload\.kind === 'chat'/, 'service worker must recognise private-message notifications');
+assert.match(worker, /isCall \|\| isChat/, 'foreground clients should not receive duplicate operating-system notifications');
+assert.match(migration, /CREATE OR REPLACE FUNCTION public\.pz_community_feed_stats/, 'migration must create aggregate RPC');
+assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.pz_chat_push_deliveries/, 'migration must create dedupe delivery log');
+assert.match(migration, /RETURNING id INTO v_event_id/, 'room send RPC must return persisted event id');
+assert.match(migration, /'eventId',v_event_id,'payload',pay/, 'room send RPC must return canonical event payload');
+assert.doesNotMatch(migration, /DROP TABLE|TRUNCATE|DELETE FROM|ALTER TABLE\s+[^;]+DROP/i, 'migration must preserve existing records');
+console.log('PASS: private DM Web Push, service-worker handling, bounded community feed, tournament caches and additive SQL migration');

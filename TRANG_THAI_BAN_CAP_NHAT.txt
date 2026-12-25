@@ -1,0 +1,26 @@
+PEAKZONE – TRẠNG THÁI BẢN FULL SOURCE UPDATE
+============================================
+
+CÁC NỘI DUNG ĐƯỢC TÍCH HỢP TRONG GÓI
+- Nguồn website PEAKZONE đầy đủ từ bản gần nhất có trong Library.
+- Đồng bộ mô-đun sảnh/chat phiên bản mới nhất đã lưu trước đó.
+- Đổi sảnh giao lưu thành “Trà đá Vân Trì”.
+- Chuyển chế độ từ xé vé sang giao lưu tại 21:00, múi giờ Asia/Ho_Chi_Minh.
+- Giữ phiên/thành viên trong sảnh sau 21:00; chat, ảnh, voice, gọi và phòng cờ
+  vẫn được thiết kế để tiếp tục hoạt động.
+- Bổ sung gửi ảnh chat có nén ở trình duyệt, hiển thị ảnh và thu hồi ảnh cùng tin nhắn.
+- Bổ sung quy tắc 21:00 trong RPC SQL, hai Edge Functions điều phối và trigger
+  chặn thêm trận sân mới trong peakzone_state.
+- Bỏ số phần trăm mẫu ở biểu đồ trang chủ; dùng dữ liệu booking và ghi rõ là
+  công suất đặt sân, không phải thời gian sử dụng thực tế.
+
+CÁC PHẦN CHƯA THỂ GỌI LÀ HOÀN THIỆN
+- Chưa có thùng rác và restore mềm toàn bộ giao dịch tài chính.
+- Chưa có dữ liệu check-in/check-out đủ để xác định thời gian sử dụng sân thực tế.
+- Chưa đối soát được chênh lệch doanh thu vì không truy cập được cơ sở dữ liệu thật.
+- Chưa xác thực SQL36, hai Edge Functions, RLS, WebRTC/TURN trên Supabase thật.
+
+Đã chạy: node --check cho các JavaScript trong assets/js và bài test luật cờ hiện có.
+Chưa chạy: PostgreSQL/Deno/live integration tests.
+
+Xem HUONG_DAN_CAP_NHAT_TRADA_VAN_TRI_21H.txt trước khi triển khai.

@@ -1,0 +1,86 @@
+PEAKZONE – BẢN CẬP NHẬT TỔNG HỢP: TRÀ ĐÁ VÂN TRÌ (21:00)
+===============================================================
+
+GÓI NÀY DÙNG LÀM BẢN CẬP NHẬT CHO MÃ NGUỒN ĐÃ CÓ
+- Giữ nguyên các phân hệ của gói PEAKZONE nền: quản lý sân, khách, tài chính,
+  gọi đồ/kho, check-in, sảnh chờ, ghép trận, giải đấu và phòng cờ.
+- Đồng bộ phiên bản chat/sảnh mới nhất từ bản vá đã lưu trước đó.
+- Đổi chế độ sảnh giao lưu từ 23:00 thành 21:00 theo Asia/Ho_Chi_Minh.
+- Đổi tên phần giao lưu/chat thành “Trà đá Vân Trì”.
+- Bổ sung nút gửi ảnh trong chat; ảnh được trình duyệt nén và gửi qua RPC
+  pz_room_send, có xác minh phiên/thành viên ở Supabase. Ảnh được lưu trong
+  payload sự kiện chat (bảng pz_room_events), không cần tạo Storage bucket.
+- Thu hồi tin nhắn vẫn đồng bộ; khi thu hồi ảnh, dữ liệu ảnh cũng được xóa khỏi
+  bản tin hiển thị.
+- Giữ thành viên ở trong sảnh sau 21:00; không tự đăng xuất hoặc đánh dấu rời phòng.
+- Chặn hàng chờ/ghép trận sau 21:00 ở RPC, hai Edge Functions điều phối và trigger
+  trên peakzone_state. Các trận đã tồn tại vẫn có thể cập nhật/kết thúc.
+- Ngày hôm sau, khi qua 00:00 và trước 21:00, chế độ sảnh chờ được mở lại; thành viên
+  cần bấm BẮT ĐẦU XÉ VÉ để vào hàng chờ trở lại.
+
+CẤU TRÚC
+- Tất cả website nằm trong thư mục PEAKZONE_PUBLIC_BOARDROOMS/.
+- Giữ nguyên cấu trúc assets/, database/, supabase/, tests/.
+- Tệp migration mới: database/36_peakzone_trada_vantri_21h_chat_images.sql.
+
+CẬP NHẬT MÃ NGUỒN
+1. Sao lưu repository đang triển khai.
+2. Đưa nội dung thư mục PEAKZONE_PUBLIC_BOARDROOMS trong ZIP vào đúng thư mục
+   PEAKZONE_PUBLIC_BOARDROOMS của repository, cho phép thay thế các tệp trùng tên.
+3. Commit và đợi Netlify báo Published. Cấu hình thư mục gốc/publish giữ như hiện tại.
+4. Nếu đang dùng deploy bằng GitHub, không đổi Base directory hoặc Publish directory
+   nếu cấu hình hiện tại đang chạy đúng.
+
+CẬP NHẬT SUPABASE
+1. Sao lưu database trước khi chạy migration.
+2. Mở Supabase Dashboard > SQL Editor.
+3. Đảm bảo các migration nền 21–32 đã chạy đúng phiên bản dự án, đặc biệt SQL26
+   (RPC sảnh/chat) và SQL27 (khung giờ điểm danh).
+4. Mở và chạy TOÀN BỘ file database/36_peakzone_trada_vantri_21h_chat_images.sql.
+   File này thay thế hành vi cutoff cũ ở SQL34/SQL35; chạy sau các migration nền.
+   Không cần chạy lại SQL35 nếu đã chạy trước đó.
+5. Nếu SQL báo lỗi, dừng tại đó và gửi nguyên văn lỗi; không chạy lặp nhiều lần.
+
+DEPLOY EDGE FUNCTIONS
+Vì hai hàm điều phối được cập nhật để tuân thủ giờ 21:00, cần deploy lại:
+- supabase functions deploy pz-auto-dispatch --no-verify-jwt
+- supabase functions deploy quick-pz-auto-dispatch --no-verify-jwt
+Giữ nguyên secrets hiện có. Không đưa SUPABASE_SERVICE_ROLE_KEY hoặc các secrets lên frontend.
+
+KIỂM TRA SAU CẬP NHẬT
+- Trước 21:00: đăng nhập khách, điểm danh, sửa khung giờ, bật/tắt hàng chờ.
+- Từ 21:00: không nhận điểm danh/hàng chờ/ghép trận mới; phiên vẫn ở lại sảnh.
+- Từ 21:00: chat chữ, gửi ảnh, gửi voice, thu hồi tin nhắn, gọi mic/video và phòng cờ vẫn hoạt động.
+- Mở hai trình duyệt/thiết bị, gửi ảnh từ máy A và kiểm tra máy B nhìn thấy cùng ảnh.
+- Thu hồi ảnh từ máy gửi và kiểm tra ảnh biến mất ở máy nhận sau khi đồng bộ.
+- Qua 00:00: kiểm tra sảnh chờ hoạt động trở lại; thử bật hàng chờ trước 21:00.
+- Kiểm tra các trận đang diễn ra không bị xóa hoặc tự ghi kết quả.
+- Kiểm tra chủ sân, tài chính, chốt ca, giải đấu và các phân hệ cũ không bị ảnh hưởng.
+
+GIỚI HẠN XÁC MINH VÀ CÁC PHẦN CHƯA ĐƯỢC XÁC NHẬN
+Gói này là bản FULL SOURCE UPDATE trên nền mã nguồn PEAKZONE gần nhất tìm thấy,
+không phải bằng chứng rằng mọi yêu cầu đã chạy thành công trên Supabase thật.
+
+ĐÃ KIỂM TRA CỤC BỘ
+- Tất cả tệp JavaScript trong assets/js/: node --check thành công.
+- Bài test luật cờ hiện có: tests/peakzone-board-rules.test.cjs: PASS.
+- Đã rà soát và thay biểu đồ phần trăm mẫu ở dashboard bằng tỷ lệ thời lượng
+  ĐẶT SÂN tính từ booking hôm nay; giao diện ghi rõ đây không phải giờ sử dụng thực tế.
+
+CẦN HOÀN THIỆN / KIỂM THỬ RIÊNG TRƯỚC KHI COI LÀ HOÀN TẤT 100%
+- Mã nguồn nền hiện chưa có thùng rác/khôi phục mềm đầy đủ cho mọi giao dịch tài chính.
+  Không dùng nút xóa ca cũ như một tính năng khôi phục giao dịch; cần thiết kế ledger,
+  audit và restore theo từng loại giao dịch, sau khi đối chiếu schema/dữ liệu thật.
+- Báo cáo giờ cao điểm hiện phân bổ theo thời gian ĐẶT trong booking; chưa có cơ chế
+  ghi nhận đầy đủ thời gian check-in/checkout thực tế để tính thời lượng sử dụng thực tế.
+- Sai lệch doanh thu đã nêu (258.000đ / 99.000đ / 198.000đ) chưa thể đối soát nếu
+  không truy vấn dữ liệu thật của tài khoản Supabase và kiểm tra từng giao dịch.
+- Chưa chạy được trình kiểm tra PostgreSQL/Deno trong môi trường đóng gói; migration
+  SQL và hai Edge Functions phải được triển khai, kiểm thử trong dự án Supabase thật.
+- Chưa kiểm thử live WebRTC, TURN, quyền camera/micro, RLS, đồng bộ đa thiết bị,
+  tải ảnh trên mạng thực tế, hoặc hoạt động liên tục sau giờ đóng xé vé.
+
+Vì vậy, trước khi dùng chính thức, hãy sao lưu dữ liệu, chạy SQL36, deploy lại hai
+Edge Functions, rồi thực hiện toàn bộ danh sách kiểm tra bên trên. Nếu SQL hoặc deploy
+báo lỗi, dừng lại và giữ nguyên thông báo lỗi để xử lý; không xóa bảng hoặc chạy lặp
+các migration một cách tùy tiện.

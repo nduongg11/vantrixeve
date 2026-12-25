@@ -1,0 +1,11 @@
+<!-- Merge these entries into the generated iOS app Info.plist. -->
+<key>NSCameraUsageDescription</key>
+<string>PEAKZONE cần camera để thực hiện cuộc gọi video và chia sẻ khoảnh khắc.</string>
+<key>NSMicrophoneUsageDescription</key>
+<string>PEAKZONE cần micro để thực hiện cuộc gọi thoại và video.</string>
+<key>UIBackgroundModes</key>
+<array>
+  <string>voip</string>
+  <string>audio</string>
+  <string>remote-notification</string>
+</array>

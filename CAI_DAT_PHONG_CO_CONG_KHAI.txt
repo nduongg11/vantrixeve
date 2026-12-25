@@ -1,0 +1,46 @@
+PEAKZONE PRO — CÀI PHÂN HỆ PHÒNG CỜ CÔNG KHAI
+================================================
+
+BẢN GÓI NÀY GỒM
+- Website PEAKZONE PRO hoàn chỉnh (index.html + assets/).
+- Bộ luật cờ vua/cờ tướng: assets/js/21-peakzone-games.js.
+- Tích hợp sảnh khách: assets/js/22-peakzone-lobby.js.
+- Phòng cờ công khai, lưu ván, duyệt chỗ và mic riêng: assets/js/23-peakzone-public-boardrooms.js.
+- Migration mới: database/32_peakzone_public_board_rooms.sql.
+- Edge Function cấp credential TURN: supabase/functions/pz-board-turn-credentials/index.ts.
+
+TRƯỚC KHI CÀI
+1. Sao lưu toàn bộ website và database.
+2. Không chỉ thay index.html. Giải nén và deploy toàn bộ thư mục ở cấp gốc ZIP để giữ cấu trúc assets/, database/ và supabase/.
+3. Kiểm tra database hiện tại có bộ phiên khách/sảnh chờ tương ứng với website: SQL22, SQL23, SQL21, SQL25, SQL26 và SQL31. Chỉ chạy SQL32 cho tính năng phòng cờ. Không chạy hàng loạt SQL21–SQL31. SQL24 không thuộc đợt cài này theo ghi chú hiện có trong dự án.
+
+CÀI DATABASE
+- Mở Supabase Dashboard → SQL Editor.
+- Mở database/32_peakzone_public_board_rooms.sql, sao chép toàn bộ nội dung và chạy một lần.
+- Nếu gặp lỗi, dừng và lưu nguyên văn thông báo lỗi; không tự bỏ qua các đoạn lỗi.
+
+DEPLOY WEBSITE
+- Deploy toàn bộ nội dung ở cấp gốc ZIP lên hosting đang dùng (EdgeOne/Netlify).
+- Không đổi tên file trong assets/js/.
+- Sau deploy, tải lại bằng Ctrl+F5 hoặc xóa cache website/PWA.
+
+BẬT TURN CHO MIC (KHUYẾN NGHỊ)
+- Tạo TURN key trên Cloudflare Realtime → TURN Server.
+- Trong Supabase Edge Functions → Secrets, thêm TURN_KEY_ID và TURN_KEY_API_TOKEN (secret của TURN key).
+- Không đưa TURN secret, service_role key hoặc database token vào index.html.
+- Từ thư mục có supabase/config.toml, deploy: supabase functions deploy pz-board-turn-credentials --no-verify-jwt
+- Nếu chưa cấu hình TURN, trang vẫn thử STUN; kết nối mic có thể thất bại ở một số mạng/NAT.
+
+KIỂM THỬ
+1. Hai khách ở cùng mã sân mở tab ♟ Phòng cờ.
+2. Khách A tạo phòng cờ vua; khách B phải nhìn thấy phòng.
+3. B vào xem, xin ghế Đen; A hoặc người chơi hiện tại duyệt. Thử để người thứ ba xin cùng ghế; không được chiếm trùng.
+4. Bắt đầu ván, đi nước ở hai phía, tải lại trang và kiểm tra bàn/lịch sử vẫn được lưu.
+5. Lặp với phòng cờ tướng.
+6. Bật mic ở một thiết bị; thiết bị còn lại để mic tắt nhưng vẫn nghe được. Rời phòng phải dừng mic và biến mất khỏi danh sách.
+7. Thử Wi-Fi với dữ liệu di động để xác minh TURN; xem log Edge Function nếu thất bại.
+
+GIỚI HẠN HIỆN TẠI — ĐỌC TRƯỚC KHI MỞ CÔNG KHAI
+- Luật được kiểm tra trong trình duyệt. RPC hiện xác minh phiên khách, ghế, lượt đi và revision nhưng chưa xác minh lại toàn bộ nước đi bằng engine độc lập trên máy chủ. Không dùng cho thi đấu có giải thưởng hoặc chống gian lận.
+- Cờ tướng xử lý lặp chiếu; các trường hợp lặp đuổi phức tạp theo điều lệ giải cần logic trọng tài bổ sung.
+- SQL và mic/WebRTC chưa được thử trực tiếp trên Supabase/Cloudflare của bạn; phải chạy migration, cấu hình secrets và thử hai thiết bị trước khi đưa vào sử dụng.

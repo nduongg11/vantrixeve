@@ -1,0 +1,24 @@
+<!-- Merge these entries into the generated android/app/src/main/AndroidManifest.xml. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <application>
+    <activity
+      android:name="com.vantri.peakzone.calls.PeakZoneIncomingCallActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:showWhenLocked="true"
+      android:turnScreenOn="true"
+      android:launchMode="singleTask" />
+    <receiver
+      android:name="com.vantri.peakzone.calls.PeakZoneCallActionReceiver"
+      android:exported="false" />
+    <service
+      android:name="com.vantri.peakzone.calls.PeakZoneFirebaseMessagingService"
+      android:exported="false">
+      <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+    </service>
+  </application>
+</manifest>

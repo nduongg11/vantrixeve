@@ -177,6 +177,13 @@
         const RANK_KEEP_DAYS = 120, RANK_VER = 3, RANK_KEEP_WEEKS = 156;
         const pad2 = n => String(n).padStart(2, '0');
         const dayKeyOf = ts => { const d = new Date(ts); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+        // Billing date is always Vietnam local time, regardless of the device timezone.
+        const vnDayKeyOf = ts => {
+            const d = new Date(Number(ts)); if (!Number.isFinite(d.getTime())) return '';
+            const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d);
+            const part = type => parts.find(x => x.type === type)?.value || '';
+            return `${part('year')}-${part('month')}-${part('day')}`;
+        };
         const nameKey = n => 'n:' + noAccent(n).toLowerCase().trim().replace(/\s+/g, ' ').slice(0, 50);
         const playerKey = p => digitsOf(p.phone) || nameKey(p.name);
         const rankRef = p => ({ k: playerKey(p), n: String(p.name || '').slice(0, 60) });
@@ -347,6 +354,16 @@
                 }
                 delete p.paid;
                 p.ticketPaid = !!p.ticketPaid; p.ticketPaidAmt = num(p.ticketPaidAmt); p.waterPaidAmt = num(p.waterPaidAmt);
+                p.ticketChargeStartedAt = num(p.ticketChargeStartedAt);
+                // Legacy client-generated timestamps had no server proof. Only trust a marker
+                // explicitly refreshed from pz_lobby_members.ticket_started_at.
+                p.ticketStartVerified = p.ticketStartVerified === true && p.ticketChargeProof === 'supabase_ticket_started_at';
+                if (!p.ticketStartVerified) { p.ticketChargeStartedAt = 0; delete p.ticketChargeProof; }
+                p.ticketPaidAt = num(p.ticketPaidAt);
+                p.ticketPaidDate = String(p.ticketPaidDate || '').slice(0, 10);
+                // Preserve the date of a legacy payment when its explicit start timestamp exists.
+                if (p.ticketPaid && !p.ticketPaidDate && p.ticketPaidAt > 0) p.ticketPaidDate = vnDayKeyOf(p.ticketPaidAt);
+                else if (p.ticketPaid && !p.ticketPaidDate && p.ticketStartVerified && p.ticketChargeStartedAt > 0) p.ticketPaidDate = vnDayKeyOf(p.ticketChargeStartedAt);
                 p.onlinePaidAmt = Math.max(0, num(p.onlinePaidAmt));
                 p.paymentRef = String(p.paymentRef || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
                 p.paymentLastAt = num(p.paymentLastAt);
@@ -631,19 +648,43 @@
         }
 
         const stockOf = w => w.opening + w.inQty - w.outQty + w.adjQty;
+        function hasConfirmedTicketStartToday(p) {
+            const startedAt = num(p?.ticketChargeStartedAt);
+            return p?.ticketStartVerified === true && p?.ticketChargeProof === 'supabase_ticket_started_at' && startedAt > 0 && vnDayKeyOf(startedAt) === vnDayKeyOf(Date.now());
+        }
+        function ticketChargeIdentity(p) {
+            const phone = digitsOf(p?.phone);
+            if (phone) return 'phone:' + phone;
+            if (p?.lobbyMemberId) return 'lobby:' + String(p.lobbyMemberId);
+            return 'id:' + String(p?.id || '');
+        }
+        function isDailyTicketChargeOwner(p) {
+            if (!hasConfirmedTicketStartToday(p)) return false;
+            const roomId = String(p.roomId || ''), identity = ticketChargeIdentity(p);
+            const peers = (state.players || []).filter(other => other
+                && ticketChargeIdentity(other) === identity && hasConfirmedTicketStartToday(other));
+            peers.sort((a, b) => num(a.ticketChargeStartedAt) - num(b.ticketChargeStartedAt)
+                || String(a.id || '').localeCompare(String(b.id || '')));
+            return peers.length > 0 && peers[0] === p;
+        }
         function billOf(p) {
             const price = state.settings.waterPrice;
             const roomTicket = getRoom(p.roomId)?.ticketPrice || 0;
-            const ticket = p.viaLobby && !p.ticketStartedAt ? 0 : roomTicket;
+            const dayKey = vnDayKeyOf(Date.now());
+            // Only a timestamp written by the explicit BẮT ĐẦU XÉ VÉ RPC can activate the ticket fee.
+            // Check-in, manual owner add, lounge presence and sync timestamps do not count.
+            const ticketEligible = isDailyTicketChargeOwner(p);
+            const ticket = ticketEligible ? roomTicket : 0;
+            const ticketPaidToday = ticketEligible && String(p.ticketPaidDate || '') === dayKey;
             const debtQty = Math.max(0, p.lost - p.lostPaid);
-            const ticketPaidMoney = p.ticketPaid ? (p.ticketPaidAmt || ticket) : 0;
-            const ticketDue = p.ticketPaid ? 0 : ticket;
+            const ticketPaidMoney = ticketPaidToday ? (p.ticketPaidAmt || ticket) : 0;
+            const ticketDue = ticketEligible && !ticketPaidToday ? ticket : 0;
             const waterDue = debtQty * price;
             const onlinePaid = Math.max(0, num(p.onlinePaidAmt));
             const paid = ticketPaidMoney + p.waterPaidAmt + onlinePaid;
             // Tiền online đã được webhook xác nhận được trừ trực tiếp vào công nợ còn lại.
             const due = Math.max(0, ticketDue + waterDue - onlinePaid);
-            return { ticket, ticketDue, debtQty, waterDue, onlinePaid, paid, due, total: paid + due };
+            return { ticket, ticketDue, ticketEligible, ticketPaidToday, dayKey, debtQty, waterDue, onlinePaid, paid, due, total: paid + due };
         }
         const owedBottles = p => Math.max(0, p.won - p.redeemed);
 
@@ -1388,7 +1429,8 @@
                 group: (document.getElementById('apGroup')?.value || '').trim().slice(0, 40),
                 gender: genderVal,
                 won: 0, lost: 0, redeemed: 0, playedCount: 0, approved: autoApprove,
-                ticketPaid: false, ticketPaidAmt: 0, lostPaid: 0, waterPaidAmt: 0, redeemHistory: [], lastFinishedAt: 0
+                ticketPaid: false, ticketPaidAmt: 0, lostPaid: 0, waterPaidAmt: 0, redeemHistory: [], lastFinishedAt: 0,
+                attendanceDate: vnDayKeyOf(Date.now()), attendanceSource: 'owner_manual'
             };
             if (dSingles !== undefined) newP.duprSingles = dSingles;
             if (dDoubles !== undefined) newP.duprDoubles = dDoubles;
@@ -2130,6 +2172,7 @@
         }
 
         function statusBadge(b) {
+            if (!b.ticketEligible && b.debtQty <= 0 && b.onlinePaid <= 0) return '<span class="text-slate-400 font-bold">Chưa bắt đầu xé vé</span>';
             if (b.due <= 0) return `<span class="text-emerald-400 font-bold">${b.onlinePaid > 0 ? 'Đã chuyển khoản' : 'Đã thu đủ'}</span>`;
             if (b.onlinePaid > 0) return '<span class="text-amber-300 font-bold">Chuyển khoản 1 phần</span>';
             if (b.paid > 0) return '<span class="text-amber-300 font-bold">Thu một phần</span>';
@@ -2152,11 +2195,12 @@
                     const btn = (cls, fn, label) => `<button onclick="${fn}('${id}')" class="px-2 py-1 rounded ${cls} text-xs font-bold">${label}</button>`;
                     let acts = '';
                     if (b.due > 0) acts += btn('pz-btn-sub', 'openQrModal', 'QR');
-                    acts += btn('bg-emerald-500/20 text-emerald-300', 'toggleTicketPaid', p.ticketPaid ? 'Hoàn vé' : 'Thu vé');
+                    if (b.ticketEligible) acts += btn('bg-emerald-500/20 text-emerald-300', 'toggleTicketPaid', b.ticketPaidToday ? 'Hoàn vé' : 'Thu vé');
+                    else acts += '<span class="px-2 py-1 text-[11px] text-slate-500">Chưa bắt đầu xé vé</span>';
                     if (b.debtQty > 0) acts += btn('bg-cyan-500/20 text-cyan-300', 'payWater', 'Thu nước');
                     else if (p.lostPaid > 0) acts += btn('bg-slate-700/60 text-slate-300', 'undoWaterPayment', 'Hoàn nước');
                     if (b.due > 0) acts += btn('bg-[#2dd4bf]/20 text-[#2dd4bf]', 'payAll', 'Thu hết');
-                    return `<tr><td class="py-2 px-3 text-white font-semibold">${esc(p.name)}<div class="text-[10px] text-slate-500 font-normal">${esc(p.phone || '')}</div></td><td class="py-2 px-3 text-xs">${esc(getRoom(p.roomId)?.code || '-')}</td><td class="py-2 px-3 font-mono ${b.due > 0 ? 'text-[#2dd4bf]' : 'text-slate-500'}">${fmtMoney(b.due)}</td><td class="py-2 px-3 text-[11px] text-slate-400 leading-snug">Vé ${fmtMoney(b.ticket)} ${p.ticketPaid ? '✓' : '• chưa thu'}<br>Nước: thua ${p.lost}, đã thu ${p.lostPaid}${b.debtQty ? `, <span class="text-amber-300">nợ ${b.debtQty} = ${fmtMoney(b.waterDue)}</span>` : ''}</td><td class="py-2 px-3 text-center text-xs">${statusBadge(b)}</td><td class="py-2 px-3 text-right space-x-1 whitespace-nowrap">${acts}</td></tr>`;
+                    return `<tr><td class="py-2 px-3 text-white font-semibold">${esc(p.name)}<div class="text-[10px] text-slate-500 font-normal">${esc(p.phone || '')}</div></td><td class="py-2 px-3 text-xs">${esc(getRoom(p.roomId)?.code || '-')}</td><td class="py-2 px-3 font-mono ${b.due > 0 ? 'text-[#2dd4bf]' : 'text-slate-500'}">${fmtMoney(b.due)}</td><td class="py-2 px-3 text-[11px] text-slate-400 leading-snug">Vé ${fmtMoney(b.ticket)} ${b.ticketPaidToday ? '✓' : (b.ticketEligible ? '• chưa thu' : '• chưa bắt đầu')}<br>Nước: thua ${p.lost}, đã thu ${p.lostPaid}${b.debtQty ? `, <span class="text-amber-300">nợ ${b.debtQty} = ${fmtMoney(b.waterDue)}</span>` : ''}</td><td class="py-2 px-3 text-center text-xs">${statusBadge(b)}</td><td class="py-2 px-3 text-right space-x-1 whitespace-nowrap">${acts}</td></tr>`;
                 }).join('') || '<tr><td colspan="6" class="py-4 px-3 text-xs text-slate-500 text-center">Chưa có khách.</td></tr>';
         }
         function renderGuestBilling() {
@@ -2169,7 +2213,7 @@
                 const b = billOf(p);
                 const pay = b.due > 0 ? `<button onclick="openQrModal('${esc(p.id)}')" class="pz-btn-lime px-3 py-1.5 rounded-lg text-xs">Thanh toán QR</button>` : '<span class="text-emerald-400 text-xs font-bold">✅ Đã thu đủ</span>';
                 const onlineStatus = b.onlinePaid > 0 ? `<p class="text-[10px] text-amber-300">${b.due > 0 ? 'Chuyển khoản một phần' : 'Đã chuyển khoản'} • SePay đã nhận ${fmtMoney(b.onlinePaid)}</p>` : '';
-                return `<div class="p-4 rounded-xl bg-[#142238] border border-[#40516a] flex justify-between items-center gap-3"><div><p class="font-bold text-white">${esc(p.name)}</p><p class="text-xs text-[#2dd4bf] font-mono">Còn phải nộp: ${fmtMoney(b.due)}</p><p class="text-[11px] text-slate-400">Vé ${fmtMoney(b.ticket)}${p.ticketPaid ? ' ✓' : ''} • Thua ${p.lost} chai${b.debtQty ? ` (nợ ${b.debtQty})` : ''} • Thắng ${p.won} chai${owedBottles(p) ? ` (còn ${owedBottles(p)} chưa nhận)` : ''}</p>${onlineStatus}</div>${pay}</div>`;
+                return `<div class="p-4 rounded-xl bg-[#142238] border border-[#40516a] flex justify-between items-center gap-3"><div><p class="font-bold text-white">${esc(p.name)}</p><p class="text-xs text-[#2dd4bf] font-mono">Còn phải nộp: ${fmtMoney(b.due)}</p><p class="text-[11px] text-slate-400">Vé ${fmtMoney(b.ticket)}${b.ticketPaidToday ? ' ✓' : (!b.ticketEligible ? ' • chưa bắt đầu' : '')} • Thua ${p.lost} chai${b.debtQty ? ` (nợ ${b.debtQty})` : ''} • Thắng ${p.won} chai${owedBottles(p) ? ` (còn ${owedBottles(p)} chưa nhận)` : ''}</p>${onlineStatus}</div>${pay}</div>`;
             }).join('');
             const bookingCards = (state.bookings || []).filter(b => guestPhone && digitsOf(b.customerPhone) === guestPhone && b.status !== 'cancelled').map(b => {
                 const due = Math.max(0, num(b.netAmount) - num(b.paidAmount));
@@ -2211,13 +2255,26 @@
             clearPersistentGuestSession();
             logout(true);
         }
-        function setTicketPaid(p, on) { p.ticketPaid = on; p.ticketPaidAmt = on ? (getRoom(p.roomId)?.ticketPrice || 0) : 0; }
+        function setTicketPaid(p, on) {
+            if (on) {
+                const b = billOf(p);
+                if (!b.ticketEligible) return false;
+                if (b.ticketPaidToday) return true;
+                p.ticketPaid = true; p.ticketPaidAmt = b.ticket; p.ticketPaidDate = b.dayKey; p.ticketPaidAt = Date.now();
+                return true;
+            }
+            p.ticketPaid = false; p.ticketPaidAmt = 0; p.ticketPaidDate = ''; p.ticketPaidAt = 0;
+            return true;
+        }
         function setWaterPaid(p) { const d = Math.max(0, p.lost - p.lostPaid); p.waterPaidAmt += d * state.settings.waterPrice; p.lostPaid = p.lost; }
         function toggleTicketPaid(id) {
             if (guardAdmin()) return;
             const p = getPlayer(id); if (!p) return;
-            setTicketPaid(p, !p.ticketPaid);
-            addAuditLog(`${p.ticketPaid ? 'Thu' : 'Hoàn'} tiền vé: ${p.name}`); saveState(); renderAll();
+            const before = billOf(p);
+            if (!before.ticketEligible) { toast('Khách chưa bấm BẮT ĐẦU XÉ VÉ nên chưa phát sinh tiền vé.', 'info'); return; }
+            const paying = !before.ticketPaidToday;
+            if (!setTicketPaid(p, paying)) return;
+            addAuditLog(`${paying ? 'Thu' : 'Hoàn'} tiền vé: ${p.name}`); saveState(); renderAll();
         }
         function payWater(id) {
             if (guardAdmin()) return;

@@ -164,7 +164,7 @@ async function handle(req: Request): Promise<Response> {
         owner_lobby_ping_rpc: !!ownerPing,
       };
       const ready = Object.values(checks).every(Boolean);
-      return respond({ok:ready,service:'pz-community',version:'2026-12-26-owner-lounge-auth-health-03',ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
+      return respond({ok:ready,service:'pz-community',version:'2026-12-26-owner-lounge-auth-health-04',ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
     }
 
     const auth = await authenticate(db, String(input.p_token || ''), String(input.p_owner || ''));

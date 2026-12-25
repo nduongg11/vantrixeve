@@ -852,6 +852,20 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
   @media(max-width:600px){#pz-pwa-install-rail{left:12px;right:12px;bottom:12px;max-width:none}#pz-pwa-ios-reopen{right:12px;bottom:12px}.pz-pwa-panel{padding:18px;border-radius:18px}}
   @media(display-mode:standalone){#pz-pwa-install-rail,#pz-pwa-ios-reopen{display:none!important}}
 </style>
+
+<style id="pz-safe-area-global-final">
+  html { min-height:100%; }
+  body { min-height:100dvh; }
+  #pztModalRoot { padding-top:calc(12px + env(safe-area-inset-top,0px)) !important; padding-bottom:calc(12px + env(safe-area-inset-bottom,0px)) !important; }
+  #pztModalRoot .pzt-shell { max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px); }
+  #pz-pwa-install-rail,#pz-pwa-ios-reopen { bottom:calc(16px + env(safe-area-inset-bottom,0px)) !important; }
+  #pz-pwa-ios-modal { padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px)) !important; }
+  @media(max-width:767px){
+    .pz-guest-bottom-nav { bottom:calc(8px + env(safe-area-inset-bottom,0px)) !important; }
+    #pzl:not(.pzl-call-mode) { padding-top:env(safe-area-inset-top,0px) !important; padding-bottom:env(safe-area-inset-bottom,0px) !important; }
+    #pzl:not(.pzl-call-mode)>header { padding-top:calc(8px + env(safe-area-inset-top,0px)) !important; }
+  }
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
     <div id="pzPoweredByMark" aria-hidden="true" class="fixed top-3 right-4 z-[60] pointer-events-none select-none flex items-center gap-1.5 text-[9px] sm:text-[10px] tracking-[0.12em] text-slate-500/70"><span class="font-medium">POWERED BY</span><span class="font-semibold tracking-[0.16em] text-slate-500/90">THÙY DƯƠNG</span></div>

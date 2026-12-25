@@ -47,15 +47,15 @@ async function ownerCourt(db: any, token: string) {
   return String(data).toUpperCase();
 }
 async function ensureCategoryCourt(db:any, categoryId:string, court:string) {
-  const {data,error}=await db.from('pz_tournament_categories').select('id,tournament:pz_tournaments!inner(court_code)').eq('id',categoryId).maybeSingle();
-  if(error)throw error; return !!data && data.tournament?.court_code===court;
+  const {data,error}=await db.from('pz_tournament_categories').select('id,tournament:pz_tournaments!inner(court_code,deleted_at)').eq('id',categoryId).maybeSingle();
+  if(error)throw error; return !!data && data.tournament?.court_code===court && !data.tournament?.deleted_at;
 }
 async function ensureMatchCourt(db:any, matchId:string, court:string) {
-  const {data,error}=await db.from('pz_tournament_matches').select('id,category:pz_tournament_categories!inner(tournament:pz_tournaments!inner(court_code))').eq('id',matchId).maybeSingle();
-  if(error)throw error; return !!data && data.category?.tournament?.court_code===court;
+  const {data,error}=await db.from('pz_tournament_matches').select('id,category:pz_tournament_categories!inner(tournament:pz_tournaments!inner(court_code,deleted_at))').eq('id',matchId).maybeSingle();
+  if(error)throw error; return !!data && data.category?.tournament?.court_code===court && !data.category?.tournament?.deleted_at;
 }
 async function ensureTournamentCourt(db:any, tournamentId:string, court:string) {
-  const {data,error}=await db.from('pz_tournaments').select('id').eq('id',tournamentId).eq('court_code',court).maybeSingle();
+  const {data,error}=await db.from('pz_tournaments').select('id').eq('id',tournamentId).eq('court_code',court).is('deleted_at',null).maybeSingle();
   if(error)throw error; return !!data;
 }
 
@@ -114,7 +114,7 @@ async function getProfileMap(db:any,ids:string[]){
   return new Map((data||[]).map((x:any)=>[x.id,{id:x.id,display_name:x.display_name,avatar_url:publicUrl(db,x.avatar_path)}]));
 }
 async function getTournament(db:any,id:string,court:string,owner:boolean,profileId:string|null){
-  const {data:t,error:te}=await db.from('pz_tournaments').select('*').eq('id',id).eq('court_code',court).maybeSingle();
+  const {data:t,error:te}=await db.from('pz_tournaments').select('*').eq('id',id).eq('court_code',court).is('deleted_at',null).maybeSingle();
   if(te)throw te; if(!t || (!owner && (!t.published||t.status==='draft')))throw new Error('Không tìm thấy giải đấu công khai.');
   const {data:cats,error:ce}=await db.from('pz_tournament_categories').select('*').eq('tournament_id',id).order('created_at');if(ce)throw ce;
   const categoryIds=(cats||[]).map((x:any)=>x.id);
@@ -275,7 +275,7 @@ async function handle(req:Request):Promise<Response>{
       return json(req,{ok:true,claimed:ids.length,profile_id:profile.id});
     }
     if(action==='list'){
-      let q=db.from('pz_tournaments').select('id,name,cover_path,description,starts_at,venue,registration_deadline,fee,capacity,format,status,prize,published,created_at').eq('court_code',court).order('starts_at',{ascending:false});
+      let q=db.from('pz_tournaments').select('id,name,cover_path,description,starts_at,venue,registration_deadline,fee,capacity,format,status,prize,published,created_at').eq('court_code',court).is('deleted_at',null).order('starts_at',{ascending:false});
       if(!owner)q=q.eq('published',true).neq('status','draft');
       const {data,error}=await q;if(error)throw error;const ids=(data||[]).map((x:any)=>x.id);
       const {data:cats,error:ce}=ids.length?await db.from('pz_tournament_categories').select('id,tournament_id,code,label,capacity,group_count,advancers_per_group,registration_locked').in('tournament_id',ids):{data:[],error:null};if(ce)throw ce;
@@ -315,35 +315,29 @@ async function handle(req:Request):Promise<Response>{
       if(x.registration_deadline!==undefined)patch.registration_deadline=/^\d{4}-\d{2}-\d{2}$/.test(String(x.registration_deadline))?x.registration_deadline:null;
       if(x.fee!==undefined)patch.fee=Math.max(0,Number(x.fee)||0);if(x.capacity!==undefined)patch.capacity=Math.max(2,Math.min(512,Number(x.capacity)||2));
       if(x.format!==undefined&&['groups_knockout','round_robin','knockout'].includes(x.format))patch.format=x.format;
-      const {data,error}=await db.from('pz_tournaments').update(patch).eq('id',id).eq('court_code',court).select('*').maybeSingle();if(error)throw error;if(!data)return json(req,{error:'Không tìm thấy giải.'},404);
+      const {data,error}=await db.from('pz_tournaments').update(patch).eq('id',id).eq('court_code',court).is('deleted_at',null).select('*').maybeSingle();if(error)throw error;if(!data)return json(req,{error:'Không tìm thấy giải hoặc giải đã được xóa.'},404);
       return json(req,{ok:true,tournament:data});
     }
     if(action==='delete'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới được xóa giải.'},403);
       const id=String(input.tournament_id||'');
       if(!uuidRe.test(id))return json(req,{error:'Mã giải không hợp lệ.'},400);
-      const {data:tournament,error:te}=await db.from('pz_tournaments').select('id,cover_path').eq('id',id).eq('court_code',court).maybeSingle();
+      const {data:tournament,error:te}=await db.from('pz_tournaments').select('id,name,deleted_at').eq('id',id).eq('court_code',court).is('deleted_at',null).maybeSingle();
       if(te)throw te;
-      if(!tournament)return json(req,{error:'Không tìm thấy giải hoặc giải không thuộc sân này.'},404);
-      const [galleryResult,summaryResult]=await Promise.all([
-        db.from('pz_tournament_gallery').select('media_path').eq('tournament_id',id),
-        db.from('pz_tournament_summaries').select('poster_path').eq('tournament_id',id).maybeSingle()
-      ]);
-      if(galleryResult.error)throw galleryResult.error;
-      if(summaryResult.error)throw summaryResult.error;
-      const paths=[tournament.cover_path,summaryResult.data?.poster_path,...(galleryResult.data||[]).map((x:any)=>x.media_path)].filter((x:any)=>typeof x==='string'&&x.length>0);
-      const {error:de}=await db.from('pz_tournaments').delete().eq('id',id).eq('court_code',court);
+      if(!tournament)return json(req,{error:'Không tìm thấy giải hoặc giải đã được xóa.'},404);
+      // Soft-delete: hide the tournament from both public and owner lists, but retain
+      // registrations, athlete IDs, groups, matches, final scores and DUPR ledger.
+      const now=new Date().toISOString();
+      const {error:de}=await db.from('pz_tournaments').update({
+        deleted_at:now,published:false,status:'cancelled',updated_at:now
+      }).eq('id',id).eq('court_code',court).is('deleted_at',null);
       if(de)throw de;
-      if(paths.length){
-        const {error:storageError}=await db.storage.from('pz-tournaments').remove([...new Set(paths)]);
-        if(storageError)console.warn('[pz-tournaments] storage cleanup after delete:',storageError.message);
-      }
-      return json(req,{ok:true,deleted_id:id});
+      return json(req,{ok:true,deleted_id:id,soft_deleted:true,history_preserved:true});
     }
     if(action==='status'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới được đổi trạng thái.'},403);
       const id=String(input.tournament_id||''),status=String(input.status||'');if(!uuidRe.test(id)||!['draft','registration_open','registration_closed','in_progress','completed','cancelled'].includes(status))return json(req,{error:'Trạng thái không hợp lệ.'},400);
-      const {data,error}=await db.from('pz_tournaments').update({status,published:status!=='draft',updated_at:new Date().toISOString()}).eq('id',id).eq('court_code',court).select('*').maybeSingle();if(error)throw error;if(!data)return json(req,{error:'Không tìm thấy giải.'},404);return json(req,{ok:true,tournament:data});
+      const {data,error}=await db.from('pz_tournaments').update({status,published:status!=='draft',updated_at:new Date().toISOString()}).eq('id',id).eq('court_code',court).is('deleted_at',null).select('*').maybeSingle();if(error)throw error;if(!data)return json(req,{error:'Không tìm thấy giải hoặc giải đã được xóa.'},404);return json(req,{ok:true,tournament:data});
     }
     if(action==='register'){
       if(owner||!profile)return json(req,{error:'Người chơi cần đăng nhập để đăng ký.'},403);
@@ -625,9 +619,28 @@ async function handle(req:Request):Promise<Response>{
     }
     if(action==='summary_publish'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới công bố tổng kết.'},403);
-      const id=String(input.tournament_id||''),path=safe(input.poster_path,600);if(!uuidRe.test(id)||!path.startsWith(`${court}/${id}/`))return json(req,{error:'Poster không hợp lệ.'},400);if(!await ensureTournamentCourt(db,id,court))return json(req,{error:'Không tìm thấy giải đấu.'},404);
-      const {data:s,error}=await db.from('pz_tournament_summaries').select('summary').eq('tournament_id',id).maybeSingle();if(error)throw error;if(!s)return json(req,{error:'Chưa có dữ liệu tổng kết. Hãy kết thúc giải trước.'},404);
-      const {error:up}=await db.from('pz_tournament_summaries').update({poster_path:path,published:true,published_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('tournament_id',id);if(up)throw up;return json(req,{ok:true,poster_url:publicUrl(db,path)});
+      const id=String(input.tournament_id||''),path=safe(input.poster_path,600);
+      const categoryId=String(input.poster_category_id||''),categoryLabel=safe(input.poster_category_label,120);
+      if(!uuidRe.test(id)||!path.startsWith(`${court}/${id}/`))return json(req,{error:'Poster không hợp lệ.'},400);
+      if(!categoryId||!uuidRe.test(categoryId))return json(req,{error:'Hãy chọn một nội dung thi đấu hợp lệ cho poster.'},400);
+      if(!await ensureTournamentCourt(db,id,court))return json(req,{error:'Không tìm thấy giải đấu.'},404);
+      const {data:s,error}=await db.from('pz_tournament_summaries').select('summary,poster_path').eq('tournament_id',id).maybeSingle();
+      if(error)throw error;if(!s)return json(req,{error:'Chưa có dữ liệu tổng kết. Hãy kết thúc giải trước.'},404);
+      const summaryData=s.summary&&typeof s.summary==='object'&&!Array.isArray(s.summary)?s.summary:{};
+      const categories=Array.isArray(summaryData.categories)?summaryData.categories:[];
+      const selected=categories.find((item:any)=>String(item.category_id)===categoryId);
+      if(!selected)return json(req,{error:'Nội dung poster không thuộc tổng kết của giải này.'},404);
+      const nextSummary={...summaryData,poster_category_id:categoryId,poster_category_label:categoryLabel||selected.label||'Nội dung',poster_replaced_at:new Date().toISOString()};
+      const now=new Date().toISOString();
+      const {error:up}=await db.from('pz_tournament_summaries').update({summary:nextSummary,poster_path:path,published:true,published_at:now,updated_at:now}).eq('tournament_id',id);
+      if(up)throw up;
+      // Remove only the previously published summary poster object after the new one is saved.
+      const oldPath=String(s.poster_path||'');
+      if(oldPath&&oldPath!==path&&oldPath.startsWith(`${court}/${id}/`)){
+        const {error:removeError}=await db.storage.from('pz-tournaments').remove([oldPath]);
+        if(removeError)console.warn('[pz-tournaments] previous summary poster cleanup:',removeError.message);
+      }
+      return json(req,{ok:true,poster_url:publicUrl(db,path),poster_category_id:categoryId,poster_category_label:nextSummary.poster_category_label,replaced_previous:true});
     }
     if(action==='upload_sign'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới tải ảnh giải đấu.'},403);

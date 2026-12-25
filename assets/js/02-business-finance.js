@@ -68,17 +68,19 @@
         const _origToggleTicketPaid = toggleTicketPaid;
         toggleTicketPaid = function (id) {
             const p = getPlayer(id);
-            const wasPaid = p ? !!p.ticketPaid : false;
-            const ticketAmt = p ? (getRoom(p.roomId)?.ticketPrice || 0) : 0;
+            const day = dayKeyOf(Date.now());
+            const wasPaidToday = !!p && !!p.ticketPaid && String(p.ticketPaidDate || '') === day;
+            const ticketAmt = p ? billOf(p).ticket : 0;
             _origToggleTicketPaid(id);
-            if (p && p.ticketPaid !== wasPaid) {
+            const isPaidToday = !!p && !!p.ticketPaid && String(p.ticketPaidDate || '') === day;
+            if (p && isPaidToday !== wasPaidToday) {
                 recordPayment({
-                    type: p.ticketPaid ? 'ticket' : 'refund',
+                    type: isPaidToday ? 'ticket' : 'refund',
                     customerName: p.name,
                     roomId: p.roomId,
                     courtName: getRoom(p.roomId)?.courtName || '',
-                    amount: p.ticketPaid ? ticketAmt : -ticketAmt,
-                    note: p.ticketPaid ? 'Thu tiền vé xé vé' : 'Hoàn tiền vé xé vé'
+                    amount: isPaidToday ? ticketAmt : -ticketAmt,
+                    note: isPaidToday ? 'Thu tiền vé xé vé' : 'Hoàn tiền vé xé vé'
                 });
                 saveState();
             }

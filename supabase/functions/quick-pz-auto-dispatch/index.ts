@@ -84,7 +84,11 @@ function syncLobbyPlayers(state: any, room: any, members: any[]) {
         queueStatus: e.queue_status || (e.ready ? 'active' : 'checked_in'),
         lobbyOnline: !!e.online,
         level: old.level || 'Trung Bình', group: old.group || '', gender: old.gender || 'U',
-        ticketStartedAt: (e.queue_started_at ? Date.parse(e.queue_started_at) : 0) || Date.now(), won: 0, lost: 0, redeemed: 0, playedCount: 0,
+        ticketStartedAt: (e.queue_started_at ? Date.parse(e.queue_started_at) : 0) || 0,
+        ticketChargeStartedAt: (e.ticket_started_at ? Date.parse(e.ticket_started_at) : 0) || 0,
+        ticketStartVerified: !!(e.ticket_started_at && Number.isFinite(Date.parse(e.ticket_started_at))),
+        ticketChargeProof: e.ticket_started_at && Number.isFinite(Date.parse(e.ticket_started_at)) ? 'supabase_ticket_started_at' : '',
+        won: 0, lost: 0, redeemed: 0, playedCount: 0,
         approved: true, ticketPaid: false, ticketPaidAmt: 0, lostPaid: 0, waterPaidAmt: 0,
         redeemHistory: [], lastFinishedAt: 0, viaLobby: true,
       };
@@ -101,6 +105,14 @@ function syncLobbyPlayers(state: any, room: any, members: any[]) {
       if (e.queue_started_at) {
         const startedAt = Date.parse(e.queue_started_at);
         if (Number.isFinite(startedAt) && startedAt > 0 && p.ticketStartedAt !== startedAt) { p.ticketStartedAt = startedAt; changed = true; }
+      }
+      if (e.ticket_started_at) {
+        const chargeStartedAt = Date.parse(e.ticket_started_at);
+        if (Number.isFinite(chargeStartedAt) && chargeStartedAt > 0 && p.ticketChargeStartedAt !== chargeStartedAt) {
+          p.ticketChargeStartedAt = chargeStartedAt; p.ticketStartVerified = true; p.ticketChargeProof = 'supabase_ticket_started_at'; changed = true;
+        }
+      } else if (p.ticketStartVerified !== false || (Number(p.ticketChargeStartedAt) || 0) !== 0 || p.ticketChargeProof) {
+        p.ticketChargeStartedAt = 0; p.ticketStartVerified = false; delete p.ticketChargeProof; changed = true;
       }
       if (!p.viaLobby || p.left) { p.viaLobby = true; p.left = false; delete p.manualReady; changed = true; }
     }
@@ -236,7 +248,7 @@ Deno.serve(async (req) => {
       state.players = Array.isArray(state.players) ? state.players : [];
       state.matches = Array.isArray(state.matches) ? state.matches : [];
       const { data: members, error: memberError } = await supabase.from('pz_lobby_members')
-        .select('id,room_code,phone,display_name,ready,last_seen,left_at,queue_status,queue_started_at,queue_session_id')
+        .select('id,room_code,phone,display_name,ready,last_seen,left_at,queue_status,queue_started_at,ticket_started_at,queue_session_id')
         .eq('court_code', courtCode).is('left_at', null);
       if (memberError) throw memberError;
       let changed = false, matchesMade = 0;

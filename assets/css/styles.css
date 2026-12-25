@@ -734,3 +734,7 @@ html{font-size:18px}
 .pz-guest-bottom-nav .pz-tab-on{color:#a3e635;font-weight:800}
 table.pz-short #gRankBody tr:nth-child(n+6){display:none}
 #nl-badge-frame { display: none !important; }
+
+/* Vân Trì supplied app logo in guest navigation. */
+.pz-guest-brand{background:transparent!important;box-shadow:none!important;border-radius:0!important;padding:0!important;overflow:visible!important}
+.pz-guest-brand img{display:block;width:38px;height:38px;object-fit:contain}

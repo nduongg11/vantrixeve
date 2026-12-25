@@ -745,7 +745,13 @@
   }
   async function refresh() {
     if (!me) return;
-    await fetchList(me.court, me.room, { kind: 'member', token: me.token });
+    if (me.isOwnerLounge) {
+      const ownerToken = window.PZOwner?.token?.();
+      if (!ownerToken) throw new Error('Phiên chủ sân đã hết hạn khi đồng bộ Trà đá Vân Trì.');
+      await fetchList(me.court, me.room, { kind: 'owner', token: ownerToken });
+    } else {
+      await fetchList(me.court, me.room, { kind: 'member', token: me.token });
+    }
     lastLobbyRefreshAt = Date.now();
     const chatIsVisible = !!($('pzl') && !$('pzl').hidden && tab === 'chat' && !$('pzlPane-chat')?.hidden);
     // While the user is reading chat, update only its lightweight headers/conversation list.
@@ -808,7 +814,15 @@
   async function ownerLoungeTick() {
     if (!me?.isOwnerLounge) return;
     const token = me.token;
-    const ping = await rpc('pz_lobby_ping', { p_token: token });
+    const ownerToken = window.PZOwner?.token?.();
+    if (!ownerToken) {
+      drop(false);
+      toast('Phiên chủ sân đã hết hạn. Đăng nhập lại chủ sân rồi mở Trà đá Vân Trì.', 'warning');
+      return;
+    }
+    // Owner lounge members do not have guest_sessions rows. Use the dedicated
+    // owner RPC; pz_lobby_ping is reserved for normal guest sessions.
+    const ping = await rpc('pz_lobby_owner_ping', { p_owner: ownerToken, p_token: token });
     if (!me || me.token !== token) return;
     if (ping?.status !== 'ok') {
       drop(false);
@@ -994,7 +1008,10 @@
   const myName = () => me?.isOwnerLounge ? 'Chủ sân' : ((cache[me.room] || []).find(e => e.id === me.id)?.name || session.name || 'Khách');
   window.PZLobbyCommunityContext = () => me && ({
     token:me.token, id:me.id, memberId:me.id, room:me.room, court:me.court,
-    phone:me.phone, name:myName(), isOwnerLounge:!!me.isOwnerLounge
+    phone:me.phone, name:myName(), isOwnerLounge:!!me.isOwnerLounge,
+    // Trà đá Vân Trì uses an owner lounge-member token, not guest_sessions.
+    // The Edge Function validates this owner token independently against the same court.
+    ownerToken:me.isOwnerLounge ? (window.PZOwner?.token?.() || null) : null
   });
   const send = (event, payload) => channel && channel.send({ type: 'broadcast', event, payload: Object.assign({ from: me.id, name: myName() }, payload) });
   async function post(event, payload) {
@@ -2695,6 +2712,8 @@
     renderGames();
   }
   function renderGames() {
+    const activeBoardGame = !!((tab === 'chess' || tab === 'xiangqi') && game && game.kind === tab);
+    $('pzl')?.classList.toggle('pzl-private-game-focus', activeBoardGame);
     if (!me) return;
     const inv = $('pzlInvite');
     inv.innerHTML = invite ? `<div class="bar">${h(invite.name)} mời bạn chơi ${KIND[invite.kind]} <button data-answer="yes" class="go">Chơi</button><button data-answer="no">Từ chối</button></div>` : '';
@@ -2715,7 +2734,7 @@
         const x = sq % 9, y = Math.floor(sq / 9);
         const selected = sq === pick;
         const glyph = p ? GLYPH.xiangqi[p] || '' : '';
-        cells += `<button type="button" data-sq="${sq}" class="pz-xq-point ${selected ? 'sel' : ''} ${targets.has(sq) ? 'to' : ''}" style="left:${(5.625 + x*11.09375).toFixed(4)}%;top:${(5 + y*10).toFixed(4)}%" ${game.waiting || game.over || game.s.turn !== mine ? 'disabled' : ''} aria-label="Cột ${x+1}, hàng ${y+1}">${glyph ? `<i class="${g.side(p)}">${glyph}</i>` : ''}</button>`;
+        cells += `<button type="button" data-sq="${sq}" class="pz-xq-point ${selected ? 'sel' : ''} ${targets.has(sq) ? 'to' : ''}" style="left:${(5.625 + x*11.09375).toFixed(4)}%;top:${(5 + y*10).toFixed(4)}%" ${game.waiting || game.over || game.s.turn !== mine ? 'disabled' : ''} aria-label="Cột ${x+1}, hàng ${y+1}">${glyph ? `<i class="${g.side(p)} ${p.toLowerCase() === 'p' ? 'pawn' : ''}">${glyph}</i>` : ''}</button>`;
       }
       boardMarkup = `<div class="board xiangqi pz-xiangqi-lines"><svg class="pz-xq-lines" viewBox="0 0 800 900" preserveAspectRatio="none" aria-hidden="true">
   <rect x="1" y="1" width="798" height="898" fill="#efd5a8" stroke="#85552f" stroke-width="8"/>
@@ -2734,14 +2753,14 @@
         const sq = game.white ? i : W * g.H - 1 - i, p = game.s.b[sq];
         const dark = ((sq % 8) + (sq >> 3)) % 2;
         const glyph = p ? GLYPH.chess[p.toUpperCase()] : '';
-        cells += `<button type="button" data-sq="${sq}" class="${dark ? 'dk' : ''}${sq === pick ? ' sel' : ''}${targets.has(sq) ? ' to' : ''}" ${game.waiting || game.over || game.s.turn !== mine ? 'disabled' : ''}>${glyph ? `<i class="${g.side(p)}">${glyph}</i>` : ''}</button>`;
+        cells += `<button type="button" data-sq="${sq}" class="${dark ? 'dk' : ''}${sq === pick ? ' sel' : ''}${targets.has(sq) ? ' to' : ''}" ${game.waiting || game.over || game.s.turn !== mine ? 'disabled' : ''}>${glyph ? `<i class="${g.side(p)} ${p.toLowerCase() === 'p' ? 'pawn' : ''}">${glyph}</i>` : ''}</button>`;
       }
       boardMarkup = `<div class="board chess">${cells}</div>`;
     }
     const status = game.over ? `${game.over.why}: ${!game.over.winner ? 'hòa' : game.over.winner === mine ? 'bạn thắng 🎉' : 'bạn thua'}`
       : game.waiting ? `Đang chờ ${game.foeName} nhận lời…` : game.s.turn === mine ? (g.inCheck(game.s, mine) ? 'Bạn đang bị chiếu!' : 'Đến lượt bạn') : `Lượt của ${game.foeName}`;
     const turnLabel = game.over ? 'Ván đấu đã kết thúc' : game.s.turn === mine ? 'Lượt của bạn' : `Lượt của ${h(game.foeName)}`;
-    box.innerHTML = `<div class="pz-game-head"><div><button type="button" class="pzl-board-back" data-board-menu="1">← Phòng cờ</button><span class="pz-game-kicker">VÂN TRÌ • PHÒNG CỜ</span><h3>${KIND[tab]}</h3><p>Đối thủ: <b>${h(game.foeName)}</b></p></div><button class="pz-game-exit" data-quit="1">${game.over ? 'Ván mới' : 'Xin thua'}</button></div><div class="pz-game-status"><span class="pz-live-dot"></span><b>${h(status)}</b><small>${h(turnLabel)}</small></div><div class="pz-board-frame"><div class="pz-board-caption"><span>Bạn · ${game.white ? 'Quân Trắng/Đỏ' : 'Quân Đen'}</span><span>${h(game.foeName)} · ${game.white ? 'Quân Đen' : 'Quân Trắng/Đỏ'}</span></div>${boardMarkup}</div><p class="pz-game-help">Chạm quân cờ để chọn, sau đó chạm giao điểm muốn đi. Nước đi không hợp lệ sẽ không được chấp nhận.</p>`;
+    box.innerHTML = `<div class="pz-game-head"><div class="pz-game-brand-block"><button type="button" class="pzl-board-back" data-board-menu="1">← Phòng cờ</button><div class="pz-game-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Logo Vân Trì Pickleball"><span><small>VÂN TRÌ · PHÒNG CỜ</small><b>${KIND[tab]}</b><em>Đối thủ: ${h(game.foeName)}</em></span></div></div><button class="pz-game-exit" data-quit="1">${game.over ? 'Ván mới' : 'Xin thua'}</button></div><div class="pz-game-status"><span class="pz-live-dot"></span><b>${h(status)}</b><small>${h(turnLabel)}</small></div><div class="pz-board-frame"><div class="pz-board-caption"><span>Bạn · ${game.white ? 'Quân Trắng/Đỏ' : 'Quân Đen'}</span><span>${h(game.foeName)} · ${game.white ? 'Quân Đen' : 'Quân Trắng/Đỏ'}</span></div>${boardMarkup}</div>`;
   }
 
   /* ---------- Phòng họp video kiểu Meet, dùng chung cho khách và chủ sân ---------- */
@@ -4101,6 +4120,8 @@
     $('pzl')?.classList.toggle('pzl-call-mode', t === 'call');
     if (t === 'call') ensureLiveKitStyles();
     const isGame = t === 'chess' || t === 'xiangqi';
+    const activeBoardGame = !!(isGame && game && game.kind === t);
+    $('pzl')?.classList.toggle('pzl-private-game-focus', activeBoardGame);
     const pane = isGame ? 'game' : t;
     const navTab = isGame ? 'boardrooms' : t;
     ['list', 'game', 'chat', 'call', 'boardrooms'].forEach(p => { const el=$('pzlPane-' + p); if(el) el.hidden = p !== pane; });
@@ -4352,6 +4373,45 @@
 #pzl .pzl-queue-number{width:25px;height:25px;flex:0 0 25px;border-radius:50%;display:grid;place-items:center;background:#e4f5ef;color:#147b68;font-weight:900}
 #pzl .pzl-queue-name{font-weight:800;color:#243649}.pzl-queue-name small{display:block;color:#168b79;font-size:11px;font-weight:700}
 #pzl .pzl-queue-empty{color:#64748b;font-size:13px;padding:8px 0}
+/* Private game focus mode: hide the lobby chrome while a live board is open. */
+#pzl.pzl-private-game-focus>header,#pzl.pzl-private-game-focus>#pzlLobbyStatus,#pzl.pzl-private-game-focus>nav{display:none!important}
+#pzl.pzl-private-game-focus>main{max-width:none!important;min-height:0;padding:0!important;overflow:auto}
+#pzl.pzl-private-game-focus #pzlPane-game{min-height:100%;padding:calc(8px + env(safe-area-inset-top,0px)) clamp(8px,2vw,18px) calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:9px}
+#pzl.pzl-private-game-focus .pz-game-head{width:100%;max-width:760px;box-sizing:border-box;margin:0;padding:8px 10px;gap:8px;border-radius:14px;box-shadow:0 3px 12px #0f766e0a}
+#pzl.pzl-private-game-focus .pz-game-brand-block{display:flex;align-items:center;gap:10px;min-width:0}
+#pzl.pzl-private-game-focus .pz-game-brand{display:flex;align-items:center;gap:7px;min-width:0}
+#pzl.pzl-private-game-focus .pz-game-brand img{width:40px;height:40px;object-fit:contain;flex:0 0 40px}
+#pzl.pzl-private-game-focus .pz-game-brand span{display:grid;gap:1px;min-width:0}
+#pzl.pzl-private-game-focus .pz-game-brand small{font-size:9px;letter-spacing:.1em;font-weight:900;color:#138b77}
+#pzl.pzl-private-game-focus .pz-game-brand b{font-size:16px;color:#163a3a;line-height:1.1}
+#pzl.pzl-private-game-focus .pz-game-brand em{font-style:normal;font-size:11px;color:#60756f;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
+#pzl.pzl-private-game-focus .pzl-board-back{margin:0;white-space:nowrap}
+#pzl.pzl-private-game-focus .pz-game-status{width:100%;max-width:760px;box-sizing:border-box;margin:0;padding:8px 11px}
+#pzl.pzl-private-game-focus .pz-board-frame{width:100%;max-width:760px;box-sizing:border-box;padding:8px}
+#pzl.pzl-private-game-focus .pz-board-caption{font-size:11px}
+#pzl.pzl-private-game-focus .board.chess{width:min(100%,min(76vh,700px))}
+#pzl.pzl-private-game-focus .board.chess i.w{color:#fff!important;opacity:1!important;-webkit-text-stroke:1.4px #243d34;text-shadow:0 1px 0 #fff,0 2px 1px #20372eaa,0 3px 4px #10251f80;filter:drop-shadow(0 2px 2px #17372d99)}
+#pzl.pzl-private-game-focus .board.chess i.b{color:#111a19!important;opacity:1!important;-webkit-text-stroke:.45px #f5f7f1;text-shadow:0 1px 0 #fff8;filter:drop-shadow(0 2px 1px #0009)}
+#pzl.pzl-private-game-focus .board.chess i.pawn{font-size:.78em!important;transform:scale(.84)}
+#pzl.pzl-private-game-focus .board.xiangqi.pz-xiangqi-lines{width:min(100%,min(72vh,620px));}
+#pzl.pzl-private-game-focus .pz-xiangqi-lines button.pz-xq-point i{opacity:1!important;background:radial-gradient(circle at 25% 18%,#fffdf7 0%,#f4e2c1 48%,#d8ad73 100%)!important;border:2.5px solid #4b2d1b!important;box-shadow:0 5px 8px #2f1b13a8,inset 0 0 0 2px #fff9,inset 0 -3px 4px #61391999!important;filter:contrast(1.12) saturate(1.08)}
+#pzl.pzl-private-game-focus .pz-xiangqi-lines button.pz-xq-point i.w{color:#9d1024!important;-webkit-text-stroke:.55px #790b1b;text-shadow:0 1px 0 #fff,0 0 2px #fff}
+#pzl.pzl-private-game-focus .pz-xiangqi-lines button.pz-xq-point i.b{color:#191817!important;-webkit-text-stroke:.55px #000;text-shadow:0 1px 0 #fff,0 0 2px #fff}
+#pzl.pzl-private-game-focus .pz-xiangqi-lines button.pz-xq-point i.pawn{font-size:.78em!important}
+@media(max-width:640px){
+ #pzl.pzl-private-game-focus #pzlPane-game{gap:7px;padding:calc(6px + env(safe-area-inset-top,0px)) 6px calc(8px + env(safe-area-inset-bottom,0px))}
+ #pzl.pzl-private-game-focus .pz-game-head{padding:7px;border-radius:11px}
+ #pzl.pzl-private-game-focus .pz-game-brand img{width:33px;height:33px;flex-basis:33px}
+ #pzl.pzl-private-game-focus .pz-game-brand small{font-size:8px}
+ #pzl.pzl-private-game-focus .pz-game-brand b{font-size:14px}
+ #pzl.pzl-private-game-focus .pz-game-brand em{font-size:10px}
+ #pzl.pzl-private-game-focus .pzl-board-back{font-size:10px;padding:7px 8px!important}
+ #pzl.pzl-private-game-focus .pz-game-exit{font-size:11px;padding:8px 9px!important}
+ #pzl.pzl-private-game-focus .pz-board-frame{padding:5px;border-radius:12px}
+ #pzl.pzl-private-game-focus .pz-board-caption{font-size:9px;padding-bottom:6px}
+ #pzl.pzl-private-game-focus .board{width:100%}
+ #pzl.pzl-private-game-focus .board.xiangqi.pz-xiangqi-lines{width:min(100%,min(66vh,620px))}
+}
 #pzlVoicePreview{padding:10px 0}#pzlVoicePreview .pzl-voice-preview-card{display:grid;gap:9px;padding:12px;border:1px solid #0e7490;border-radius:12px;background:#0f2438;color:#fff}
 #pzlVoicePreview audio{width:100%;max-width:100%}#pzlVoicePreview .pzl-voice-preview-card>div{display:flex;gap:8px;flex-wrap:wrap}
 #pzlVoicePreview button{padding:9px 12px;border-radius:9px;font-weight:700}#pzlVoicePreview small{color:#cbd5e1}

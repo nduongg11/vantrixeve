@@ -100,6 +100,71 @@
       .pzb-resign{display:block;margin:12px auto 0}.pzb-audio-tiles audio{width:100%;height:28px}
       @media(max-width:760px){.pzb-form-grid,.pzb-main-grid{grid-template-columns:minmax(0,1fr)}.pzb-head,.pzb-room-detail-head{align-items:flex-start;flex-direction:column}.pzb-board-panel,.pzb-board-wrap,.pzb-chess-wrap{width:100%;max-width:100%;min-width:0}.pzb-chess-wrap{padding:6px;border-radius:10px}.pzb-board{width:100%;max-width:100%;border-width:5px}.pzb-xq-board{width:100%;max-width:620px;border-width:clamp(5px,1.4vw,9px)}.pzb-board-head{align-items:flex-start;flex-direction:column}}
       @media(max-width:420px){.pzb-player-strip{gap:6px;padding:7px 0}.pzb-player-card{gap:6px;padding:7px 6px}.pzb-player-badge{width:27px;height:27px;flex-basis:27px;font-size:16px}.pzb-player-meta b{font-size:.78rem}.pzb-player-meta small{font-size:.62rem}.pzb-square i{font-size:clamp(25px,12.7cqw,58px)}.pzb-xq-point>i{font-size:clamp(14px,5.7cqw,23px)}}
+      /* Focused chess room: show only the room, board and essential controls. */
+      #pzl.pzl-public-boardroom-focus>header,#pzl.pzl-public-boardroom-focus>#pzlLobbyStatus,#pzl.pzl-public-boardroom-focus>nav{display:none!important}
+      #pzl.pzl-public-boardroom-focus>main{max-width:none!important;min-height:0;padding:0!important;overflow:auto}
+      #pzl.pzl-public-boardroom-focus #pzlPane-boardrooms{min-height:100%;padding:0!important}
+      #pzl.pzl-public-boardroom-focus #pzlPublicBoards{min-height:100%;padding:0!important}
+      #pzl.pzl-public-boardroom-focus #pzlPublicBoards>[data-board-back]{display:none!important}
+      #pzl.pzl-public-boardroom-focus #pzlPublicBoardsMount{width:100%;max-width:none;min-height:100%;padding:0!important}
+      #pzl.pzl-public-boardroom-focus .pzb-head{display:none!important}
+      .pzb-room-focus{box-sizing:border-box;min-height:100dvh;width:100%;padding:clamp(8px,2vw,18px);background:radial-gradient(circle at 50% 0,#e6f4ef 0,#f4f7f5 45%,#e9eff0 100%);color:#152b2d;display:flex;flex-direction:column;gap:clamp(8px,1.4vh,14px)}
+      .pzb-focus-topbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;max-width:900px;margin:0 auto}
+      .pzb-focus-back{background:#fff!important;color:#234a45!important;border:1px solid #cddfd8!important;border-radius:12px!important;padding:9px 12px!important;min-height:40px;white-space:nowrap}
+      .pzb-focus-brand{display:flex;align-items:center;gap:8px;min-width:0;justify-self:center}
+      .pzb-focus-brand img{width:38px;height:38px;object-fit:contain;flex:0 0 38px}
+      .pzb-focus-brand span{display:grid;gap:1px}.pzb-focus-brand b{font-size:14px;color:#153c36;line-height:1}.pzb-focus-brand small{font-size:9px;font-weight:900;letter-spacing:.08em;color:#518074;white-space:nowrap}
+      .pzb-focus-room-meta{display:grid;text-align:right;gap:2px}.pzb-focus-room-meta b{font-size:11px;letter-spacing:.06em;color:#25554d}.pzb-focus-room-meta small{font-size:11px;color:#637b76;font-weight:800}
+      .pzb-focus-status{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;width:100%;max-width:900px;margin:0 auto;padding:8px 11px;border:1px solid #cfe2da;border-radius:13px;background:#fff;color:#28564d;box-shadow:0 3px 12px #24463b0a}
+      .pzb-focus-status>b{font-size:13px}.pzb-focus-status-dot{width:8px;height:8px;border-radius:50%;background:#18a77e;box-shadow:0 0 0 4px #18a77e20}
+      .pzb-focus-seat{font-size:11px;color:#637b76;font-weight:700}.pzb-focus-start{padding:8px 13px!important;min-height:36px!important}
+      .pzb-room-focus .pzb-board-wrap{width:100%;max-width:720px;margin:0 auto;display:grid;gap:8px}
+      .pzb-room-focus .pzb-player-strip{padding:2px 0;gap:8px}
+      .pzb-room-focus .pzb-player-card{min-height:46px;padding:6px 10px;border-radius:12px}
+      .pzb-room-focus .pzb-player-card.white{background:linear-gradient(135deg,#fff,#eef4f1);border-color:#d1ded9;color:#20352f}
+      .pzb-room-focus .pzb-player-card.white .pzb-player-meta small{color:#557269}
+      .pzb-room-focus .pzb-player-card.black{background:linear-gradient(135deg,#263238,#101a20);border-color:#40545a;color:#fff}
+      .pzb-room-focus .pzb-player-card.black .pzb-player-meta small{color:#d5e0e0}
+      .pzb-room-focus .pzb-player-card.active{outline:2px solid #16a77c;outline-offset:1px}
+      .pzb-room-focus .pzb-chess-wrap{max-width:min(100%,min(72vh,680px));padding:5px;background:#f8fbf9;border:1px solid #cadbd4;border-radius:12px;box-shadow:0 10px 26px #1a3c3222}
+      .pzb-room-focus .pzb-board{max-width:100%;border:6px solid #4f7166;border-radius:5px}
+      .pzb-room-focus .pzb-square i.w{color:#fff!important;opacity:1!important;-webkit-text-stroke:1.45px #203a32;text-shadow:0 1px 0 #fff,0 2px 1px #152c258c,0 3px 4px #10251f80;filter:drop-shadow(0 2px 2px #17372d99)}
+      .pzb-room-focus .pzb-square i.b{color:#131b1b!important;opacity:1!important;-webkit-text-stroke:.5px #f2f5ed;text-shadow:0 1px 0 #fff8;filter:drop-shadow(0 2px 1px #0009)}
+      .pzb-room-focus .pzb-square i.pawn{font-size:clamp(22px,10.1cqw,67px)!important;transform:scale(.84)}
+      .pzb-room-focus .pzb-xq-board{width:min(100%,min(74vh,620px));max-width:620px;margin:0 auto;border-width:8px;border-radius:12px;box-shadow:0 10px 25px #3b241a55,inset 0 0 0 2px #f4d49f}
+      .pzb-room-focus .pzb-xq-point>i{opacity:1!important;background:radial-gradient(circle at 25% 18%,#fffdf7 0%,#f6e8ca 48%,#dcb77f 100%)!important;border:2.5px solid #4b2d1b!important;box-shadow:0 5px 8px #2f1b13a8,inset 0 0 0 2px #fff9,inset 0 -3px 4px #61391999!important;filter:contrast(1.12) saturate(1.08)}
+      .pzb-room-focus .pzb-xq-point>i.w{color:#9d1024!important;-webkit-text-stroke:.55px #790b1b;text-shadow:0 1px 0 #fff,0 0 2px #fff}
+      .pzb-room-focus .pzb-xq-point>i.b{color:#191817!important;-webkit-text-stroke:.55px #000;text-shadow:0 1px 0 #fff,0 0 2px #fff}
+      .pzb-room-focus .pzb-xq-point>i.pawn{font-size:clamp(12px,4.3cqw,27px)!important}
+      .pzb-room-focus .pzb-board-status{padding:7px 10px;border-radius:11px;background:#fff;border:1px solid #d5e5df;color:#24574e;font-size:13px}
+      .pzb-room-focus .pzb-game-actions{margin:0}.pzb-room-focus .pzb-game-actions button{background:#28584d;color:#fff}
+      .pzb-room-focus .pzb-resign{margin:0 auto;padding:8px 15px!important;min-height:36px!important}
+      .pzb-room-focus .pzb-move-details,.pzb-room-focus .pzb-room-tools{width:100%;max-width:720px;margin:0 auto;border:1px solid #d4e1dc;border-radius:11px;background:#ffffffd9;color:#35564f;font-size:12px}
+      .pzb-room-focus .pzb-move-details summary,.pzb-room-focus .pzb-room-tools summary{cursor:pointer;padding:9px 12px;font-weight:800;list-style:none}
+      .pzb-room-focus .pzb-move-details summary::-webkit-details-marker,.pzb-room-focus .pzb-room-tools summary::-webkit-details-marker{display:none}
+      .pzb-room-focus .pzb-move-list{margin:0;padding:8px 12px;background:#f7faf8;color:#35564f;border-radius:0 0 10px 10px}
+      .pzb-room-focus .pzb-room-tools-body{display:grid;gap:10px;padding:0 12px 12px;max-height:42vh;overflow:auto}
+      .pzb-room-focus .pzb-member{background:#eff5f2;color:#24433b}.pzb-room-focus .pzb-member-role,.pzb-room-focus .pzb-mic-state{color:#59756d}
+      .pzb-room-focus .pzb-request,.pzb-room-focus .pzb-mic-controls{background:#f1f7f4;color:#24433b}.pzb-room-focus .pzb-mic-controls small{color:#617a72}
+      .pzb-room-focus .pzb-waiting-board{width:100%;max-width:620px;min-height:42vh;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;border:1px dashed #bed6cc;border-radius:18px;background:#ffffffb8;color:#43665b;text-align:center}
+      .pzb-room-focus .pzb-waiting-board img{width:76px;height:76px;object-fit:contain}.pzb-room-focus .pzb-waiting-board b{font-size:18px;color:#244b41}.pzb-room-focus .pzb-waiting-board span{font-size:13px}
+      @media(max-width:640px){
+        #pzl.pzl-public-boardroom-focus>main{padding:0!important}
+        .pzb-room-focus{min-height:100dvh;padding:calc(7px + env(safe-area-inset-top,0px)) 8px calc(10px + env(safe-area-inset-bottom,0px));gap:8px}
+        .pzb-focus-topbar{grid-template-columns:auto 1fr auto;gap:6px}.pzb-focus-back{padding:7px 9px!important;font-size:11px;min-height:35px}
+        .pzb-focus-brand img{width:32px;height:32px;flex-basis:32px}.pzb-focus-brand b{font-size:12px}.pzb-focus-brand small{font-size:8px}
+        .pzb-focus-room-meta b{font-size:9px}.pzb-focus-room-meta small{font-size:10px}
+        .pzb-focus-status{padding:7px 8px;gap:6px}.pzb-focus-status>b{font-size:11px}.pzb-focus-seat{font-size:10px}.pzb-focus-start{padding:6px 9px!important;font-size:11px}
+        .pzb-room-focus .pzb-player-card{padding:5px 6px;gap:5px;min-height:42px}.pzb-room-focus .pzb-player-badge{width:25px;height:25px;flex-basis:25px;font-size:15px}
+        .pzb-room-focus .pzb-player-meta b{font-size:11px}.pzb-room-focus .pzb-player-meta small{font-size:8px}
+        .pzb-room-focus .pzb-chess-wrap{padding:3px;border-radius:8px}.pzb-room-focus .pzb-board{border-width:3px}
+        .pzb-room-focus .pzb-xq-board{width:min(100%,min(66vh,620px));border-width:5px}
+        .pzb-room-focus .pzb-xq-point>i{border-width:2px!important;font-size:clamp(13px,5.1cqw,28px)!important}
+        .pzb-room-focus .pzb-xq-point>i.pawn{font-size:clamp(11px,4cqw,22px)!important}
+        .pzb-room-focus .pzb-board-status{font-size:11px;padding:6px}
+        .pzb-room-focus .pzb-room-tools-body{max-height:34vh}
+      }
+      @media(min-width:641px){.pzb-room-focus{padding:14px 22px 22px}.pzb-room-focus .pzb-board-wrap{max-width:740px}.pzb-room-focus .pzb-chess-wrap{max-width:min(100%,min(78vh,700px))}}
     `;
     document.head.appendChild(style);
   }
@@ -169,6 +234,9 @@
     if(!host || !host.isConnected) return;
     const content=$('pzb-content'); if(!content)return;
     const room=currentRoom();
+    const pzlRoot=host?.closest('#pzl') || document.getElementById('pzl');
+    pzlRoot?.classList.toggle('pzl-public-boardroom-focus',!!room);
+    host?.classList.toggle('pzb-room-focus',!!room);
     if(room) {
       content.innerHTML=renderRoom(room);
     } else if(content.querySelector('#pzb-create-form')) {
@@ -218,21 +286,33 @@
 
   function renderRoom(room) {
     const a=auth(), me=myMember(room), minePending=(room.requests||[]).some(q=>String(q.member_id)===actorId());
-    const players=seatPlayers(room), viewers=(room.members||[]).filter(m=>!m.seat), game=room.game||null;
+    const players=seatPlayers(room), game=room.game||null;
     const kind=room.game_type, canStart=players.length===2 && players.every(m=>m.online===true) && (!game || ['waiting','ended','abandoned'].includes(game.status));
     const side=me?.seat==='white'?'w':me?.seat==='black'?'b':'';
-    return `<div class="pzb-room-toolbar"><button type="button" class="pzb-soft" data-act="back">← Danh sách phòng</button><span style="display:flex;gap:8px;flex-wrap:wrap">${room.is_creator?`<button type="button" class="pzb-danger" data-act="delete-room" data-room="${esc(room.id)}">🗑 Xóa phòng cờ</button>`:''}<button type="button" class="pzb-danger" data-act="leave">Rời phòng cờ</button></span></div>
-      <div class="pzb-room-detail-head"><div><span class="pzb-game-chip">${kind==='chess'?'♟ CỜ VUA':'帥 CỜ TƯỚNG'}</span><h2>${esc(room.name)}</h2><p>Mã phòng <b>${esc(room.code)}</b> · Chủ phòng: ${esc(room.created_by_name)}</p></div><div class="pzb-seat-pill">${me?.seat?`Bạn: ${me.seat==='white'?'Trắng / Đỏ':'Đen'}`:'Bạn đang xem'}</div></div>
-      <div class="pzb-main-grid"><section class="pzb-panel"><h3>👥 Người trong phòng (${roomMemberCount(room)})</h3>
-        <div class="pzb-members">${(room.members||[]).map(m=>`<div class="pzb-member"><span class="pzb-member-role">${m.seat==='white'?'⚪ Trắng/Đỏ':m.seat==='black'?'⚫ Đen':'👁 Người xem'}</span><b>${esc(m.name)}${String(m.member_id)===actorId()?' (Bạn)':''}</b><span class="pzb-mic-state">${m.online?'🟢 Đang online':'🟡 Offline · vẫn giữ vị trí'} · ${m.mic_enabled?'🎙️ Mic bật':'🔇 Mic tắt'}</span></div>`).join('')||'<p>Chưa có ai trong phòng.</p>'}</div>
-        ${!me?'<button class="pzb-primary" data-act="join-active">Vào xem phòng</button>':''}
-        ${me&&!me.seat?`<div class="pzb-request"><label>Xin vào vị trí<select id="pzb-request-seat"><option value="auto">Vị trí còn trống bất kỳ</option><option value="white">Trắng / Đỏ</option><option value="black">Đen</option></select></label><button class="pzb-primary" data-act="request" ${minePending?'disabled':''}>${minePending?'Đã gửi yêu cầu':'Xin vào chơi'}</button></div>`:''}
-        ${canReview(room)&&(room.requests||[]).length?`<h4 class="pzb-subtitle">Yêu cầu xin vào chơi</h4>${room.requests.map(q=>`<div class="pzb-request-row"><span><b>${esc(q.name)}</b><small>Xin: ${q.requested_seat==='auto'?'vị trí trống':q.requested_seat==='white'?'Trắng/Đỏ':'Đen'}</small></span><span><button data-act="review" data-request="${esc(q.id)}" data-approve="1" class="pzb-approve">Duyệt</button><button data-act="review" data-request="${esc(q.id)}" data-approve="0" class="pzb-reject">Từ chối</button></span></div>`).join('')}`:''}
-        <div class="pzb-mic-controls"><button type="button" data-act="mic">${micOn?'🎙️ Tắt mic':'🎙️ Bật mic phòng này'}</button><small>Mic chỉ truyền trong phòng cờ này. Rời phòng sẽ ngắt mic và kết nối.</small><div id="pzb-audio-tiles"></div></div>
-      </section><section class="pzb-panel pzb-board-panel"><div class="pzb-board-head"><div><h3>♟ Bàn cờ trực tiếp</h3><p>${game?statusLabel(game,side):'Chưa có ván đấu được lưu.'}</p></div>${canStart?'<button class="pzb-primary" data-act="start-game">Bắt đầu ván</button>':''}</div>
-        ${game?renderBoard(room,game,side):'<div class="pzb-empty">Đang chờ người chơi thứ hai. Người xem có thể xin vào chơi.</div>'}
-        ${game?.status==='playing'&&me?.seat?'<button class="pzb-danger pzb-resign" data-act="resign">Xin thua</button>':''}
-      </section></div>`;
+    const gameStatus=game?statusLabel(game,side):'Đang chờ đủ hai người chơi';
+    const memberMarkup=(room.members||[]).map(m=>`<div class="pzb-member"><span class="pzb-member-role">${m.seat==='white'?'⚪ Trắng/Đỏ':m.seat==='black'?'⚫ Đen':'👁 Người xem'}</span><b>${esc(m.name)}${String(m.member_id)===actorId()?' (Bạn)':''}</b><span class="pzb-mic-state">${m.online?'🟢 Đang online':'🟡 Offline · vẫn giữ vị trí'} · ${m.mic_enabled?'🎙️ Mic bật':'🔇 Mic tắt'}</span></div>`).join('')||'<p>Chưa có ai trong phòng.</p>';
+    const seatRequest=me&&!me.seat?`<div class="pzb-request"><label>Xin vào vị trí<select id="pzb-request-seat"><option value="auto">Vị trí còn trống bất kỳ</option><option value="white">Trắng / Đỏ</option><option value="black">Đen</option></select></label><button class="pzb-primary" data-act="request" ${minePending?'disabled':''}>${minePending?'Đã gửi yêu cầu':'Xin vào chơi'}</button></div>`:'';
+    const joinView=!me?'<button class="pzb-primary" data-act="join-active">Vào xem phòng</button>':'';
+    const requestMarkup=canReview(room)&&(room.requests||[]).length?`<h4 class="pzb-subtitle">Yêu cầu xin vào chơi</h4>${room.requests.map(q=>`<div class="pzb-request-row"><span><b>${esc(q.name)}</b><small>Xin: ${q.requested_seat==='auto'?'vị trí trống':q.requested_seat==='white'?'Trắng/Đỏ':'Đen'}</small></span><span><button data-act="review" data-request="${esc(q.id)}" data-approve="1" class="pzb-approve">Duyệt</button><button data-act="review" data-request="${esc(q.id)}" data-approve="0" class="pzb-reject">Từ chối</button></span></div>`).join('')}`:'';
+    const deleteRoom=room.is_creator?`<button type="button" class="pzb-danger" data-act="delete-room" data-room="${esc(room.id)}">Xóa phòng cờ</button>`:'';
+    const startButton=canStart?'<button class="pzb-primary pzb-focus-start" data-act="start-game">Bắt đầu ván</button>':'';
+    const resignButton=game?.status==='playing'&&me?.seat?'<button class="pzb-danger pzb-resign" data-act="resign">Xin thua</button>':'';
+    return `<div class="pzb-room-focus">
+      <div class="pzb-focus-topbar">
+        <button type="button" class="pzb-focus-back" data-act="back" aria-label="Quay lại danh sách phòng">‹ Danh sách</button>
+        <div class="pzb-focus-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Logo Vân Trì Pickleball"><span><b>Vân Trì</b><small>PICKLEBALL · PHÒNG CỜ</small></span></div>
+        <div class="pzb-focus-room-meta"><b>${kind==='chess'?'CỜ VUA':'CỜ TƯỚNG'}</b><small>${esc(room.code)}</small></div>
+      </div>
+      <div class="pzb-focus-status"><span class="pzb-focus-status-dot"></span><b>${esc(gameStatus)}</b><span class="pzb-focus-seat">${me?.seat?`Bạn: ${me.seat==='white'?'Trắng/Đỏ':'Đen'}`:'Đang xem'}</span>${startButton}</div>
+      ${game?renderBoard(room,game,side):`<div class="pzb-waiting-board"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball"><b>Phòng cờ ${kind==='chess'?'Cờ vua':'Cờ tướng'}</b><span>Đang chờ người chơi thứ hai để bắt đầu ván.</span>${joinView}</div>`}
+      ${resignButton}
+      <details class="pzb-room-tools"><summary>Người trong phòng (${roomMemberCount(room)}) · Mic và tùy chọn</summary>
+        <div class="pzb-room-tools-body"><div class="pzb-members">${memberMarkup}</div>${seatRequest}${requestMarkup}
+          <div class="pzb-mic-controls"><button type="button" data-act="mic">${micOn?'🎙️ Tắt mic':'🎙️ Bật mic phòng này'}</button><small>Mic chỉ truyền trong phòng cờ này.</small><div id="pzb-audio-tiles"></div></div>
+          ${deleteRoom}
+        </div>
+      </details>
+    </div>`;
   }
 
   function statusLabel(game,side) {
@@ -253,7 +333,7 @@
         const sq=rotate?n-1-visual:visual, piece=pos.b[sq]||'', x=sq%9, y=Math.floor(sq/9);
         const screenX=rotate?8-x:x, screenY=rotate?9-y:y;
         const selected=sq===selectedSquare;
-        cells+=`<button type="button" data-act="square" data-square="${sq}" class="pzb-xq-point ${selected?'selected':''} ${targets.has(sq)?'target':''}" style="left:${(5.625 + screenX*11.09375).toFixed(4)}%;top:${(5 + screenY*10).toFixed(4)}%" ${canMove?'':'disabled'} aria-label="Cột ${x+1}, hàng ${y+1}">${piece?`<i class="${pieceSide(piece)}">${GLYPH.xiangqi[piece]||piece}</i>`:''}</button>`;
+        cells+=`<button type="button" data-act="square" data-square="${sq}" class="pzb-xq-point ${selected?'selected':''} ${targets.has(sq)?'target':''}" style="left:${(5.625 + screenX*11.09375).toFixed(4)}%;top:${(5 + screenY*10).toFixed(4)}%" ${canMove?'':'disabled'} aria-label="Cột ${x+1}, hàng ${y+1}">${piece?`<i class="${pieceSide(piece)} ${piece.toLowerCase()==='p'?'pawn':''}">${GLYPH.xiangqi[piece]||piece}</i>`:''}</button>`;
       }
       boardMarkup=`<div class="pzb-xq-board"><svg class="pzb-xq-lines" viewBox="0 0 800 900" preserveAspectRatio="none" aria-hidden="true">
   <rect x="1" y="1" width="798" height="898" fill="transparent" stroke="#704326" stroke-width="7"/>
@@ -273,7 +353,7 @@
         const dark=((x+y)%2===1), selected=sq===selectedSquare;
         const rankLabel=(visual%8===0)?`<span class="pzb-coordinate rank">${8-y}</span>`:'';
         const fileLabel=(visual>=56)?`<span class="pzb-coordinate file">${'abcdefgh'[x]}</span>`:'';
-        cells+=`<button type="button" data-act="square" data-square="${sq}" class="pzb-square ${dark?'dark':''} ${selected?'selected':''} ${targets.has(sq)?'target':''}" ${canMove?'':'disabled'} aria-label="${'abcdefgh'[x]}${8-y}">${rankLabel}${fileLabel}${piece?`<i class="${pieceSide(piece)}">${GLYPH.chess[piece]||piece}</i>`:''}</button>`;
+        cells+=`<button type="button" data-act="square" data-square="${sq}" class="pzb-square ${dark?'dark':''} ${selected?'selected':''} ${targets.has(sq)?'target':''}" ${canMove?'':'disabled'} aria-label="${'abcdefgh'[x]}${8-y}">${rankLabel}${fileLabel}${piece?`<i class="${pieceSide(piece)} ${piece.toLowerCase()==='p'?'pawn':''}">${GLYPH.chess[piece]||piece}</i>`:''}</button>`;
       }
       boardMarkup=`<div class="pzb-board chess" style="grid-template-columns:repeat(8,minmax(0,1fr))">${cells}</div>`;
     }
@@ -284,13 +364,12 @@
     const whiteName=room.members.find(m=>m.seat==='white')?.name||'Chờ người chơi';
     const blackName=room.members.find(m=>m.seat==='black')?.name||'Chờ người chơi';
     const whiteActive=game.status==='playing'&&pos.turn==='w', blackActive=game.status==='playing'&&pos.turn==='b';
-    const playerMarkup=`<div class="pzb-player-strip"><div class="pzb-player-card ${whiteActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'帥':'♔'}</span><span class="pzb-player-meta"><b>${esc(whiteName)}</b><small>${kind==='xiangqi'?'ĐỎ':'TRẮNG'} · ${whiteActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div><div class="pzb-player-card black ${blackActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'將':'♚'}</span><span class="pzb-player-meta"><b>${esc(blackName)}</b><small>${kind==='xiangqi'?'ĐEN':'ĐEN'} · ${blackActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div></div>`;
+    const playerMarkup=`<div class="pzb-player-strip"><div class="pzb-player-card white ${whiteActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'帥':'♔'}</span><span class="pzb-player-meta"><b>${esc(whiteName)}</b><small>${kind==='xiangqi'?'ĐỎ':'TRẮNG'} · ${whiteActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div><div class="pzb-player-card black ${blackActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'將':'♚'}</span><span class="pzb-player-meta"><b>${esc(blackName)}</b><small>ĐEN · ${blackActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div></div>`;
     return `<div class="pzb-board-wrap">${playerMarkup}
       ${kind==='chess'?'<div class="pzb-chess-wrap">'+boardMarkup+'</div>':boardMarkup}
       <div class="pzb-board-status">${game.status==='playing'?(canMove?'Đến lượt bạn':`Đang chờ ${pos.turn==='w'?'Trắng/Đỏ':'Đen'} đi`):esc(game.result_reason||'Ván cờ chờ bắt đầu')}</div>
       <div class="pzb-game-actions">${canClaim50?'<button data-act="claim" data-reason="50moves">Tuyên bố hòa 50 nước</button>':''}${canClaimRepeat?'<button data-act="claim" data-reason="repetition">Tuyên bố hòa lặp 3 lần</button>':''}</div>
-      <small class="pzb-hint">${mySide?'Bạn đang ở vị trí '+mineSeat+'.':'Bạn đang xem ván đấu; chỉ người đến lượt mới được đi.'} Nước đi hợp lệ được kiểm tra trước khi lưu lên Supabase.</small>
-      <div class="pzb-move-list"><b>Lịch sử nước đi</b><div>${(game.moves||[]).slice(-18).map((m,i)=>`${(game.moves.length-Math.min(18,game.moves.length))+i+1}. ${esc(m.notation||`${m.from} → ${m.to}`)}`).join(' · ')||'Chưa có nước đi.'}</div></div>
+      <details class="pzb-move-details"><summary>Lịch sử nước đi (${(game.moves||[]).length})</summary><div class="pzb-move-list"><div>${(game.moves||[]).slice(-18).map((m,i)=>`${(game.moves.length-Math.min(18,game.moves.length))+i+1}. ${esc(m.notation||`${m.from} → ${m.to}`)}`).join(' · ')||'Chưa có nước đi.'}</div></div></details>
     </div>`;
   }
 

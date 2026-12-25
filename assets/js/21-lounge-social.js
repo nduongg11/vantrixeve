@@ -123,7 +123,7 @@
           ${mine ? '<button class="px-3 py-2 rounded-lg bg-amber-500/20 text-amber-200 text-xs font-bold" onclick="pzStopXeveQueue()">TẠM DỪNG</button>' : '<button class="pz-primary" onclick="pzStartXeveQueue()">▶ BẮT ĐẦU XÉ VÉ</button>'}
         </div>
         <div class="space-y-1"><b class="text-xs">Danh sách người đang điểm danh</b>
-          ${players.map((x,i)=>`<div class="flex items-center justify-between gap-2 text-xs rounded-lg bg-[#202f44] px-2.5 py-2"><span>${i+1}. ${esc(x.name)} <span class="pz-muted">• DUPR ${esc(x.duprDoubles ?? x.dupr ?? '—')}</span></span><span class="${x.queueReady?'pz-ready':'pz-muted'}">${x.queueReady?'✓ Sẵn sàng':'Đang chờ'}</span></div>`).join('')}
+          ${players.map((x,i)=>`<div class="flex items-center justify-between gap-2 text-xs rounded-lg bg-[#202f44] px-2.5 py-2"><span>${i+1}. ${esc(x.name)} <span class="pz-muted">• DUPR ${esc(Number(x.duprDoubles ?? x.dupr ?? 2.0).toFixed(3))}</span></span><span class="${x.queueReady?'pz-ready':'pz-muted'}">${x.queueReady?'✓ Sẵn sàng':'Đang chờ'}</span></div>`).join('')}
         </div>
       </div>
       <div class="pz-lounge-card space-y-2">

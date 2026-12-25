@@ -331,7 +331,7 @@ function renderGuestHomeCard() {
         <!-- KHUNG ỨNG DỤNG RIÊNG CHO KHÁCH -->
         <header class="pz-guest-topbar">
             <div class="flex items-center gap-3 min-w-0">
-                <div class="pz-guest-brand">PZ</div>
+                <div class="pz-guest-brand"><img src="/assets/icons/peakzone-v3-transparent-48.png?v=20261226-vantri-brand-01" alt="Logo Vân Trì" width="38" height="38" decoding="async"></div>
                 <div class="min-w-0">
                     <div class="text-sm font-extrabold text-white tracking-tight">PeakZone <span class="text-lime-300">Pro</span></div>
                     <div class="text-[10px] text-slate-400 truncate">${esc(s.courtName || s.courtCode || 'Sân Pickleball')} · ${esc(currentRoom.name || s.roomCode || 'Phòng chơi')}</div>

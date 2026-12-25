@@ -59,7 +59,8 @@
     return out.length ? out : [raw];
   }
   function renderMemberRows(list, room, view) {
-    const row = e => `<div class="row"><span>${h(e.name)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span>${room ? statusText(e, room) : ''}</div>`;
+    const memberName = e => window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(e, 'both') : h(e.name);
+    const row = e => `<div class="row"><span>${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span>${room ? statusText(e, room) : ''}</div>`;
     if (view === 'all') return list.map(row).join('') || '<p>Chưa có người điểm danh.</p>';
     const groups = new Map();
     list.forEach(e => (Array.isArray(e.time_slots) ? e.time_slots : []).forEach(slot => {
@@ -174,6 +175,8 @@
     if (mine) {
       me.socialOnly = !!mine.is_social_only;
       if (Array.isArray(mine.time_slots)) me.timeSlots = mine.time_slots;
+      if (mine.queue_session_id) me.queueSessionId = mine.queue_session_id;
+      me.queueStatus = mine.queue_status || me.queueStatus || (mine.ready ? 'active' : 'checked_in');
       keep();
     }
     problem = ''; warned = false;
@@ -197,7 +200,7 @@
     // ready/queue_status quyết định người có được ghép trận hay không.
     // online chỉ là trạng thái kết nối; offline KHÔNG đồng nghĩa tạm dừng.
     return (cache[code] || []).filter(e => {
-      if (!e || !e.id || !truthy(e.ready)) return false;
+      if (!e || !e.id || !truthy(e.ready) || e.queue_status === 'in_match') return false;
       const phone = dg(e.phone);
       return !(phone && room?.kicked?.[phone]);
     })
@@ -214,7 +217,8 @@
             lobbyMemberId: String(e.id),
             ticketStartedAt: Number.isFinite(startedAt) && startedAt > 0 ? startedAt : (Number.isFinite(persistedQueueStart) && persistedQueueStart > 0 ? persistedQueueStart : Date.now()),
             lobbyOnline: e.online == null ? true : truthy(e.online),
-            queueStatus: e.queue_status || 'active'
+            queueStatus: e.queue_status || 'active',
+            queueSessionId: e.queue_session_id || existing.queueSessionId || ''
           });
         }
         return {
@@ -223,7 +227,7 @@
           approved: true, viaLobby: true, left: false, playedCount: 0,
           ticketStartedAt: Number(e.queue_started_at ? Date.parse(e.queue_started_at) : 0) || Date.now(),
           lastFinishedAt: 0, lobbyOnline: e.online == null ? true : truthy(e.online),
-          queueStatus: e.queue_status || 'active'
+          queueStatus: e.queue_status || 'active', queueSessionId: e.queue_session_id || ''
         };
       }).filter(p => !busy.has(p.id));
   };
@@ -244,9 +248,9 @@
     const seen = new Set();
     const rows = (cache[code] || []).filter(e => {
       if (!e || !e.id) return false;
-      // `ready` is canonical. `queue_status` is its persisted companion;
+      // `ready` is canonical. `queue_status` only excludes a player already in a match;
       // online/queued presentation flags never make a paused member eligible.
-      const ready = truthy(e.ready) || e.queue_status === 'active';
+      const ready = truthy(e.ready) && e.queue_status !== 'in_match';
       const phone = dg(e.phone);
       return ready && !(phone && room?.kicked?.[phone]);
     }).map(e => {
@@ -264,6 +268,7 @@
       p.lobbyMemberId = memberId;
       p.lobbyOnline = e.online == null ? true : truthy(e.online);
       p.queueStatus = e.queue_status || (ready ? 'active' : 'checked_in');
+      p.queueSessionId = e.queue_session_id || p.queueSessionId || '';
       p.ticketStartedAt = toTime(p.ticketStartedAt) || toTime(e.queue_started_at) || toTime(e.ticketStartedAt) ||
         toTime(e.readyAt) || toTime(e.ready_at) || toTime(e.joinedAt) ||
         toTime(e.joined_at) || toTime(e.createdAt) || toTime(e.created_at);
@@ -458,7 +463,7 @@
     const displayQueue = typeof window.PZLobbyDisplayWaitingPlayers === 'function'
       ? window.PZLobbyDisplayWaitingPlayers(r.code)
       : getSmartQueue(r);
-    const queueMarkup = `<section class="pzl-queue-section"><div class="pzl-queue-title"><b>⏳ Danh sách chờ ghép trận</b><b>${displayQueue.length} người</b></div>${displayQueue.map((p,i)=>`<div class="pzl-queue-item"><span class="pzl-queue-number">${i+1}</span><span class="pzl-queue-name">${h(p.name || 'Khách')}<small>${p.lobbyOnline === false ? 'Offline · vẫn giữ lượt chờ ghép trận' : 'Đang chờ ghép trận'}</small></span></div>`).join('') || '<p class="pzl-queue-empty">Chưa có khách nào đang tham gia hàng chờ ghép trận.</p>'}</section>`;
+    const queueMarkup = `<section class="pzl-queue-section"><div class="pzl-queue-title"><b>⏳ Danh sách chờ ghép trận</b><b>${displayQueue.length} người</b></div>${displayQueue.map((p,i)=>`<div class="pzl-queue-item"><span class="pzl-queue-number">${i+1}</span><span class="pzl-queue-name">${window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(p, 'both') : h(p.name || 'Khách')}<small>${p.lobbyOnline === false ? 'Offline · vẫn giữ lượt chờ ghép trận' : 'Đang chờ ghép trận'}</small></span></div>`).join('') || '<p class="pzl-queue-empty">Chưa có khách nào đang tham gia hàng chờ ghép trận.</p>'}</section>`;
     const ownerRows = entries => entries.map(e => `<div class="flex justify-between py-1 text-slate-200"><span>${h(e.name)}${om.muted.has(e.id) ? ' <b style="color:#f87171">🔇 Đã khóa mõm</b>' : ''}</span><span>${statusText(e, r)} <button type="button" data-mute="${h(e.id)}" data-on="${om.muted.has(e.id) ? '' : '1'}" class="px-2 py-1 rounded font-bold ${om.muted.has(e.id) ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${om.muted.has(e.id) ? 'MỞ KHÓA' : 'KHÓA MÕM'}</button></span></div>`).join('');
     let ownerDirectory = ownerRows(loungeGuests);
     if (ownerView === 'time') {
@@ -590,10 +595,31 @@
         const p = await rpc('pz_lobby_ping', { p_token: old.token });
         if (p.status === 'ok') {
           const allowed = roomTimeSlots(room);
-          // Phiên đã điểm danh còn hiệu lực: mở lại sảnh, không bắt điểm danh/chọn giờ lần nữa.
-          // Khách muốn đổi lịch sẽ dùng nút "Sửa giờ của tôi" bên trong sảnh.
+          // Ping chỉ xác nhận heartbeat của token. Xác thực thêm token với RPC
+          // danh sách sảnh trước khi dùng lại: một số phiên cũ vẫn ping được
+          // nhưng token_hash/member binding đã không còn được pz_lobby_list chấp nhận.
           const selected = pzSocialMode() ? [] : (Array.isArray(old.timeSlots) ? old.timeSlots.filter(x => allowed.includes(x)) : []);
-          me = Object.assign(old, { ready: pzSocialMode() ? false : !!p.ready, queueStatus: p.queue_status || (p.ready ? 'active' : old.queueStatus || 'checked_in'), timeSlots: selected, social: pzSocialMode() || !!p.social }); keep(); return await enter();
+          me = Object.assign(old, {
+            ready: pzSocialMode() ? false : !!p.ready,
+            queueStatus: p.queue_status || (p.ready ? 'active' : old.queueStatus || 'checked_in'),
+            queueSessionId: p.queue_session_id || old.queueSessionId || '',
+            timeSlots: selected,
+            social: pzSocialMode() || !!p.social
+          });
+          keep();
+          try {
+            await fetchList(me.court, me.room, { kind: 'member', token: me.token });
+            return await enter();
+          } catch (listError) {
+            const listMessage = String(listError?.message || listError?.details || listError || '');
+            const staleLobbyToken = /phiên đọc danh sách sảnh không hợp lệ|unauthorized|invalid.*token|member.*token/i.test(listMessage);
+            if (!staleLobbyToken) throw listError;
+            // Token lobby cũ không còn được list RPC chấp nhận. Không xóa guest
+            // session và không tạo lượt mới: để SQL57 khôi phục cùng member row
+            // và phát token mới cho đúng guest_sessions.id đang active.
+            console.warn('[PeakZone lobby] cached lobby token rejected by list RPC; rotating through pz_lobby_resume', listError);
+            me = null;
+          }
         }
       }
       // Khi khách đăng nhập lại, token cục bộ có thể đã bị xóa bởi thao tác
@@ -607,6 +633,7 @@
           court: s.courtCode, room: s.roomCode, phone: dg(s.phone), sessionId: s.sessionId,
           token: resumed.token, id: resumed.id, ready: social ? false : !!resumed.ready,
           queueStatus: resumed.queue_status || (resumed.ready ? 'active' : 'checked_in'),
+          queueSessionId: resumed.queue_session_id || '',
           timeSlots: selected, social, socialOnly: !!resumed.social_only
         };
         keep();
@@ -640,6 +667,7 @@
             me = { court:s.courtCode, room:s.roomCode, phone:dg(s.phone), sessionId:s.sessionId,
               token:again.token, id:again.id, ready:socialAgain ? false : !!again.ready,
               queueStatus:again.queue_status || (again.ready ? 'active' : 'checked_in'),
+              queueSessionId:again.queue_session_id || '',
               timeSlots:socialAgain ? [] : (Array.isArray(again.time_slots) ? again.time_slots : []),
               social:socialAgain, socialOnly:!!again.social_only };
             keep(); return await enter();
@@ -650,7 +678,7 @@
       }
       me = { court: s.courtCode, room: s.roomCode, phone: dg(s.phone), sessionId: s.sessionId, token: res.token, id: res.id,
         ready: pzSocialMode() ? false : !!res.ready, queueStatus: res.queue_status || 'checked_in',
-        timeSlots: selected, social: pzSocialMode() || !!res.social, socialOnly: !!res.social_only };
+        queueSessionId: res.queue_session_id || '', timeSlots: selected, social: pzSocialMode() || !!res.social, socialOnly: !!res.social_only };
       keep(); await enter();
     } catch (e) {
       fail(e);
@@ -717,7 +745,13 @@
   }
   async function refresh() {
     if (!me) return;
-    await fetchList(me.court, me.room, { kind: 'member', token: me.token });
+    if (me.isOwnerLounge) {
+      const ownerToken = window.PZOwner?.token?.();
+      if (!ownerToken) throw new Error('Phiên chủ sân đã hết hạn khi đồng bộ Trà đá Vân Trì.');
+      await fetchList(me.court, me.room, { kind: 'owner', token: ownerToken });
+    } else {
+      await fetchList(me.court, me.room, { kind: 'member', token: me.token });
+    }
     lastLobbyRefreshAt = Date.now();
     const chatIsVisible = !!($('pzl') && !$('pzl').hidden && tab === 'chat' && !$('pzlPane-chat')?.hidden);
     // While the user is reading chat, update only its lightweight headers/conversation list.
@@ -780,7 +814,15 @@
   async function ownerLoungeTick() {
     if (!me?.isOwnerLounge) return;
     const token = me.token;
-    const ping = await rpc('pz_lobby_ping', { p_token: token });
+    const ownerToken = window.PZOwner?.token?.();
+    if (!ownerToken) {
+      drop(false);
+      toast('Phiên chủ sân đã hết hạn. Đăng nhập lại chủ sân rồi mở Trà đá Vân Trì.', 'warning');
+      return;
+    }
+    // Owner lounge members do not have guest_sessions rows. Use the dedicated
+    // owner RPC; pz_lobby_ping is reserved for normal guest sessions.
+    const ping = await rpc('pz_lobby_owner_ping', { p_owner: ownerToken, p_token: token });
     if (!me || me.token !== token) return;
     if (ping?.status !== 'ok') {
       drop(false);
@@ -817,6 +859,7 @@
       else if (r.status === 'ok') {
         me.ready = on;
         me.queueStatus = r.queue_status || (on ? 'active' : 'paused');
+        if (r.queue_session_id) me.queueSessionId = r.queue_session_id;
         keep();
         // Update the button immediately; the display must not depend on the
         // subsequent list RPC completing successfully.
@@ -843,7 +886,7 @@
   // It deliberately does not change room.autoDispatch or other members' ready state.
   window.PZLobbyGuestStatus = function () {
     if (!me || session?.role !== 'guest') return { active: false, ready: false, roomCode: '' };
-    return { active: true, ready: pzSocialMode() ? false : !!me.ready, queueStatus: me.queueStatus || (me.ready ? 'active' : 'checked_in'), social: pzSocialOnlySession(), roomCode: String(me.room || '').toUpperCase() };
+    return { active: true, ready: pzSocialMode() ? false : !!me.ready, queueStatus: me.queueStatus || (me.ready ? 'active' : 'checked_in'), social: pzSocialOnlySession(), roomCode: String(me.room || '').toUpperCase(), queueSessionId: String(me.queueSessionId || ''), connected: true };
   };
   window.PZLobbySetReady = async function (on) {
     if (pzSocialOnlySession()) { if (me) { me.ready = false; me.social = true; keep(); } toast('Chủ sân đi ngủ rồi. Sảnh Trà đá Vân Trì vẫn mở để giao lưu; xé vé sẽ mở lại khi chủ sân bắt đầu ngày mới.', 'info'); return false; }
@@ -965,7 +1008,10 @@
   const myName = () => me?.isOwnerLounge ? 'Chủ sân' : ((cache[me.room] || []).find(e => e.id === me.id)?.name || session.name || 'Khách');
   window.PZLobbyCommunityContext = () => me && ({
     token:me.token, id:me.id, memberId:me.id, room:me.room, court:me.court,
-    phone:me.phone, name:myName(), isOwnerLounge:!!me.isOwnerLounge
+    phone:me.phone, name:myName(), isOwnerLounge:!!me.isOwnerLounge,
+    // Trà đá Vân Trì uses an owner lounge-member token, not guest_sessions.
+    // The Edge Function validates this owner token independently against the same court.
+    ownerToken:me.isOwnerLounge ? (window.PZOwner?.token?.() || null) : null
   });
   const send = (event, payload) => channel && channel.send({ type: 'broadcast', event, payload: Object.assign({ from: me.id, name: myName() }, payload) });
   async function post(event, payload) {
@@ -2666,6 +2712,8 @@
     renderGames();
   }
   function renderGames() {
+    const activeBoardGame = !!((tab === 'chess' || tab === 'xiangqi') && game && game.kind === tab);
+    $('pzl')?.classList.toggle('pzl-private-game-focus', activeBoardGame);
     if (!me) return;
     const inv = $('pzlInvite');
     inv.innerHTML = invite ? `<div class="bar">${h(invite.name)} mời bạn chơi ${KIND[invite.kind]} <button data-answer="yes" class="go">Chơi</button><button data-answer="no">Từ chối</button></div>` : '';
@@ -2686,7 +2734,7 @@
         const x = sq % 9, y = Math.floor(sq / 9);
         const selected = sq === pick;
         const glyph = p ? GLYPH.xiangqi[p] || '' : '';
-        cells += `<button type="button" data-sq="${sq}" class="pz-xq-point ${selected ? 'sel' : ''} ${targets.has(sq) ? 'to' : ''}" style="left:${(5.625 + x*11.09375).toFixed(4)}%;top:${(5 + y*10).toFixed(4)}%" ${game.waiting || game.over || game.s.turn !== mine ? 'disabled' : ''} aria-label="Cột ${x+1}, hàng ${y+1}">${glyph ? `<i class="${g.side(p)}">${glyph}</i>` : ''}</button>`;
+        cells += `<button type="button" data-sq="${sq}" class="pz-xq-point ${selected ? 'sel' : ''} ${targets.has(sq) ? 'to' : ''}" style="left:${(5.625 + x*11.09375).toFixed(4)}%;top:${(5 + y*10).toFixed(4)}%" ${game.waiting || game.over || game.s.turn !== mine ? 'disabled' : ''} aria-label="Cột ${x+1}, hàng ${y+1}">${glyph ? `<i class="${g.side(p)} ${p.toLowerCase() === 'p' ? 'pawn' : ''}">${glyph}</i>` : ''}</button>`;
       }
       boardMarkup = `<div class="board xiangqi pz-xiangqi-lines"><svg class="pz-xq-lines" viewBox="0 0 800 900" preserveAspectRatio="none" aria-hidden="true">
   <rect x="1" y="1" width="798" height="898" fill="#efd5a8" stroke="#85552f" stroke-width="8"/>
@@ -2705,14 +2753,14 @@
         const sq = game.white ? i : W * g.H - 1 - i, p = game.s.b[sq];
         const dark = ((sq % 8) + (sq >> 3)) % 2;
         const glyph = p ? GLYPH.chess[p.toUpperCase()] : '';
-        cells += `<button type="button" data-sq="${sq}" class="${dark ? 'dk' : ''}${sq === pick ? ' sel' : ''}${targets.has(sq) ? ' to' : ''}" ${game.waiting || game.over || game.s.turn !== mine ? 'disabled' : ''}>${glyph ? `<i class="${g.side(p)}">${glyph}</i>` : ''}</button>`;
+        cells += `<button type="button" data-sq="${sq}" class="${dark ? 'dk' : ''}${sq === pick ? ' sel' : ''}${targets.has(sq) ? ' to' : ''}" ${game.waiting || game.over || game.s.turn !== mine ? 'disabled' : ''}>${glyph ? `<i class="${g.side(p)} ${p.toLowerCase() === 'p' ? 'pawn' : ''}">${glyph}</i>` : ''}</button>`;
       }
       boardMarkup = `<div class="board chess">${cells}</div>`;
     }
     const status = game.over ? `${game.over.why}: ${!game.over.winner ? 'hòa' : game.over.winner === mine ? 'bạn thắng 🎉' : 'bạn thua'}`
       : game.waiting ? `Đang chờ ${game.foeName} nhận lời…` : game.s.turn === mine ? (g.inCheck(game.s, mine) ? 'Bạn đang bị chiếu!' : 'Đến lượt bạn') : `Lượt của ${game.foeName}`;
     const turnLabel = game.over ? 'Ván đấu đã kết thúc' : game.s.turn === mine ? 'Lượt của bạn' : `Lượt của ${h(game.foeName)}`;
-    box.innerHTML = `<div class="pz-game-head"><div><button type="button" class="pzl-board-back" data-board-menu="1">← Phòng cờ</button><span class="pz-game-kicker">VÂN TRÌ • PHÒNG CỜ</span><h3>${KIND[tab]}</h3><p>Đối thủ: <b>${h(game.foeName)}</b></p></div><button class="pz-game-exit" data-quit="1">${game.over ? 'Ván mới' : 'Xin thua'}</button></div><div class="pz-game-status"><span class="pz-live-dot"></span><b>${h(status)}</b><small>${h(turnLabel)}</small></div><div class="pz-board-frame"><div class="pz-board-caption"><span>Bạn · ${game.white ? 'Quân Trắng/Đỏ' : 'Quân Đen'}</span><span>${h(game.foeName)} · ${game.white ? 'Quân Đen' : 'Quân Trắng/Đỏ'}</span></div>${boardMarkup}</div><p class="pz-game-help">Chạm quân cờ để chọn, sau đó chạm giao điểm muốn đi. Nước đi không hợp lệ sẽ không được chấp nhận.</p>`;
+    box.innerHTML = `<div class="pz-game-head"><div class="pz-game-brand-block"><button type="button" class="pzl-board-back" data-board-menu="1">← Phòng cờ</button><div class="pz-game-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Logo Vân Trì Pickleball"><span><small>VÂN TRÌ · PHÒNG CỜ</small><b>${KIND[tab]}</b><em>Đối thủ: ${h(game.foeName)}</em></span></div></div><button class="pz-game-exit" data-quit="1">${game.over ? 'Ván mới' : 'Xin thua'}</button></div><div class="pz-game-status"><span class="pz-live-dot"></span><b>${h(status)}</b><small>${h(turnLabel)}</small></div><div class="pz-board-frame"><div class="pz-board-caption"><span>Bạn · ${game.white ? 'Quân Trắng/Đỏ' : 'Quân Đen'}</span><span>${h(game.foeName)} · ${game.white ? 'Quân Đen' : 'Quân Trắng/Đỏ'}</span></div>${boardMarkup}</div>`;
   }
 
   /* ---------- Phòng họp video kiểu Meet, dùng chung cho khách và chủ sân ---------- */
@@ -4072,6 +4120,8 @@
     $('pzl')?.classList.toggle('pzl-call-mode', t === 'call');
     if (t === 'call') ensureLiveKitStyles();
     const isGame = t === 'chess' || t === 'xiangqi';
+    const activeBoardGame = !!(isGame && game && game.kind === t);
+    $('pzl')?.classList.toggle('pzl-private-game-focus', activeBoardGame);
     const pane = isGame ? 'game' : t;
     const navTab = isGame ? 'boardrooms' : t;
     ['list', 'game', 'chat', 'call', 'boardrooms'].forEach(p => { const el=$('pzlPane-' + p); if(el) el.hidden = p !== pane; });
@@ -4145,8 +4195,9 @@
       ? '👋 Chủ sân đang tham gia giao lưu cùng thành viên trong phòng. Tài khoản chủ sân không chiếm lượt điểm danh hoặc slot xé vé.'
       : (socialMode
         ? '🍵 Trà đá Vân Trì đang mở xuyên đêm. Chủ sân đi ngủ rồi: điểm danh, xé vé và gọi đồ tạm khóa; chat, gửi ảnh, gọi thoại/video và chơi cờ vẫn hoạt động.'
-        : (me.ready ? 'Bạn đang trong hàng chờ. Mất mạng hoặc đóng ứng dụng không làm mất lượt; chỉ TẠM DỪNG XÉ VÉ mới ngừng ghép trận mới.'
-          : (me.queueStatus === 'paused' ? 'Bạn đã tạm dừng xé vé. Bấm TIẾP TỤC XÉ VÉ để trở lại hàng chờ.' : 'Bạn đã điểm danh và có slot. Bấm BẮT ĐẦU XÉ VÉ để tham gia hàng chờ ghép trận.')));
+        : (me.queueStatus === 'in_match' ? 'Bạn đang ở trong trận. Tạm dừng lúc này không hủy trận hiện tại; hệ thống chỉ ngừng ghép trận mới sau khi trận đang chơi kết thúc.'
+          : (me.ready ? 'Bạn đang trong hàng chờ. Mất mạng hoặc đóng ứng dụng không làm mất lượt; chỉ TẠM DỪNG XÉ VÉ mới ngừng ghép trận mới.'
+            : (me.queueStatus === 'paused' ? 'Bạn đã tạm dừng xé vé. Bấm TIẾP TỤC XÉ VÉ để trở lại hàng chờ.' : 'Bạn đã điểm danh và có slot. Bấm BẮT ĐẦU XÉ VÉ để tham gia hàng chờ ghép trận.'))));
     const checkinState = $('pzlCheckinState');
     const checkinSlots = $('pzlCheckinSlots');
     const checkinEdit = $('pzlCheckinEdit');
@@ -4322,6 +4373,45 @@
 #pzl .pzl-queue-number{width:25px;height:25px;flex:0 0 25px;border-radius:50%;display:grid;place-items:center;background:#e4f5ef;color:#147b68;font-weight:900}
 #pzl .pzl-queue-name{font-weight:800;color:#243649}.pzl-queue-name small{display:block;color:#168b79;font-size:11px;font-weight:700}
 #pzl .pzl-queue-empty{color:#64748b;font-size:13px;padding:8px 0}
+/* Private game focus mode: hide the lobby chrome while a live board is open. */
+#pzl.pzl-private-game-focus>header,#pzl.pzl-private-game-focus>#pzlLobbyStatus,#pzl.pzl-private-game-focus>nav{display:none!important}
+#pzl.pzl-private-game-focus>main{max-width:none!important;min-height:0;padding:0!important;overflow:auto}
+#pzl.pzl-private-game-focus #pzlPane-game{min-height:100%;padding:calc(8px + env(safe-area-inset-top,0px)) clamp(8px,2vw,18px) calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:9px}
+#pzl.pzl-private-game-focus .pz-game-head{width:100%;max-width:760px;box-sizing:border-box;margin:0;padding:8px 10px;gap:8px;border-radius:14px;box-shadow:0 3px 12px #0f766e0a}
+#pzl.pzl-private-game-focus .pz-game-brand-block{display:flex;align-items:center;gap:10px;min-width:0}
+#pzl.pzl-private-game-focus .pz-game-brand{display:flex;align-items:center;gap:7px;min-width:0}
+#pzl.pzl-private-game-focus .pz-game-brand img{width:40px;height:40px;object-fit:contain;flex:0 0 40px}
+#pzl.pzl-private-game-focus .pz-game-brand span{display:grid;gap:1px;min-width:0}
+#pzl.pzl-private-game-focus .pz-game-brand small{font-size:9px;letter-spacing:.1em;font-weight:900;color:#138b77}
+#pzl.pzl-private-game-focus .pz-game-brand b{font-size:16px;color:#163a3a;line-height:1.1}
+#pzl.pzl-private-game-focus .pz-game-brand em{font-style:normal;font-size:11px;color:#60756f;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
+#pzl.pzl-private-game-focus .pzl-board-back{margin:0;white-space:nowrap}
+#pzl.pzl-private-game-focus .pz-game-status{width:100%;max-width:760px;box-sizing:border-box;margin:0;padding:8px 11px}
+#pzl.pzl-private-game-focus .pz-board-frame{width:100%;max-width:760px;box-sizing:border-box;padding:8px}
+#pzl.pzl-private-game-focus .pz-board-caption{font-size:11px}
+#pzl.pzl-private-game-focus .board.chess{width:min(100%,min(76vh,700px))}
+#pzl.pzl-private-game-focus .board.chess i.w{color:#fff!important;opacity:1!important;-webkit-text-stroke:1.4px #243d34;text-shadow:0 1px 0 #fff,0 2px 1px #20372eaa,0 3px 4px #10251f80;filter:drop-shadow(0 2px 2px #17372d99)}
+#pzl.pzl-private-game-focus .board.chess i.b{color:#111a19!important;opacity:1!important;-webkit-text-stroke:.45px #f5f7f1;text-shadow:0 1px 0 #fff8;filter:drop-shadow(0 2px 1px #0009)}
+#pzl.pzl-private-game-focus .board.chess i.pawn{font-size:.78em!important;transform:scale(.84)}
+#pzl.pzl-private-game-focus .board.xiangqi.pz-xiangqi-lines{width:min(100%,min(72vh,620px));}
+#pzl.pzl-private-game-focus .pz-xiangqi-lines button.pz-xq-point i{opacity:1!important;background:radial-gradient(circle at 25% 18%,#fffdf7 0%,#f4e2c1 48%,#d8ad73 100%)!important;border:2.5px solid #4b2d1b!important;box-shadow:0 5px 8px #2f1b13a8,inset 0 0 0 2px #fff9,inset 0 -3px 4px #61391999!important;filter:contrast(1.12) saturate(1.08)}
+#pzl.pzl-private-game-focus .pz-xiangqi-lines button.pz-xq-point i.w{color:#9d1024!important;-webkit-text-stroke:.55px #790b1b;text-shadow:0 1px 0 #fff,0 0 2px #fff}
+#pzl.pzl-private-game-focus .pz-xiangqi-lines button.pz-xq-point i.b{color:#191817!important;-webkit-text-stroke:.55px #000;text-shadow:0 1px 0 #fff,0 0 2px #fff}
+#pzl.pzl-private-game-focus .pz-xiangqi-lines button.pz-xq-point i.pawn{font-size:.78em!important}
+@media(max-width:640px){
+ #pzl.pzl-private-game-focus #pzlPane-game{gap:7px;padding:calc(6px + env(safe-area-inset-top,0px)) 6px calc(8px + env(safe-area-inset-bottom,0px))}
+ #pzl.pzl-private-game-focus .pz-game-head{padding:7px;border-radius:11px}
+ #pzl.pzl-private-game-focus .pz-game-brand img{width:33px;height:33px;flex-basis:33px}
+ #pzl.pzl-private-game-focus .pz-game-brand small{font-size:8px}
+ #pzl.pzl-private-game-focus .pz-game-brand b{font-size:14px}
+ #pzl.pzl-private-game-focus .pz-game-brand em{font-size:10px}
+ #pzl.pzl-private-game-focus .pzl-board-back{font-size:10px;padding:7px 8px!important}
+ #pzl.pzl-private-game-focus .pz-game-exit{font-size:11px;padding:8px 9px!important}
+ #pzl.pzl-private-game-focus .pz-board-frame{padding:5px;border-radius:12px}
+ #pzl.pzl-private-game-focus .pz-board-caption{font-size:9px;padding-bottom:6px}
+ #pzl.pzl-private-game-focus .board{width:100%}
+ #pzl.pzl-private-game-focus .board.xiangqi.pz-xiangqi-lines{width:min(100%,min(66vh,620px))}
+}
 #pzlVoicePreview{padding:10px 0}#pzlVoicePreview .pzl-voice-preview-card{display:grid;gap:9px;padding:12px;border:1px solid #0e7490;border-radius:12px;background:#0f2438;color:#fff}
 #pzlVoicePreview audio{width:100%;max-width:100%}#pzlVoicePreview .pzl-voice-preview-card>div{display:flex;gap:8px;flex-wrap:wrap}
 #pzlVoicePreview button{padding:9px 12px;border-radius:9px;font-weight:700}#pzlVoicePreview small{color:#cbd5e1}
@@ -5118,7 +5208,7 @@
     const totalMatches = summaries.reduce((n, x) => n + x.matches.length, 0);
     const cards = summaries.map(x => {
       const r = x.r;
-      const queueRows = x.queue.slice(0, 7).map((p, i) => `<div class="pzol-person"><span class="pzol-num">${i+1}</span><span>${h(p.name || 'Khách')}</span><b style="margin-left:auto;color:${p.lobbyOnline === false ? '#fbbf24' : '#86efac'};font-size:10px">${p.lobbyOnline === false ? 'OFFLINE · GIỮ CHỜ' : 'ĐANG CHỜ'}</b></div>`).join('');
+      const queueRows = x.queue.slice(0, 7).map((p, i) => `<div class="pzol-person"><span class="pzol-num">${i+1}</span><span>${window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(p, 'both') : h(p.name || 'Khách')}</span><b style="margin-left:auto;color:${p.lobbyOnline === false ? '#fbbf24' : '#86efac'};font-size:10px">${p.lobbyOnline === false ? 'OFFLINE · GIỮ CHỜ' : 'ĐANG CHỜ'}</b></div>`).join('');
       const loadedNote = x.loaded ? '' : '<p class="pzol-empty">Đang đồng bộ dữ liệu sảnh từ máy chủ…</p>';
       const emptyNote = x.loaded && !x.queue.length ? '<p class="pzol-empty">Chưa có khách trong hàng chờ ghép trận.</p>' : '';
       const venue = Array.isArray(r.courts) && r.courts.length ? r.courts.join(', ') : (r.courtName || 'Chưa gán sân');

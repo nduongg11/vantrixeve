@@ -31,7 +31,7 @@
   function rating(player, mode) {
     if (!player || !['singles', 'doubles'].includes(mode)) return null;
     const raw = mode === 'singles' ? player.duprSingles : (player.duprDoubles ?? player.dupr);
-    if (raw === undefined || raw === null || raw === '') return null;
+    if (raw === undefined || raw === null || raw === '') return 2.0;
     const value = Number(raw);
     return Number.isFinite(value) && value >= 2 && value <= 8 ? Number(value.toFixed(3)) : null;
   }
@@ -49,7 +49,9 @@
       const value = rating(player, item);
       const label = item === 'singles' ? 'ĐƠN' : 'ĐÔI';
       const valueText = value === null ? '—' : value.toFixed(3);
-      const title = value === null ? `Chưa có DUPR ${label.toLowerCase()}` : `DUPR ${label.toLowerCase()} ${valueText}`;
+      const field = item === 'singles' ? player?.duprSingles : (player?.duprDoubles ?? player?.dupr);
+      const isBaseline = field === undefined || field === null || field === '';
+      const title = value === null ? `DUPR ${label.toLowerCase()} không hợp lệ` : (isBaseline ? `Điểm nền ${valueText} · chưa có trận được tính` : `DUPR ${label.toLowerCase()} ${valueText}`);
       return `<span class="pz-dupr-badge pz-dupr-badge--${item}" title="${esc(title)}"><span>${label}</span><b>${valueText}</b></span>`;
     }).join('');
   }

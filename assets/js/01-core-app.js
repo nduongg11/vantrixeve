@@ -794,7 +794,7 @@
             document.getElementById('guestHomeCard')?.remove();
             ['nav-dashboard', 'nav-courts', 'nav-athletes', 'nav-inventory', 'nav-rooms', 'nav-roomDetail',
              'nav-rank', 'nav-water', 'nav-billing', 'nav-settlement', 'nav-bizGroup', 'navBizGroup',
-             'navSystemGroup', 'guestConfigSection'].forEach(id => document.getElementById(id)?.classList.remove('hidden'));
+             'navSystemGroup'].forEach(id => document.getElementById(id)?.classList.remove('hidden'));
             document.querySelectorAll('[data-pz-guest-hidden]').forEach(el => {
                 el.style.display = '';
                 el.removeAttribute('data-pz-guest-hidden');
@@ -1338,8 +1338,7 @@
         }
 
         function applyPlayerDuprDefaultByGender() {
-            const gender = String(document.getElementById('apGender')?.value || 'U').toUpperCase();
-            const rating = gender === 'F' ? '2.00' : '2.50';
+            const rating = ''; // Leave new ratings unset; the shared engine initializes each format at 2.000 on its first valid result.
             ['apDuprSingles', 'apDuprDoubles'].forEach(id => {
                 const input = document.getElementById(id);
                 if (input && input.dataset.pzAutoDefault !== '0') input.value = rating;
@@ -1503,7 +1502,7 @@
             if (pk.length < required) { say(`Nội dung ${MATCH_TYPES[roomMt].label} cần ${required} người phù hợp giới tính đang rảnh.`, 'error'); return; }
             const bet = Math.max(0, num(r.defaultBet));
             if (isSinglesType(roomMt)) {
-                pk = pk.slice(0,2).sort((a, b) => effectiveDupr(b) - effectiveDupr(a));
+                pk = pk.slice(0,2).sort((a, b) => effectiveDupr(b, 'singles') - effectiveDupr(a, 'singles'));
                 const invalid = validateMatchPlayers(roomMt, [pk[0].id], [pk[1].id]); if (invalid) { say(invalid,'error'); return; }
                 pk.forEach(p => p.playedCount = (p.playedCount || 0) + 1);
                 state.matches.push({ id: uid('m'), roomId: r.id, courtName: court, matchType: roomMt, teamA: [pk[0].id], teamB: [pk[1].id], startedAt: Date.now(), betEnabled: bet > 0, betQty: bet });
@@ -1929,7 +1928,7 @@
             state.players.forEach(p => {
                 const k = playerKey(p);
                 const hasExplicitDupr = p.dupr !== undefined && p.dupr !== null && p.dupr !== '' && Number.isFinite(Number(p.dupr)) && Number(p.dupr) >= 1.5 && Number(p.dupr) <= 7.0;
-                const dVal = typeof effectiveDupr === 'function' ? effectiveDupr(p) : (hasExplicitDupr ? Number(p.dupr) : 2.5);
+                const dVal = typeof effectiveDupr === 'function' ? effectiveDupr(p) : (hasExplicitDupr ? Number(p.dupr) : 2.0);
                 const x = people[k] = people[k] || { k, sample: p, name: p.name, phone: p.phone, level: p.level, dupr: dVal, hasExplicitDupr, rooms: [], played: 0, won: 0, lost: 0 };
                 if (hasExplicitDupr) {
                     if (!x.hasExplicitDupr || dVal >= x.dupr) x.dupr = dVal;
@@ -1990,7 +1989,7 @@
             if (guardAdmin()) return;
             const isS = mode === 'singles';
             const label = isS ? 'Đơn (Singles)' : 'Đôi (Doubles)';
-            const raw = prompt(`Cập nhật điểm DUPR ${label} cho VĐV "${name}" (từ 2.000 đến 8.000):`, Number(currentDupr || 2.5).toFixed(3));
+            const raw = prompt(`Cập nhật điểm DUPR ${label} cho VĐV "${name}" (từ 2.000 đến 8.000):`, Number(currentDupr || 2.0).toFixed(3));
             if (raw === null) return;
             const parsed = parseFloat(String(raw).replace(',', '.'));
             if (!Number.isFinite(parsed) || parsed < 2.0 || parsed > 8.0) {
@@ -2007,7 +2006,7 @@
                 }
             });
             if (count > 0) {
-                addAuditLog(`Cập nhật DUPR ${label} cho VĐV ${name}: ${Number(currentDupr || 2.5).toFixed(3)} → ${nextDupr.toFixed(3)} (${count} bản ghi)`);
+                addAuditLog(`Cập nhật DUPR ${label} cho VĐV ${name}: ${Number(currentDupr || 2.0).toFixed(3)} → ${nextDupr.toFixed(3)} (${count} bản ghi)`);
                 saveState();
                 renderAll();
                 toast(`Đã cập nhật DUPR ${label} ${nextDupr.toFixed(3)} cho ${name}!`, 'success');
@@ -3865,9 +3864,8 @@
             if (Number.isFinite(Number(raw)) && Number(raw) >= 2.0 && Number(raw) <= 8.0) return Number(raw);
             // Legacy `dupr` is the historical doubles value only. Never reuse it for singles.
             if (!isSingles && Number.isFinite(Number(p?.dupr)) && Number(p.dupr) >= 1.5 && Number(p.dupr) <= 8.0) return Number(p.dupr);
-            const gender = String(p?.gender || p?.sex || '').trim().toLowerCase();
-            if (['f', 'female', 'woman', 'women', 'nu', 'nữ', '2'].includes(gender)) return 2.0;
-            return 2.5;
+            // All unranked players share the neutral 2.000 baseline; gender never changes DUPR.
+            return 2.0;
         }
 
         // Thuật toán tính điểm DUPR tách riêng Đơn/Đôi + Quy tắc chênh lệch 0.50 (Luật 11/2026)
@@ -3928,7 +3926,7 @@
                     const key = playerKey(player);
                     const existing = store[key] || {
                         profileCode: athleteProfileCode(key), key, name: player.name || '', phone: player.phone || '',
-                        level: player.level || 'Trung Bình', dupr: Number(player.duprDoubles || player.dupr || 2.5),
+                        level: player.level || 'Trung Bình', dupr: Number(player.duprDoubles || player.dupr || 2.0),
                         duprHistory: [], venuesVisited: [], updatedAt: Date.now()
                     };
                     const history = Array.isArray(existing.duprHistory) ? [...existing.duprHistory] : [];
@@ -3946,7 +3944,7 @@
                         ...existing, profileCode: athleteProfileCode(key), key,
                         name: player.name || existing.name, phone: player.phone || existing.phone,
                         level: player.level || existing.level,
-                        dupr: applied.mode === 'doubles' ? Number(player.duprDoubles) : Number(existing.dupr || player.duprDoubles || 2.5),
+                        dupr: applied.mode === 'doubles' ? Number(player.duprDoubles) : Number(existing.dupr || player.duprDoubles || 2.0),
                         duprHistory: history.slice(-40), updatedAt: Date.now()
                     };
                 }
@@ -4668,7 +4666,7 @@
             const descEl = document.getElementById('qrcDesc');
             if (descEl) {
                 descEl.textContent = aRec
-                    ? `Hồ sơ xuyên sân ${athleteProfileCode(aKey)} • DUPR ${Number(aRec.dupr || 2.5).toFixed(1)} • Đã đến ${((aRec.venuesVisited && aRec.venuesVisited.length) || 1)} cụm sân.`
+                    ? `Hồ sơ xuyên sân ${athleteProfileCode(aKey)} • DUPR ${Number(aRec.dupr || 2.0).toFixed(1)} • Đã đến ${((aRec.venuesVisited && aRec.venuesVisited.length) || 1)} cụm sân.`
                     : 'Quét mã QR để vào nhanh phòng xé vé và đăng ký slot chơi.';
             }
             const urlEl = document.getElementById('qrcUrlText');

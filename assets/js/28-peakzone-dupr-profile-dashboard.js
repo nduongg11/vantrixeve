@@ -33,7 +33,7 @@
   function playerRating(player, mode) {
     if (!player) return null;
     const raw = mode === 'singles' ? player.duprSingles : player.duprDoubles ?? player.dupr;
-    if (raw === undefined || raw === null || raw === '') return null;
+    if (raw === undefined || raw === null || raw === '') return 2.0;
     const value = Number(raw);
     return Number.isFinite(value) && value >= 2 && value <= 8 ? value : null;
   }

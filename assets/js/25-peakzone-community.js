@@ -13,6 +13,30 @@
   const baseUrl = () => (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : window.SUPABASE_URL || '').replace(/\/$/, '');
   const anonKey = () => typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : window.SUPABASE_KEY || '';
   const client = () => typeof sbClient !== 'undefined' ? sbClient : window.sbClient;
+  const COMMUNITY_BUILD = '2026-12-26-owner-lounge-auth-health-03';
+  async function resolveContext() {
+    const base = ctx();
+    if (!base?.token) return base;
+    if (!base.isOwnerLounge) return base;
+    let ownerToken = base.ownerToken || window.PZOwner?.token?.() || null;
+    if (!ownerToken) ownerToken = await window.PZOwner?.login?.();
+    if (!ownerToken || ownerToken === 'absent') throw new Error('Phiên chủ sân không hợp lệ. Vui lòng đăng nhập lại chủ sân rồi mở Trà đá Vân Trì.');
+    return { ...base, ownerToken };
+  }
+  async function checkCommunityHealth() {
+    const response = await fetch(baseUrl() + '/functions/v1/pz-community', {
+      method:'POST', headers:{'Content-Type':'application/json', apikey:anonKey(), Authorization:'Bearer ' + anonKey()},
+      body:JSON.stringify({action:'health'})
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok || data.version !== COMMUNITY_BUILD) {
+      const failed = Object.entries(data.checks || {}).filter(([,ok]) => !ok).map(([name]) => name);
+      throw new Error(data.error || (data.version !== COMMUNITY_BUILD
+        ? 'Edge Function pz-community chưa được deploy bản mới. Hãy deploy function rồi thử lại.'
+        : `Thiếu cấu hình Cộng đồng: ${failed.join(', ') || 'health check chưa đạt'}. Kiểm tra migration 43, migration 49 và migration 67 (owner heartbeat).`));
+    }
+    return data;
+  }
   const state = { open:false, profile:null, profiles:new Map(), posts:[], nextBefore:null, hasMore:false, busy:false, filter:'all', channel:null, profileChannel:null, newItems:0, commentsOpen:new Set(), reactionOpen:new Set(), replyingTo:null, stickers:[], lastLoadedAt:0, cacheKey:'' };
   const REACTIONS = [{id:'love',emoji:'❤️',label:'Thả tim'},{id:'haha',emoji:'😂',label:'Haha'},{id:'sad',emoji:'😢',label:'Buồn'},{id:'angry',emoji:'😡',label:'Phẫn nộ'}];
   const stickerById = id => state.stickers.find(x => x.id === id && String(x.file || '').startsWith('/assets/stickers/')) || null;
@@ -30,12 +54,12 @@
     } catch(e){ console.warn('[PEAKZONE sticker catalog]',e); }
   }
   const api = async (action, extra = {}) => {
-    const c = ctx();
+    const c = await resolveContext();
     if (!c?.token) throw new Error('Hãy vào Sảnh chờ hoặc Trà đá Vân Trì trước khi sử dụng Cộng đồng.');
     const response = await fetch(baseUrl() + '/functions/v1/pz-community', {
       method:'POST',
       headers:{ 'Content-Type':'application/json', apikey:anonKey(), Authorization:'Bearer ' + anonKey() },
-      body:JSON.stringify({ action, p_token:c.token, ...extra })
+      body:JSON.stringify({ action, p_token:c.token, ...(c.ownerToken ? {p_owner:c.ownerToken} : {}), ...extra })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) throw new Error(data.error || `Không kết nối được Cộng đồng (${response.status}).`);
@@ -319,9 +343,15 @@
     }
   }
   async function open() {
-    const c=ctx(); if(!c?.token){alert('Bạn cần vào Sảnh chờ hoặc Trà đá Vân Trì trước.');return;}
+    let c;
+    try {
+      await checkCommunityHealth();
+      c = await resolveContext();
+    } catch (error) { alert(error.message || 'Không xác thực được phiên Cộng đồng.'); return; }
+    if(!c?.token){alert('Bạn cần vào Sảnh chờ hoặc Trà đá Vân Trì trước.');return;}
     ensureStyles();const root=ensureRoot();root.classList.add('open');state.open=true;document.documentElement.classList.add('pzc-modal-open');document.body.classList.add('pzc-modal-open');state.commentsOpen.clear();state.replyingTo=null;
-    const cacheKey=String(c.court||'')+'|'+String(c.phone||'').replace(/\D/g,'');
+    const identityKey = c.isOwnerLounge ? `owner:${String(c.memberId || c.id || '')}` : String(c.phone||'').replace(/\D/g,'');
+    const cacheKey=String(c.court||'')+'|'+identityKey;
     if(state.cacheKey && state.cacheKey!==cacheKey){state.posts=[];state.profile=null;state.nextBefore=null;state.hasMore=false;state.lastLoadedAt=0;}
     state.cacheKey=cacheKey;
     if (state.posts.length && Date.now()-state.lastLoadedAt < 45000) {

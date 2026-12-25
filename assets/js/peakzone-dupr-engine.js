@@ -14,12 +14,12 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 'peakzone-dupr-v1.1.2';
+  const VERSION = 'peakzone-dupr-v1.2.0';
   const MIN_RATING = 2.0;
   const MAX_RATING = 8.0;
   const RATING_PRECISION = 3;
   const EXPECTED_SCALE = 0.625;
-  const DEFAULT_RATING = 2.5;
+  const DEFAULT_RATING = 2.0;
   const M_MIN = 0.85;
   const M_MAX = 1.15;
   const K_BANDS = Object.freeze([

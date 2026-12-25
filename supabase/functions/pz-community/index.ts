@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const ALLOWED_ORIGINS = new Set([
   'https://xevesanvantri.netlify.app',
+  'https://vantrixeve.netlify.app',
   'https://peakzone-0wpi.netlify.app',
   'https://sanpick.edgeone.dev',
   'capacitor://localhost',
@@ -145,7 +146,7 @@ async function handle(req: Request): Promise<Response> {
         probe('pz_community_profiles','id'), probe('pz_community_profile_public','id'),
         probe('pz_community_posts','id'), probe('pz_community_reactions','post_id'),
         probe('pz_community_comments','id'), probe('pz_community_reports','id'),
-        probe('pz_call_push_invites','id'), probe('pz_native_call_devices','id'),
+        probe('pz_call_push_invites','call_id'), probe('pz_native_call_devices','id'),
         probe('pz_chat_push_deliveries','event_id'),
         db.rpc('pz_community_feed_stats',{p_post_ids:[],p_profile_id:null}).then((r:any)=>!r.error).catch(()=>false),
         db.rpc('pz_room_send',{p_token:'health-probe',p_event:'__healthcheck__',p_payload:{}}).then((r:any)=>!r.error && r.data?.status==='invalid').catch(()=>false),

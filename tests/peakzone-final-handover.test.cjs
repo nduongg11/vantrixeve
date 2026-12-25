@@ -1,0 +1,34 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+
+const sql68 = read('database/68_peakzone_athlete_contact_and_claim.sql');
+const tournamentEdge = read('supabase/functions/pz-tournaments/index.ts');
+const tournamentUi = read('assets/js/27-peakzone-tournaments.js');
+const communityEdge = read('supabase/functions/pz-community/index.ts');
+const index = read('index.html');
+
+assert.match(sql68, /ADD COLUMN IF NOT EXISTS phone_hash text/, 'phone identity is added without changing existing profile IDs');
+assert.match(sql68, /ADD COLUMN IF NOT EXISTS claimed_profile_id uuid/, 'claim relationship is stored on the tournament-only athlete profile');
+assert.match(sql68, /REFERENCES public\.pz_community_profiles\(id\)/, 'claim points to an existing app profile');
+assert.match(sql68, /REVOKE ALL ON public\.pz_tournament_athlete_profiles FROM PUBLIC, anon, authenticated/, 'manual athlete data remains private');
+assert.match(sql68, /GRANT SELECT, UPDATE ON public\.pz_tournament_athlete_profiles TO service_role/, 'only trusted server role can edit private athlete phone hashes');
+assert.match(tournamentEdge, /action==='set_manual_athlete_phone'/, 'owner can add or update phone on existing athlete profile');
+assert.match(tournamentEdge, /sha256\('peakzone:phone:'\+phone\)/, 'raw phone is not persisted; only the normalized hash is stored');
+assert.match(tournamentEdge, /action==='claim_manual_athlete_profiles'/, 'signed-in player can explicitly claim matching prior profiles');
+assert.match(tournamentEdge, /claimed_profile_id:profile\.id/, 'claim preserves the original athlete record and links it to account profile');
+assert.match(tournamentEdge, /manual_player_one_athlete_id\.in\.\(/, 'claimed manual registrations are included in the player tournament history');
+assert.match(tournamentUi, /data-pzt-athlete-phone/, 'owner UI exposes phone update for manual athletes');
+assert.match(tournamentUi, /data-pzt-claim-athlete/, 'player UI exposes explicit claim action');
+assert.match(tournamentUi, /optimisticTournamentMutation/, 'common tournament operations optimistically update and roll back on failure');
+assert.match(tournamentUi, /pz_tournament_summaries.*pz_tournament_gallery/, 'Realtime watches tournament summary and media updates');
+assert.match(tournamentUi, /data-pzt-poster-category/, 'poster can be generated per tournament content');
+assert.match(tournamentUi, /data-pzt-poster-download/, 'poster preview can be downloaded as PNG');
+assert.match(tournamentUi, /data-pzt-poster-publish/, 'poster can be published after preview');
+assert.match(tournamentUi, /DUPR snapshot:/, 'poster includes stored DUPR snapshot');
+assert.match(communityEdge, /'https:\/\/vantrixeve\.netlify\.app'/, 'CORS allow-list contains active Netlify origin');
+assert.match(communityEdge, /probe\('pz_call_push_invites','call_id'\)/, 'community health check uses the actual call_id column');
+assert.match(index, /<div class="inline-flex items-center justify-center gap-3 mb-3" aria-label="Pickleball Vân Trì">\s*<img/, 'login header places logo alongside the white/turquoise title');
+console.log('PASS: final handover checks for athlete identity/claim, realtime, optimistic UI, result posters, CORS and login branding.');

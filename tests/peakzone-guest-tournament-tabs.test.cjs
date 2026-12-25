@@ -25,7 +25,7 @@ for (const text of [
   'pztGuestTournamentDashboard',
   "$('pzt-launcher')?.remove()",
   'function participantProgressMarkup(detail)',
-  'activePublicTab=\'overview\';await refreshCurrent();',
+  'activePublicTab=\'overview\';void refreshCurrent(true);',
   'Đã gửi đăng ký thành công. Trạng thái hiện tại: chờ chủ sân duyệt.',
   "const tabs=[['overview','Tổng quan'],['athletes','Vận động viên'],['groups','Bảng đấu'],['schedule','Lịch thi đấu'],['results','Kết quả'],['bracket','Sơ đồ đấu']]"
 ]) {

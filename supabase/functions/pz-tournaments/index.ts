@@ -119,9 +119,22 @@ async function getTournament(db:any,id:string,court:string,owner:boolean,profile
   const {data:cats,error:ce}=await db.from('pz_tournament_categories').select('*').eq('tournament_id',id).order('created_at');if(ce)throw ce;
   const categoryIds=(cats||[]).map((x:any)=>x.id);
   let regs:any[]=[],groups:any[]=[],entries:any[]=[],matches:any[]=[],gallery:any[]=[],summary:any=null;
+  let claimedManualIds:string[]=[];
+  if(!owner&&profileId){
+    const {data:claimedRows,error:claimedError}=await db.from('pz_tournament_athlete_profiles')
+      .select('id').eq('court_code',court).eq('claimed_profile_id',profileId);
+    if(claimedError)throw claimedError;
+    claimedManualIds=(claimedRows||[]).map((x:any)=>String(x.id));
+  }
   if(categoryIds.length){
     let rq=db.from('pz_tournament_registrations').select('*').in('category_id',categoryIds).order('registered_at',{ascending:false});
-    if(!owner){if(profileId)rq=rq.or(`status.eq.approved,player_one_profile_id.eq.${profileId},player_two_profile_id.eq.${profileId}`);else rq=rq.eq('status','approved');}
+    if(!owner){
+      if(profileId){
+        const clauses=[`status.eq.approved`,`player_one_profile_id.eq.${profileId}`,`player_two_profile_id.eq.${profileId}`];
+        if(claimedManualIds.length){const idList=claimedManualIds.join(',');clauses.push(`manual_player_one_athlete_id.in.(${idList})`,`manual_player_two_athlete_id.in.(${idList})`);}
+        rq=rq.or(clauses.join(','));
+      }else rq=rq.eq('status','approved');
+    }
     const [r,g,m]=await Promise.all([rq,db.from('pz_tournament_groups').select('*').in('category_id',categoryIds).order('order_no'),db.from('pz_tournament_matches').select('*').in('category_id',categoryIds).order('stage').order('round_no').order('match_no')]);
     if(r.error)throw r.error;if(g.error)throw g.error;if(m.error)throw m.error;regs=r.data||[];groups=g.data||[];matches=m.data||[];
     if(groups.length){const {data:en,error:e}=await db.from('pz_tournament_group_entries').select('*').in('group_id',groups.map((x:any)=>x.id));if(e)throw e;entries=en||[];}
@@ -138,16 +151,16 @@ async function getTournament(db:any,id:string,court:string,owner:boolean,profile
   const profiles=await getProfileMap(db,profIds);
   const manualAthleteIds=regs.flatMap((r:any)=>[r.manual_player_one_athlete_id,r.manual_player_two_athlete_id]).filter(Boolean);
   const {data:manualAthletes,error:maError}=manualAthleteIds.length
-    ? await db.from('pz_tournament_athlete_profiles').select('id,court_code,display_name,gender,dupr_singles,dupr_doubles,dupr_singles_matches,dupr_doubles_matches,dupr_singles_source,dupr_doubles_source').in('id',[...new Set(manualAthleteIds)])
+    ? await db.from('pz_tournament_athlete_profiles').select('id,court_code,display_name,gender,dupr_singles,dupr_doubles,dupr_singles_matches,dupr_doubles_matches,dupr_singles_source,dupr_doubles_source,phone_hash,claimed_profile_id').in('id',[...new Set(manualAthleteIds)])
     : {data:[],error:null};
   if(maError)throw maError;
-  const manualAthleteMap=new Map((manualAthletes||[]).map((x:any)=>[x.id,{id:x.id,display_name:x.display_name,avatar_url:'',is_tournament_only:true,gender:x.gender,dupr_singles:Number(x.dupr_singles),dupr_doubles:Number(x.dupr_doubles),dupr_singles_matches:Number(x.dupr_singles_matches||0),dupr_doubles_matches:Number(x.dupr_doubles_matches||0),dupr_singles_source:x.dupr_singles_source,dupr_doubles_source:x.dupr_doubles_source}]));
+  const manualAthleteMap=new Map((manualAthletes||[]).map((x:any)=>[x.id,{id:x.id,display_name:x.display_name,avatar_url:'',is_tournament_only:true,gender:x.gender,dupr_singles:Number(x.dupr_singles),dupr_doubles:Number(x.dupr_doubles),dupr_singles_matches:Number(x.dupr_singles_matches||0),dupr_doubles_matches:Number(x.dupr_doubles_matches||0),dupr_singles_source:x.dupr_singles_source,dupr_doubles_source:x.dupr_doubles_source,claimed_profile_id:x.claimed_profile_id||null,phone_on_file:owner?!!x.phone_hash:undefined}]));
   const categoryById=new Map((cats||[]).map((x:any)=>[x.id,x]));
   const enrichedRegs=regs.map((r:any)=>{
     const one=profiles.get(r.player_one_profile_id)||manualAthleteMap.get(r.manual_player_one_athlete_id)||(r.manual_player_one_name?{id:r.manual_player_one_athlete_id||null,display_name:r.manual_player_one_name,avatar_url:'',is_manual:true}:null);
     const two=profiles.get(r.player_two_profile_id)||manualAthleteMap.get(r.manual_player_two_athlete_id)||(r.manual_player_two_name?{id:r.manual_player_two_athlete_id||null,display_name:r.manual_player_two_name,avatar_url:'',is_manual:true}:null);
     return {...r,dupr_mode:String(categoryById.get(r.category_id)?.code||'').endsWith('_singles')?'singles':'doubles',
-      is_mine:!!profileId&&(r.player_one_profile_id===profileId||r.player_two_profile_id===profileId),
+      is_mine:!!profileId&&(r.player_one_profile_id===profileId||r.player_two_profile_id===profileId||manualAthleteMap.get(r.manual_player_one_athlete_id)?.claimed_profile_id===profileId||manualAthleteMap.get(r.manual_player_two_athlete_id)?.claimed_profile_id===profileId),
       player_one:one,player_two:two};
   });
   const regMap=new Map(enrichedRegs.map((r:any)=>[r.id,r]));
@@ -196,6 +209,20 @@ async function handle(req:Request):Promise<Response>{
       const rating=await duprForProfile(db,court,profile,'singles');
       const genderLabel=rating.gender==='female'?'Nữ':(rating.gender==='male'?'Nam':'Chưa cập nhật');
       const defaultRating=2.0;
+      // A candidate appears only when its stored phone hash matches this authenticated PEAKZONE profile.
+      // Neither the raw phone nor its hash is returned to the browser.
+      const [candidateResult,linkedResult]=await Promise.all([
+        db.from('pz_tournament_athlete_profiles')
+          .select('id,display_name,gender,dupr_singles,dupr_doubles,dupr_singles_matches,dupr_doubles_matches,created_at')
+          .eq('court_code',court).eq('phone_hash',profile.phone_hash).is('claimed_profile_id',null)
+          .order('created_at',{ascending:false}).limit(50),
+        db.from('pz_tournament_athlete_profiles')
+          .select('id,display_name,gender,dupr_singles,dupr_doubles,dupr_singles_matches,dupr_doubles_matches,dupr_history,created_at')
+          .eq('court_code',court).eq('claimed_profile_id',profile.id)
+          .order('created_at',{ascending:false}).limit(100)
+      ]);
+      if(candidateResult.error)throw candidateResult.error;
+      if(linkedResult.error)throw linkedResult.error;
       return json(req,{ok:true,profile:{
         id:profile.id,
         display_name:profile.display_name||auth?.member?.display_name||'Vận động viên',
@@ -208,7 +235,44 @@ async function handle(req:Request):Promise<Response>{
         default_rating:defaultRating,
         rating_source:rating.source,
         updated_at:new Date().toISOString()
-      }});
+      },claim_candidates:candidateResult.data||[],linked_manual_profiles:linkedResult.data||[]});
+    }
+    if(action==='set_manual_athlete_phone'){
+      if(!owner)return json(req,{error:'Chỉ chủ sân mới được cập nhật số điện thoại VĐV.'},403);
+      const athleteId=String(input.athlete_profile_id||'');
+      const phone=digits(input.phone);
+      if(!uuidRe.test(athleteId))return json(req,{error:'Mã hồ sơ VĐV không hợp lệ.'},400);
+      if(phone&&(phone.length<9||phone.length>15))return json(req,{error:'Số điện thoại cần có từ 9 đến 15 chữ số.'},400);
+      const {data:athlete,error:findError}=await db.from('pz_tournament_athlete_profiles')
+        .select('id,court_code,phone_hash,claimed_profile_id')
+        .eq('id',athleteId).eq('court_code',court).maybeSingle();
+      if(findError)throw findError;
+      if(!athlete)return json(req,{error:'Không tìm thấy hồ sơ VĐV thuộc sân này.'},404);
+      const phoneHash=phone?await sha256('peakzone:phone:'+phone):null;
+      const {error:updateError}=await db.from('pz_tournament_athlete_profiles')
+        .update({phone_hash:phoneHash,updated_at:new Date().toISOString()})
+        .eq('id',athleteId).eq('court_code',court);
+      if(updateError)throw updateError;
+      return json(req,{ok:true,athlete_profile_id:athleteId,phone_on_file:!!phoneHash,linked:!!athlete.claimed_profile_id});
+    }
+    if(action==='claim_manual_athlete_profiles'){
+      if(owner||!profile)return json(req,{error:'Chỉ tài khoản người chơi đã xác minh mới nhận hồ sơ VĐV.'},403);
+      const ids=[...new Set((Array.isArray(input.athlete_profile_ids)?input.athlete_profile_ids:[]).map((x:any)=>String(x||'')))];
+      if(!ids.length||ids.length>50||ids.some((id:string)=>!uuidRe.test(id)))return json(req,{error:'Danh sách hồ sơ cần liên kết không hợp lệ.'},400);
+      const {data:rows,error:rowsError}=await db.from('pz_tournament_athlete_profiles')
+        .select('id,claimed_profile_id').eq('court_code',court).eq('phone_hash',profile.phone_hash).in('id',ids);
+      if(rowsError)throw rowsError;
+      if((rows||[]).length!==ids.length||(rows||[]).some((r:any)=>r.claimed_profile_id&&r.claimed_profile_id!==profile.id)){
+        return json(req,{error:'Một hoặc nhiều hồ sơ không khớp số điện thoại đã xác minh hoặc đã được tài khoản khác nhận.'},409);
+      }
+      const pending=ids.filter((id:string)=>(rows||[]).some((r:any)=>r.id===id&&!r.claimed_profile_id));
+      if(pending.length){
+        const {error:updateError}=await db.from('pz_tournament_athlete_profiles')
+          .update({claimed_profile_id:profile.id,claimed_at:new Date().toISOString(),updated_at:new Date().toISOString()})
+          .eq('court_code',court).eq('phone_hash',profile.phone_hash).is('claimed_profile_id',null).in('id',pending);
+        if(updateError)throw updateError;
+      }
+      return json(req,{ok:true,claimed:ids.length,profile_id:profile.id});
     }
     if(action==='list'){
       let q=db.from('pz_tournaments').select('id,name,cover_path,description,starts_at,venue,registration_deadline,fee,capacity,format,status,prize,published,created_at').eq('court_code',court).order('starts_at',{ascending:false});

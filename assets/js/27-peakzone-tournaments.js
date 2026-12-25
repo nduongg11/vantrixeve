@@ -21,10 +21,11 @@
   const guestDashboardTabs = Object.create(null);
   let dashboardDetailsCache = [], dashboardProfileCache = null;
   let publicListCache = null, publicListCacheAt = 0, adminListCache = null, adminListCacheAt = 0;
-  let tournamentRealtimeChannel = null, tournamentRealtimeTimer = null;
+  let tournamentRealtimeChannel = null, tournamentRealtimeTimer = null, tournamentApiPending = 0;
   const say = (message, type='info') => { try { toast(message, type); } catch (_) { alert(message); } };
   function scheduleTournamentRealtimeRefresh() {
     if (tournamentRealtimeTimer) clearTimeout(tournamentRealtimeTimer);
+    publicListCacheAt=0;adminListCacheAt=0;dashboardCacheAt=0;
     tournamentRealtimeTimer = setTimeout(() => {
       tournamentRealtimeTimer = null;
       if (document.visibilityState === 'hidden') return;
@@ -34,7 +35,7 @@
       if (!tab || tab.classList.contains('hidden')) return;
       if (ownerMode()) { if (currentId) refreshCurrent(true); else loadAdminList(true); }
       else { renderGuestRegistrationSection(true); renderGuestTournamentSection(true); }
-    }, 450);
+    }, 120);
   }
   function bindTournamentRealtime() {
     if (tournamentRealtimeChannel) return true;
@@ -45,7 +46,7 @@
       let channel = client.channel(channelName);
       // RLS on the existing tournament tables controls which row changes each
       // device can observe. The 45s polling loop remains as offline/reconnect fallback.
-      for (const table of ['pz_tournaments','pz_tournament_categories','pz_tournament_registrations','pz_tournament_groups','pz_tournament_group_entries','pz_tournament_matches']) {
+      for (const table of ['pz_tournaments','pz_tournament_categories','pz_tournament_registrations','pz_tournament_groups','pz_tournament_group_entries','pz_tournament_matches','pz_tournament_dupr_events','pz_tournament_summaries','pz_tournament_gallery']) {
         channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, scheduleTournamentRealtimeRefresh);
       }
       tournamentRealtimeChannel = channel.subscribe(status => {
@@ -105,6 +106,9 @@
     if (!url || !key) throw new Error('PEAKZONE chưa nạp cấu hình Supabase. Hãy kiểm tra SUPABASE_URL và SUPABASE_KEY trong bản website đang chạy.');
     const endpoint = url.replace(/\/$/,'') + '/functions/v1/pz-tournaments';
     let response;
+    tournamentApiPending++;
+    const syncStatus=$('pztSyncStatus');
+    if(syncStatus){syncStatus.textContent='Đang đồng bộ với máy chủ…';syncStatus.classList.remove('hidden');}
     try {
       response = await fetch(endpoint, {
         method:'POST',
@@ -114,7 +118,10 @@
       });
     } catch (networkError) {
       const origin = (() => { try { return location.origin; } catch (_) { return 'không xác định'; } })();
-      throw new Error(`Không kết nối được máy chủ giải đấu (Failed to fetch). Địa chỉ trang hiện tại: ${origin}. Hãy kiểm tra mạng, trạng thái deploy Edge Function pz-tournaments và cấu hình CORS cho domain này trong Supabase (PZ_ALLOWED_ORIGINS). Lỗi này ảnh hưởng cả trang Chủ sân và trang Khách vì hai trang dùng chung API.`);
+      throw new Error(`Không kết nối được máy chủ giải đấu (Failed to fetch). Địa chỉ trang hiện tại: ${origin}. Hãy kiểm tra mạng, trạng thái deploy Edge Function pz-tournaments và cấu hình CORS cho domain này trong Supabase (PZ_ALLOWED_ORIGINS).`);
+    } finally {
+      tournamentApiPending=Math.max(0,tournamentApiPending-1);
+      if(syncStatus){if(tournamentApiPending)syncStatus.textContent='Đang đồng bộ với máy chủ…';else{syncStatus.textContent='Đã nhận phản hồi máy chủ';setTimeout(()=>syncStatus.classList.add('hidden'),650);}}
     }
     const raw = await response.text().catch(()=>''), data = (()=>{try{return raw?JSON.parse(raw):{};}catch(_){return {};}})();
     if (!response.ok || !data.ok) {
@@ -147,7 +154,7 @@
     // Tournament content now lives in the existing guest navigation tab. Remove
     // the legacy floating green launcher left by an older cached page.
     $('pzt-launcher')?.remove();
-    if (!root()) { const r=document.createElement('div');r.id='pztModalRoot';r.innerHTML=`<div class="pzt-shell" role="dialog" aria-modal="true" aria-label="Giải đấu PEAKZONE"><header class="pzt-head"><div><div class="text-[10px] uppercase tracking-[.2em] text-lime-300 font-bold">PEAKZONE TOURNAMENTS</div><h2 id="pztTitle">Giải đấu Pickleball</h2></div><button class="pzt-btn alt" type="button" data-pzt-close>Đóng ✕</button></header><div id="pztBody" class="pzt-body"><div class="pzt-empty">Đang tải giải đấu...</div></div></div>`;document.body.appendChild(r);r.addEventListener('click',e=>{if(e.target===r||e.target.closest('[data-pzt-close]'))close();});r.addEventListener('click',handleClick);r.addEventListener('change',handleChange);r.addEventListener('submit',handleSubmit); }
+    if (!root()) { const r=document.createElement('div');r.id='pztModalRoot';r.innerHTML=`<div class="pzt-shell" role="dialog" aria-modal="true" aria-label="Giải đấu PEAKZONE"><header class="pzt-head"><div><div class="text-[10px] uppercase tracking-[.2em] text-lime-300 font-bold">PEAKZONE TOURNAMENTS</div><h2 id="pztTitle">Giải đấu Pickleball</h2><small id="pztSyncStatus" class="hidden text-[10px] text-sky-200">Đang đồng bộ…</small></div><button class="pzt-btn alt" type="button" data-pzt-close>Đóng ✕</button></header><div id="pztBody" class="pzt-body"><div class="pzt-empty">Đang tải giải đấu...</div></div></div>`;document.body.appendChild(r);r.addEventListener('click',e=>{if(e.target===r||e.target.closest('[data-pzt-close]'))close();});r.addEventListener('click',handleClick);r.addEventListener('change',handleChange);r.addEventListener('submit',handleSubmit); }
   }
   function open() { ensureDom(); isOpen=true;root().classList.add('open');document.body.style.overflow='hidden'; }
   function close() { if(!root())return;isOpen=false;root().classList.remove('open');document.body.style.overflow='';current=null;currentId=''; }
@@ -185,7 +192,7 @@
     const host=$('pztGuestRegistrationList');
     if(!host || ownerMode()) return;
     bindGuestHost(host);
-    if(!force && publicListCache && Date.now()-publicListCacheAt<30000){renderGuestRegistrationCards(publicListCache);return;}
+    if(!force && publicListCache && Date.now()-publicListCacheAt<3000){renderGuestRegistrationCards(publicListCache);return;}
     host.innerHTML='<div class="pzt-empty">Đang tải các giải mở đăng ký...</div>';
     try { const list=await fetchPublicList(); if(host.isConnected)renderGuestRegistrationCards(list); }
     catch(e){host.innerHTML=`<div class="pzt-empty">${esc(e.message)}</div><button type="button" class="pzt-btn alt" data-pzt-guest-refresh>↻ Thử lại</button>`;}
@@ -215,7 +222,11 @@
     const defaultNote=(p.dupr_general==null&&p.dupr_singles==null&&p.dupr_doubles==null&&p.default_rating!=null)?`<p class="pzt-muted mt-2">Hồ sơ chưa có điểm DUPR thực tế. Dấu * là mốc tham khảo theo giới tính (${Number(p.default_rating).toFixed(2)}), không phải điểm DUPR đã xác minh.</p>`:'';
     const ratingNote=(p.dupr_general!=null||p.dupr_singles!=null||p.dupr_doubles!=null)?'<p class="pzt-muted mt-2">Điểm được lấy từ hồ sơ PEAKZONE đã đồng bộ. PEAKZONE không kết nối trực tiếp để xác minh tài khoản DUPR.</p>':'';
     const registrations=ownRegs.length?`<details class="mt-3"><summary class="font-bold cursor-pointer">Lịch sử đăng ký giải (${ownRegs.length})</summary><div class="pzt-list mt-2">${ownRegs.map(x=>`<div class="pzt-team"><div><b>${esc(x.tournament?.name||'Giải đấu')}</b><small>${esc(x.category?.label||'Nội dung thi đấu')} · ${esc({pending:'Chờ chủ sân duyệt',approved:'Đã xác nhận',rejected:'Đã từ chối',cancelled:'Đã hủy'}[x.registration.status]||x.registration.status)}</small></div><span class="pzt-chip">${esc(statusLabels[x.tournament?.status]||x.tournament?.status||'')}</span></div>`).join('')}</div></details>`:'<p class="pzt-muted mt-3">Bạn chưa đăng ký nội dung thi đấu nào trong các giải công khai.</p>';
-    return `<section class="pzt-card space-y-3"><div class="pzt-row"><div><h3 class="font-extrabold text-lg">👤 Hồ sơ VĐV của tôi</h3><p class="pzt-muted">Thông tin cá nhân và thành tích tại các giải đấu PEAKZONE.</p></div><span class="pzt-chip">Hồ sơ của bạn</span></div><div class="pzt-row" style="justify-content:flex-start">${avatar}<div><b class="text-base">${esc(p.display_name||'Vận động viên')}</b><p class="pzt-muted">${esc(p.gender_label||'Chưa cập nhật giới tính')} · Mã hồ sơ ${esc(String(p.id||'').slice(0,8).toUpperCase())}</p></div></div><div class="pzt-grid">${score(p.dupr_general,'DUPR tổng quát')}${score(p.dupr_singles,'DUPR đơn',true)}${score(p.dupr_doubles,'DUPR đôi',true)}</div>${defaultNote}${ratingNote}<div class="pzt-grid"><div class="pzt-card"><small class="pzt-muted">Nội dung đã đăng ký</small><b class="block text-lg mt-1">${ownRegs.length}</b></div><div class="pzt-card"><small class="pzt-muted">Chờ duyệt / Đã duyệt</small><b class="block text-lg mt-1">${pending} / ${approved}</b></div><div class="pzt-card"><small class="pzt-muted">Trận đã đấu</small><b class="block text-lg mt-1">${played}</b></div><div class="pzt-card"><small class="pzt-muted">Thắng / Thua</small><b class="block text-lg mt-1">${wins} / ${losses}</b></div></div>${rejected||cancelled?`<p class="pzt-muted">Đã từ chối: ${rejected} · Đã hủy: ${cancelled}</p>`:''}${registrations}</section>`;
+    const claimCandidates=result.claim_candidates||[];
+    const linkedProfiles=result.linked_manual_profiles||[];
+    const claimPanel=claimCandidates.length?`<section class="pzt-card space-y-2"><b>Hồ sơ giải đấu có thể thuộc về bạn</b><p class="pzt-muted">Các hồ sơ khớp với số điện thoại đã xác thực trong tài khoản PEAKZONE. Chỉ nhận hồ sơ nếu đúng là của bạn.</p>${claimCandidates.map(a=>`<div class="pzt-team"><div><b>${esc(a.display_name)}</b><small>DUPR đơn ${Number(a.dupr_singles||2).toFixed(2)} · DUPR đôi ${Number(a.dupr_doubles||2).toFixed(2)}</small></div><button type="button" class="pzt-btn" data-pzt-claim-athlete="${esc(a.id)}" data-pzt-claim-name="${esc(a.display_name)}">Nhận lịch sử</button></div>`).join('')}</section>`:'';
+    const linkedPanel=linkedProfiles.length?`<details class="pzt-card mt-3"><summary class="font-bold cursor-pointer">Hồ sơ giải đấu đã liên kết (${linkedProfiles.length})</summary><div class="pzt-list mt-2">${linkedProfiles.map(a=>`<div class="pzt-team"><div><b>${esc(a.display_name)}</b><small>Đơn ${Number(a.dupr_singles||2).toFixed(2)} · Đôi ${Number(a.dupr_doubles||2).toFixed(2)} · ${Number(a.dupr_singles_matches||0)+Number(a.dupr_doubles_matches||0)} lượt tính điểm</small></div><span class="pzt-chip">Đã liên kết</span></div>`).join('')}</div><p class="pzt-muted mt-2">Lịch sử cũ được giữ nguyên; điểm hiện tại của tài khoản không bị ghi đè tự động.</p></details>`:'';
+    return `<section class="pzt-card space-y-3"><div class="pzt-row"><div><h3 class="font-extrabold text-lg">👤 Hồ sơ VĐV của tôi</h3><p class="pzt-muted">Thông tin cá nhân và thành tích tại các giải đấu PEAKZONE.</p></div><span class="pzt-chip">Hồ sơ của bạn</span></div><div class="pzt-row" style="justify-content:flex-start">${avatar}<div><b class="text-base">${esc(p.display_name||'Vận động viên')}</b><p class="pzt-muted">${esc(p.gender_label||'Chưa cập nhật giới tính')} · Mã hồ sơ ${esc(String(p.id||'').slice(0,8).toUpperCase())}</p></div></div><div class="pzt-grid">${score(p.dupr_general,'DUPR tổng quát')}${score(p.dupr_singles,'DUPR đơn',true)}${score(p.dupr_doubles,'DUPR đôi',true)}</div>${defaultNote}${ratingNote}<div class="pzt-grid"><div class="pzt-card"><small class="pzt-muted">Nội dung đã đăng ký</small><b class="block text-lg mt-1">${ownRegs.length}</b></div><div class="pzt-card"><small class="pzt-muted">Chờ duyệt / Đã duyệt</small><b class="block text-lg mt-1">${pending} / ${approved}</b></div><div class="pzt-card"><small class="pzt-muted">Trận đã đấu</small><b class="block text-lg mt-1">${played}</b></div><div class="pzt-card"><small class="pzt-muted">Thắng / Thua</small><b class="block text-lg mt-1">${wins} / ${losses}</b></div></div>${rejected||cancelled?`<p class="pzt-muted">Đã từ chối: ${rejected} · Đã hủy: ${cancelled}</p>`:''}${registrations}${claimPanel}${linkedPanel}</section>`;
   }
   function guestTournamentDashboardCard(detail) {
     const t=detail.tournament;
@@ -246,7 +257,7 @@
     const host=$('pztGuestTournamentDashboard');
     if(!host || ownerMode()) return;
     bindGuestHost(host);
-    if(!force && dashboardCache && Date.now()-dashboardCacheAt<20000){host.innerHTML=dashboardCache;return;}
+    if(!force && dashboardCache && Date.now()-dashboardCacheAt<3000){host.innerHTML=dashboardCache;return;}
     host.innerHTML='<div class="pzt-empty">Đang đồng bộ giải đấu, bảng, lịch và kết quả...</div>';
     const token=++dashboardLoadToken;
     try {
@@ -397,7 +408,12 @@
   function registrationCard(reg) {
     const playerNames=[playerDisplayName(reg,'player_one'),playerDisplayName(reg,'player_two')].filter(Boolean).join(' · ');
     const source=reg.registration_source==='manual'?'Hồ sơ VĐV giải đấu (không cần tài khoản PEAKZONE)':'Đăng ký tài khoản PEAKZONE';
-    return `<div class="pzt-team"><div><b>${esc(teamName(reg))}</b><small>${esc(playerNames)}</small><small>${esc(duprText(reg))}</small><small>${esc(source)} · Trạng thái: ${esc({pending:'Chờ duyệt',approved:'Đã xác nhận',rejected:'Từ chối',cancelled:'Đã hủy'}[reg.status]||reg.status)}</small></div>${ownerMode()&&reg.status==='pending'?`<div class="grid gap-1"><button class="pzt-btn" data-pzt-decision="approved" data-pzt-reg="${esc(reg.id)}">Duyệt</button><button class="pzt-btn warn" data-pzt-decision="rejected" data-pzt-reg="${esc(reg.id)}">Từ chối</button></div>`:''}</div>`;
+    const phoneControls=ownerMode()?['player_one','player_two'].map(slot=>{
+      const p=reg[slot];
+      if(!p?.is_tournament_only||!p.id)return '';
+      return `<div class="pzt-row mt-1"><small>${slot==='player_one'?'VĐV 1':'VĐV 2'} · ${p.phone_on_file?'Đã lưu số điện thoại':'Chưa có số điện thoại'}</small><button type="button" class="pzt-btn alt" data-pzt-athlete-phone="${esc(p.id)}" data-pzt-athlete-name="${esc(p.display_name||'VĐV')}">${p.phone_on_file?'Cập nhật SĐT':'Bổ sung SĐT'}</button></div>`;
+    }).join(''):'';
+    return `<div class="pzt-team"><div><b>${esc(teamName(reg))}</b><small>${esc(playerNames)}</small><small>${esc(duprText(reg))}</small><small>${esc(source)} · Trạng thái: ${esc({pending:'Chờ duyệt',approved:'Đã xác nhận',rejected:'Từ chối',cancelled:'Đã hủy'}[reg.status]||reg.status)}</small>${phoneControls}</div>${ownerMode()&&reg.status==='pending'?`<div class="grid gap-1"><button class="pzt-btn" data-pzt-decision="approved" data-pzt-reg="${esc(reg.id)}">Duyệt</button><button class="pzt-btn warn" data-pzt-decision="rejected" data-pzt-reg="${esc(reg.id)}">Từ chối</button></div>`:''}</div>`;
   }
   function participantProgressMarkup(detail) {
     if(ownerMode()) return '';
@@ -465,7 +481,7 @@
     if(!ms.length)return `<div class="pzt-empty">${view==='results'?'Chưa có kết quả trận đã xác nhận.':view==='schedule'?'Chưa có trận sắp đấu. Hãy chia bảng để tạo lịch vòng bảng.':'Chưa có lịch trận. Hãy chia bảng để tự tạo lịch vòng bảng.'}</div>`;
     return ms.map(m=>{
       const stageLabel=m.stage==='group'?`Vòng bảng · ${esc((detail.groups||[]).find(g=>g.id===m.group_id)?.label||'')}`:`Knock-out · ${roundLabel(detail,m.round_no)}`;
-      const statusLabel=m.status==='completed'?'Đã xác nhận':m.status==='forfeit'?'Bỏ cuộc':m.status==='postponed'?'Hoãn':m.status==='cancelled'?'Đã hủy':'Chưa đấu';
+      const statusLabel=m._optimistic?'Đang đồng bộ…':m.status==='completed'?'Đã xác nhận':m.status==='forfeit'?'Bỏ cuộc':m.status==='postponed'?'Hoãn':m.status==='cancelled'?'Đã hủy':'Chưa đấu';
       const base=`<article class="pzt-card"><div class="pzt-row"><div><b>${stageLabel}</b><div class="pzt-muted">Trận ${m.match_no} · ${dateTime(m.scheduled_at)} · ${esc(m.court_label||'Chưa xếp sân')}</div></div><span class="pzt-chip">${statusLabel}</span></div><div class="pzt-row"><b>${esc(teamName(m.team_a))} <span class="text-slate-400">vs</span> ${esc(teamName(m.team_b))}</b><b class="text-lime-200">${m.score_a??'—'} : ${m.score_b??'—'}</b></div><div class="grid gap-1 mt-2"><div class="pzt-chips">${participantDprLine(m.team_a)}</div><div class="pzt-chips">${participantDprLine(m.team_b)}</div></div>`;
       if(!owner){
         const eventLine=['completed','forfeit'].includes(m.status)?`<div class="mt-2">${duprEventMarkup(m)}</div>`:'';
@@ -546,7 +562,7 @@
       const approved=(d.registrations||[]).filter(r=>r.status==='approved').length;
       const pending=(d.registrations||[]).filter(r=>r.status==='pending').length;
       const matches=d.matches||[],done=matches.filter(m=>['completed','forfeit'].includes(m.status)).length;
-      content=`<section class="pzt-card space-y-3"><div class="pzt-row"><h3 class="font-black text-lg">Tổng quan giải</h3><span class="pzt-chip">${esc(statusLabels[t.status]||t.status)}</span></div><div class="pzt-grid"><div class="pzt-card"><small class="pzt-muted">Nội dung</small><b class="text-2xl">${d.categories.length}</b></div><div class="pzt-card"><small class="pzt-muted">Đã duyệt</small><b class="text-2xl">${approved}</b></div><div class="pzt-card"><small class="pzt-muted">Chờ duyệt</small><b class="text-2xl">${pending}</b></div><div class="pzt-card"><small class="pzt-muted">Trận đã có kết quả</small><b class="text-2xl">${done}/${matches.length}</b></div></div><form class="pzt-grid pzt-card" data-pzt-update-tournament><label class="pzt-field">Tên giải<input name="name" required value="${esc(t.name)}"></label><label class="pzt-field">Ngày tổ chức<input name="starts_at" type="date" required value="${esc(t.starts_at)}"></label><label class="pzt-field">Địa điểm<input name="venue" value="${esc(t.venue||'')}"></label><label class="pzt-field">Hạn đăng ký<input name="registration_deadline" type="date" value="${esc(t.registration_deadline||'')}"></label><label class="pzt-field">Lệ phí<input name="fee" type="number" min="0" value="${Number(t.fee||0)}"></label><label class="pzt-field">Sức chứa<input name="capacity" type="number" min="2" max="512" value="${Number(t.capacity||64)}"></label><label class="pzt-field">Giải thưởng<input name="prize" value="${esc(t.prize||'')}"></label><label class="pzt-field" style="grid-column:1/-1">Mô tả<textarea name="description" rows="3">${esc(t.description||'')}</textarea></label><button class="pzt-btn" type="submit">Lưu thông tin giải</button><label class="pzt-field">Ảnh bìa<input type="file" accept="image/*" data-pzt-cover-file></label></form><div class="pzt-match-actions"><button class="pzt-btn" data-pzt-status="registration_open">Mở đăng ký</button><button class="pzt-btn alt" data-pzt-status="registration_closed">Đóng đăng ký</button><button class="pzt-btn alt" data-pzt-status="in_progress">Bắt đầu giải</button><button class="pzt-btn warn" data-pzt-status="cancelled">Hủy giải</button><button class="pzt-btn warn" data-pzt-delete-current>🗑 Xóa giải</button></div></section><section class="pzt-card space-y-2"><div class="pzt-row"><b>Tổng kết và truyền thông</b><button class="pzt-btn" data-pzt-finish>🏆 Kết thúc giải</button></div>${summaryMarkup(d)}<div class="pzt-match-actions"><button class="pzt-btn alt" data-pzt-poster>🎨 Tạo poster</button><label class="pzt-field">Loại ảnh/video<select data-pzt-gallery-kind><option value="opening">Khai mạc</option><option value="match">Thi đấu</option><option value="award">Trao giải</option><option value="team">Tập thể</option><option value="behind_scenes">Hậu trường</option><option value="moment">Khoảnh khắc</option><option value="video">Video tổng kết</option></select></label><label class="pzt-btn alt">+ Ảnh/video album<input class="pzt-hide" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" data-pzt-gallery-file></label></div><div class="pzt-gallery">${(d.gallery||[]).map(g=>String(g.mime).startsWith('video/')?`<video src="${esc(g.url)}" controls></video>`:`<a href="${esc(g.url)}" target="_blank" rel="noopener"><img src="${esc(g.url)}" alt="${esc(g.caption||'Ảnh giải đấu')}"></a>`).join('')||'<p class="pzt-muted">Chưa có ảnh trong album.</p>'}</div></section>`;
+      content=`<section class="pzt-card space-y-3"><div class="pzt-row"><h3 class="font-black text-lg">Tổng quan giải</h3><span class="pzt-chip">${esc(statusLabels[t.status]||t.status)}</span></div><div class="pzt-grid"><div class="pzt-card"><small class="pzt-muted">Nội dung</small><b class="text-2xl">${d.categories.length}</b></div><div class="pzt-card"><small class="pzt-muted">Đã duyệt</small><b class="text-2xl">${approved}</b></div><div class="pzt-card"><small class="pzt-muted">Chờ duyệt</small><b class="text-2xl">${pending}</b></div><div class="pzt-card"><small class="pzt-muted">Trận đã có kết quả</small><b class="text-2xl">${done}/${matches.length}</b></div></div><form class="pzt-grid pzt-card" data-pzt-update-tournament><label class="pzt-field">Tên giải<input name="name" required value="${esc(t.name)}"></label><label class="pzt-field">Ngày tổ chức<input name="starts_at" type="date" required value="${esc(t.starts_at)}"></label><label class="pzt-field">Địa điểm<input name="venue" value="${esc(t.venue||'')}"></label><label class="pzt-field">Hạn đăng ký<input name="registration_deadline" type="date" value="${esc(t.registration_deadline||'')}"></label><label class="pzt-field">Lệ phí<input name="fee" type="number" min="0" value="${Number(t.fee||0)}"></label><label class="pzt-field">Sức chứa<input name="capacity" type="number" min="2" max="512" value="${Number(t.capacity||64)}"></label><label class="pzt-field">Giải thưởng<input name="prize" value="${esc(t.prize||'')}"></label><label class="pzt-field" style="grid-column:1/-1">Mô tả<textarea name="description" rows="3">${esc(t.description||'')}</textarea></label><button class="pzt-btn" type="submit">Lưu thông tin giải</button><label class="pzt-field">Ảnh bìa<input type="file" accept="image/*" data-pzt-cover-file></label></form><div class="pzt-match-actions"><button class="pzt-btn" data-pzt-status="registration_open">Mở đăng ký</button><button class="pzt-btn alt" data-pzt-status="registration_closed">Đóng đăng ký</button><button class="pzt-btn alt" data-pzt-status="in_progress">Bắt đầu giải</button><button class="pzt-btn warn" data-pzt-status="cancelled">Hủy giải</button><button class="pzt-btn warn" data-pzt-delete-current>🗑 Xóa giải</button></div></section><section class="pzt-card space-y-2"><div class="pzt-row"><b>Tổng kết và truyền thông</b><button class="pzt-btn" data-pzt-finish>🏆 Kết thúc giải</button></div>${summaryMarkup(d)}<div class="pzt-match-actions"><label class="pzt-field">Nội dung poster<select data-pzt-poster-category><option value="all">Tổng kết toàn giải</option>${d.categories.map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</select></label><button class="pzt-btn alt" data-pzt-poster>🎨 Tạo / xem trước poster</button><label class="pzt-field">Loại ảnh/video<select data-pzt-gallery-kind><option value="opening">Khai mạc</option><option value="match">Thi đấu</option><option value="award">Trao giải</option><option value="team">Tập thể</option><option value="behind_scenes">Hậu trường</option><option value="moment">Khoảnh khắc</option><option value="video">Video tổng kết</option></select></label><label class="pzt-btn alt">+ Ảnh/video album<input class="pzt-hide" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" data-pzt-gallery-file></label></div><div id="pztPosterPreview" class="pzt-card pzt-hide"></div><div class="pzt-gallery">${(d.gallery||[]).map(g=>String(g.mime).startsWith('video/')?`<video src="${esc(g.url)}" controls></video>`:`<a href="${esc(g.url)}" target="_blank" rel="noopener"><img src="${esc(g.url)}" alt="${esc(g.caption||'Ảnh giải đấu')}"></a>`).join('')||'<p class="pzt-muted">Chưa có ảnh trong album.</p>'}</div></section>`;
     }
     if(activeAdminTab==='athletes')content=categoryCards(c=>`${rosterImportMarkup(c)}<h4 class="font-bold">Hồ sơ VĐV & điểm DUPR snapshot</h4>${athleteProfileMarkup(d,c)}<h4 class="font-bold">Đăng ký và danh sách VĐV</h4><div class="pzt-list">${(d.registrations||[]).filter(r=>r.category_id===c.id).map(registrationCard).join('')||'<p class="pzt-muted">Chưa có đăng ký.</p>'}</div>`);
     if(activeAdminTab==='groups')content=categoryCards(c=>`<div class="pzt-grid"><label class="pzt-field">Số bảng<input data-pzt-groups="${esc(c.id)}" type="number" min="1" max="64" value="${c.group_count||4}"></label><label class="pzt-field">Đội đi tiếp/bảng<input data-pzt-adv="${esc(c.id)}" type="number" min="1" max="32" value="${c.advancers_per_group||2}"></label><label class="flex items-center gap-2 text-xs mt-5"><input data-pzt-seeded="${esc(c.id)}" type="checkbox" ${c.seeded_by_dupr?'checked':''}> Xếp hạt giống theo DUPR snapshot</label></div><div class="pzt-match-actions">${c.registration_locked?'<span class="pzt-chip">Danh sách đã khóa · snapshot DUPR đã lưu</span>':`<button class="pzt-btn alt" data-pzt-lock="${esc(c.id)}">Khóa danh sách + snapshot DUPR</button>`}${t.format!=='knockout'?`<button class="pzt-btn" data-pzt-draw="${esc(c.id)}">${(d.group_entries||[]).some(e=>(d.groups||[]).some(g=>g.category_id===c.id&&g.id===e.group_id))?'↻ Bốc thăm lại bảng':'Chia bảng & tạo lịch'}</button>`:''}</div>${groupAssignmentMarkup(d,c)}<h4 class="font-bold">Bảng xếp hạng</h4>${groupMarkup(d,c)}`);
@@ -554,6 +570,13 @@
     if(activeAdminTab==='results')content=categoryCards(c=>`<p class="pzt-muted">Mọi trận vòng bảng, tứ kết, bán kết, chung kết và trận phân hạng đều cập nhật DUPR sau khi xác nhận tỷ số hợp lệ. Trận bỏ cuộc không tính DUPR vì không có tỷ số.</p><div class="pzt-list">${matchesMarkup(d,c,true,'results')}</div>`);
     if(activeAdminTab==='bracket')content=categoryCards(c=>`${t.format!=='round_robin'?`<div class="pzt-match-actions"><button class="pzt-btn" data-pzt-ko="${esc(c.id)}">${c.bracket_locked?'Sơ đồ đã khóa':'Tạo / bốc thăm Knock-out'}</button>${c.bracket_locked?'<span class="pzt-muted">Sơ đồ đã khóa, các cặp đấu được bảo toàn.</span>':`<button class="pzt-btn alt" data-pzt-lock-bracket="${esc(c.id)}">Khóa sơ đồ</button>`}</div>`:'<p class="pzt-muted">Nội dung vòng tròn không sử dụng sơ đồ Knock-out.</p>'}${knockoutMarkup(d,c,true)}`);
     el.innerHTML=`<div class="pzt-card space-y-3"><div class="pzt-row"><h3 class="font-black text-lg">${esc(t.name)}</h3><button class="pzt-btn alt" data-pzt-admin-refresh-detail>↻ Đồng bộ ngay</button></div><nav class="pzt-stage-tabs">${adminTabs.map(([key,label])=>`<button class="pzt-chip ${activeAdminTab===key?'active':''}" data-pzt-admin-tab="${key}">${label}</button>`).join('')}</nav>${content||'<div class="pzt-empty">Chưa có dữ liệu.</div>'}</div>`;
+  }
+  function renderCurrentView(){if(!current)return;if(ownerMode())renderAdminDetail();else renderDetail();}
+  async function optimisticTournamentMutation(action,payload,apply){
+    const before=current?JSON.parse(JSON.stringify(current)):null;
+    if(current&&typeof apply==='function'){apply(current);renderCurrentView();}
+    try{const result=await api(action,payload);void refreshCurrent(true);return result;}
+    catch(error){if(before){current=before;renderCurrentView();}throw error;}
   }
   async function refreshCurrent(silent=false) { if(!currentId||refreshInFlight)return;refreshInFlight=true;const shell=root()?.querySelector('.pzt-shell'),scrollTop=shell?.scrollTop||0;try{const res=await api('detail',{tournament_id:currentId});current=res.detail;if(ownerMode())renderAdminDetail();else renderDetail();if(shell)shell.scrollTop=scrollTop;}catch(e){if(!silent)throw e;}finally{refreshInFlight=false;} }
   async function createTournament(form) {
@@ -579,52 +602,89 @@
       const img = new Image(); img.crossOrigin='anonymous'; img.onload=()=>resolve(img); img.onerror=()=>resolve(null); img.src=url;
     });
   }
-  async function makePoster() {
+  let pendingPoster=null;
+  async function makePoster(categoryId='all') {
     if(!current?.summary?.summary)throw new Error('Hãy kết thúc giải và tạo dữ liệu tổng kết trước.');
-    const categories=current.summary.summary.categories||[];
-    const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=Math.max(1500,520+categories.length*650);
-    const x=canvas.getContext('2d');
-    const grad=x.createLinearGradient(0,0,1200,canvas.height);grad.addColorStop(0,'#07172b');grad.addColorStop(.52,'#123e45');grad.addColorStop(1,'#111827');x.fillStyle=grad;x.fillRect(0,0,1200,canvas.height);
-    x.fillStyle='#c5f477';x.font='bold 34px Arial';x.fillText('PEAKZONE  •  VÂN TRÌ',80,100);
-    x.fillStyle='#ffffff';x.font='900 66px Arial';wrapText(x,current.tournament.name,80,210,1040,78);
-    x.fillStyle='#a9c0d0';x.font='30px Arial';x.fillText(`${date(current.tournament.starts_at)}  •  ${current.tournament.venue||'Vân Trì'}`,80,360);
-    x.fillStyle='#80a6ad';x.font='24px Arial';x.fillText('KẾT QUẢ CHÍNH THỨC',80,415);
-    let y=500;
-    for(const category of categories){
-      x.fillStyle='#b8f56a';x.font='bold 38px Arial';x.fillText(String(category.label||'Nội dung').toUpperCase(),80,y);y+=58;
-      const podium=[{label:'🥇 VÔ ĐỊCH',team:category.champion},{label:'🥈 Á QUÂN',team:category.runner_up},...(category.third_place||[]).map(team=>({label:'🥉 HẠNG BA',team}))].filter(v=>v.team);
-      for(const item of podium){
-        x.fillStyle='#10283a';x.strokeStyle='#456276';x.lineWidth=2;x.beginPath();x.roundRect(70,y-34,1060,118,18);x.fill();x.stroke();
-        x.fillStyle='#ffffff';x.font='bold 28px Arial';x.fillText(item.label,100,y+7);
-        const team=item.team||{},p1=team.player_one||{},p2=team.player_two||null;
-        x.fillStyle='#eff7fb';x.font='bold 30px Arial';x.fillText(String(team.name||p1.display_name||'Chưa xác định').slice(0,42),360,y+2);
-        x.fillStyle='#b3c8d6';x.font='22px Arial';
-        const memberNames=[p1.display_name,p2?.display_name].filter(Boolean).join('  •  ');
-        x.fillText(String(memberNames||'').slice(0,58),360,y+36);
-        const snap=team.dupr_snapshot||{};const dupr=[snap.player_one?.selected,snap.player_two?.selected].filter(v=>v!==null&&v!==undefined&&v!=='').map(v=>Number(v).toFixed(2)).join(' / ');
-        if(dupr){x.fillStyle='#c5f477';x.font='18px Arial';x.fillText(`DUPR snapshot: ${dupr}`,360,y+65);}
-        const avatars=[p1.avatar_url,p2?.avatar_url].filter(Boolean);
-        const imgs=await Promise.all(avatars.slice(0,2).map(posterImage));
-        const drawAvatar=(img,cx,cy,r,initial)=>{x.save();x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.clip();if(img){const scale=Math.max((r*2)/img.width,(r*2)/img.height);const w=img.width*scale,h=img.height*scale;x.drawImage(img,cx-w/2,cy-h/2,w,h);}else{x.fillStyle='#36536b';x.fillRect(cx-r,cy-r,r*2,r*2);x.fillStyle='#d8f7a7';x.font='bold 24px Arial';x.textAlign='center';x.fillText(initial||'PZ',cx,cy+8);x.textAlign='left';}x.restore();};
-        if(imgs.length===2){drawAvatar(imgs[0],1000,y+15,28,(p1.display_name||'P')[0]);drawAvatar(imgs[1],1060,y+15,28,(p2?.display_name||'P')[0]);}
-        else drawAvatar(imgs[0]||null,1030,y+15,30,(p1.display_name||'P')[0]);
-        y+=138;
-      }
-      x.fillStyle='#8cb6bd';x.font='22px Arial';x.fillText(`Chung kết: ${category.final_score?.a??'—'}  –  ${category.final_score?.b??'—'}`,100,y+5);y+=80;
-    }
-    x.fillStyle='#bdd0db';x.font='24px Arial';x.fillText('PEAKZONE PICKLEBALL  •  VÂN TRÌ',80,canvas.height-55);
-    return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Không tạo được ảnh poster.')),'image/png',.94));
+    const allCategories=current.summary.summary.categories||[];
+    const selected=categoryId==='all'?null:allCategories.find(c=>String(c.category_id)===String(categoryId));
+    if(categoryId!=='all'&&!selected)throw new Error('Không tìm thấy nội dung để tạo poster.');
+    const categories=selected?[selected]:allCategories;
+    if(!categories.length)throw new Error('Chưa có dữ liệu tổng kết để tạo poster.');
+    const width=1080,height=categoryId==='all'?Math.max(1350,610+categories.length*560):1350,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Trình duyệt không hỗ trợ tạo poster.');
+    const bg=await posterImage(current.tournament?.cover_url||'');
+    if(bg){const scale=Math.max(width/bg.width,height/bg.height),w=bg.width*scale,h=bg.height*scale;ctx.drawImage(bg,(width-w)/2,(height-h)/2,w,h);ctx.fillStyle='rgba(5,20,43,.78)';ctx.fillRect(0,0,width,height);}
+    else{const grad=ctx.createLinearGradient(0,0,width,height);grad.addColorStop(0,'#14243a');grad.addColorStop(.52,'#0b3c72');grad.addColorStop(1,'#07162b');ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);}
+    // court-lines and soft light decoration
+    ctx.save();ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,1020);ctx.lineTo(width,820);ctx.moveTo(0,1120);ctx.lineTo(width,920);ctx.stroke();ctx.restore();
+    const round=(x,y,w,h,r,fill,stroke)=>{ctx.beginPath();if(typeof ctx.roundRect==='function')ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=3;ctx.strokeStyle=stroke;ctx.stroke();}};
+    const fitText=(text,x,y,maxWidth,font,color)=>{ctx.font=font;ctx.fillStyle=color;let s=String(text||'');while(s.length>4&&ctx.measureText(s).width>maxWidth)s=s.slice(0,-2)+'…';ctx.fillText(s,x,y);};
+    const drawWrapped=(text,x,y,maxWidth,lineHeight,font,color,maxLines=2)=>{ctx.font=font;ctx.fillStyle=color;let line='',lines=[];for(const word of String(text||'').split(/\s+/)){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);if(lines.length>maxLines){lines=lines.slice(0,maxLines);lines[maxLines-1]=lines[maxLines-1].slice(0,-1)+'…';}lines.forEach((v,i)=>ctx.fillText(v,x,y+i*lineHeight));};
+    const logo=await posterImage(new URL('/assets/icons/peakzone-v3-transparent-192.png',location.origin).href);
+    if(logo)ctx.drawImage(logo,48,35,138,138);
+    fitText(`Sân Pickleball ${current.tournament?.venue||'Vân Trì'}`,210,83,800,'700 34px Arial','#e3efff');
+    fitText('PEAKZONE  •  KẾT NỐI ĐAM MÊ',210,128,800,'700 20px Arial','#facc15');
+    drawWrapped(current.tournament?.name||'Giải đấu Pickleball',50,255,980,76,'900 68px Arial','#ffffff',2);
+    fitText(`${date(current.tournament?.starts_at)}  •  ${current.tournament?.venue||'Sân Pickleball Vân Trì'}`,58,385,960,'600 28px Arial','#e2edfa');
+    round(54,420,590,72,36,'#071f43','#facc15');fitText('✓  KẾT QUẢ CHÍNH THỨC',88,466,520,'900 28px Arial','#facc15');
+    const drawCategory=(cat,y)=>{
+      round(48,y,984,76,18,'#facc15','#ffe28a');
+      fitText(String(cat.label||'NỘI DUNG').toLocaleUpperCase('vi-VN'),86,y+52,900,'900 42px Arial','#071f43');
+      const podium=[{label:'VÔ ĐỊCH',team:cat.champion,metal:'#f5c542',stroke:'#ffe28a'},{label:'Á QUÂN',team:cat.runner_up,metal:'#dbeafe',stroke:'#cbd5e1'}];
+      let cy=y+96;
+      podium.forEach((item,index)=>{
+        const grad=ctx.createLinearGradient(42,cy,1038,cy+180);grad.addColorStop(0,index===0?'#5a3c0b':'#42536b');grad.addColorStop(.22,'#12315d');grad.addColorStop(1,'#061a38');
+        round(42,cy,996,176,28,grad,item.stroke);
+        ctx.fillStyle=item.metal;ctx.font='900 27px Arial';ctx.fillText(index===0?'★  VÔ ĐỊCH':'☆  Á QUÂN',78,cy+43);
+        const team=item.team||{},p1=team.player_one||{},p2=team.player_two||{};
+        const names=[p1.display_name,p2.display_name].filter(Boolean).join(' / ')||team.name||'Chưa xác định';
+        drawWrapped(names,78,cy+100,840,44,'900 44px Arial','#ffffff',2);
+        const snap=team.dupr_snapshot||{};const pts=[snap.player_one?.selected,snap.player_two?.selected].filter(v=>v!==null&&v!==undefined&&v!=='').map(v=>Number(v).toFixed(2));
+        if(pts.length)fitText(`DUPR snapshot: ${pts.join(' / ')}`,78,cy+151,800,'700 23px Arial','#facc15');
+        ctx.beginPath();ctx.arc(930,cy+87,46,0,Math.PI*2);ctx.fillStyle=index===0?'#e8b93d':'#b9c9dd';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+        ctx.fillStyle='#08234a';ctx.font='900 48px Arial';ctx.textAlign='center';ctx.fillText(index===0?'1':'2',930,cy+104);ctx.textAlign='left';
+        cy+=192;
+      });
+      round(72,cy+4,570,66,33,'#071e40','#ffffff');
+      fitText('CHUNG KẾT',104,cy+47,220,'800 27px Arial','#ffffff');
+      fitText(`${cat.final_score?.a??'—'}  –  ${cat.final_score?.b??'—'}`,370,cy+48,230,'900 38px Arial','#facc15');
+    };
+    let y=520;
+    categories.forEach(cat=>{drawCategory(cat,y);y+=560;});
+    ctx.textAlign='center';ctx.fillStyle='#f1f6ff';ctx.font='italic 700 28px Arial';ctx.fillText('Pickleball Vân Trì · Kết nối đam mê!',width/2,height-38);ctx.textAlign='left';
+    return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Không tạo được ảnh poster.')),'image/png',.96));
+  }
+  async function generatePosterPreview(){
+    const categoryId=document.querySelector('[data-pzt-poster-category]')?.value||'all';
+    const blob=await makePoster(categoryId),preview=$('pztPosterPreview');
+    if(!preview)throw new Error('Không tìm thấy vùng xem trước poster.');
+    if(pendingPoster?.url)URL.revokeObjectURL(pendingPoster.url);
+    const url=URL.createObjectURL(blob);
+    const categoryLabel=categoryId==='all'?'Tổng kết toàn giải':(current.categories||[]).find(c=>String(c.id)===String(categoryId))?.label||'Nội dung';
+    pendingPoster={blob,url,categoryId,categoryLabel,tournamentId:currentId};
+    preview.classList.remove('pzt-hide');
+    preview.innerHTML=`<div class="pzt-row"><b>Xem trước poster · ${esc(categoryLabel)}</b><span class="pzt-chip">PNG · 1080 × 1350</span></div><img class="pzt-poster mt-2" src="${url}" alt="Poster ${esc(current.tournament?.name||'giải đấu')} · ${esc(categoryLabel)}"><div class="pzt-match-actions mt-3"><button type="button" class="pzt-btn alt" data-pzt-poster-download>Tải PNG</button><button type="button" class="pzt-btn" data-pzt-poster-publish>Công bố poster</button></div>`;
+    say('Đã tạo poster xem trước. Kiểm tra thông tin trước khi công bố.','success');
+  }
+  async function publishPendingPoster(){
+    if(!pendingPoster||pendingPoster.tournamentId!==currentId)throw new Error('Không còn poster xem trước của giải này.');
+    const uploaded=await uploadBlob(currentId,pendingPoster.blob,'image/png');
+    if(pendingPoster.categoryId==='all')await api('summary_publish',{tournament_id:currentId,poster_path:uploaded.path});
+    else await api('gallery_add',{tournament_id:currentId,media_path:uploaded.path,mime:'image/png',kind:'award',caption:`Poster kết quả · ${pendingPoster.categoryLabel}`});
+    say('Đã công bố poster.','success');
+    URL.revokeObjectURL(pendingPoster.url);pendingPoster=null;
+    void refreshCurrent(true);
   }
   function wrapText(ctx,text,x,y,maxWidth,lineHeight){const words=String(text||'').split(/\s+/);let line='';for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){ctx.fillText(line,x,y);line=word;y+=lineHeight;}else line=test;}if(line)ctx.fillText(line,x,y);}
   async function uploadBlob(tournamentId,blob,mime){const signed=await api('upload_sign',{tournament_id:tournamentId,mime,size:blob.size});const client=sb();if(!client)throw new Error('Supabase client chưa sẵn sàng để tải tệp.');const {error}=await client.storage.from('pz-tournaments').uploadToSignedUrl(signed.path,signed.token,blob,{contentType:mime,upsert:false});if(error)throw error;return {path:signed.path,url:signed.url};}
-  async function generateAndPublishPoster(){const blob=await makePoster();const uploaded=await uploadBlob(currentId,blob,'image/png');await api('summary_publish',{tournament_id:currentId,poster_path:uploaded.path});await refreshCurrent();say('Đã tạo và công bố poster tổng kết.','success');}
+  async function generateAndPublishPoster(){return generatePosterPreview();}
   async function uploadGallery(file){if(!file||!currentId)return;if(file.size>50*1024*1024)throw new Error('Tệp tối đa 50 MB.');const uploaded=await uploadBlob(currentId,file,file.type);await api('gallery_add',{tournament_id:currentId,media_path:uploaded.path,mime:file.type,kind:file.type.startsWith('video/')?'video':(document.querySelector('[data-pzt-gallery-kind]')?.value||'moment'),caption:file.name});await refreshCurrent();say('Đã thêm vào album giải đấu.','success');}
   async function handleSubmit(e) { const form=e.target.closest('form');if(!form)return;if(form.id==='pztCreateForm'){e.preventDefault();try{await createTournament(form);}catch(err){say(err.message,'error');}return;}
-    if(form.hasAttribute('data-pzt-update-tournament')){e.preventDefault();try{const fd=new FormData(form),tournament={};['name','starts_at','venue','registration_deadline','fee','capacity','prize','description'].forEach(k=>{tournament[k]=fd.get(k);});await api('update',{tournament_id:currentId,tournament});say('Đã lưu thông tin giải.','success');await refreshCurrent();}catch(err){say(err.message,'error');}return;}const reg=form.dataset.pztRegister;if(reg){e.preventDefault();try{const fd=new FormData(form);await api('register',{category_id:reg,partner_profile_id:fd.get('partner_profile_id')||'',team_name:fd.get('team_name')||''});say('Đã gửi đăng ký thành công. Trạng thái hiện tại: chờ chủ sân duyệt. Bảng đấu và lịch sẽ hiển thị sau khi chủ sân khóa danh sách và chia bảng.','success');activePublicTab='overview';await refreshCurrent();}catch(err){say(err.message,'error');}return;}const scheduleId=form.dataset.pztSchedule;if(scheduleId){e.preventDefault();try{const fd=new FormData(form);await api('schedule_match',{match_id:scheduleId,scheduled_at:fd.get('scheduled_at')?new Date(fd.get('scheduled_at')).toISOString():null,court_label:fd.get('court_label')||''});say('Đã lưu lịch thi đấu.','success');await refreshCurrent();}catch(err){say(err.message,'error');}return;}const resultMatchId=form.dataset.pztMatchResult;if(resultMatchId){e.preventDefault();try{const fd=new FormData(form),a=Number(fd.get('score_a')),b=Number(fd.get('score_b'));if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>99||b>99||a===b)throw new Error('Tỷ số phải là hai số nguyên từ 0 đến 99 và không được hòa.');const result=await api('record_result',{match_id:resultMatchId,score_a:a,score_b:b,note:fd.get('note')||''});const msg=result.dupr_status==='applied'?'Đã xác nhận kết quả và cập nhật DUPR cho từng VĐV.':`Đã lưu kết quả. DUPR chưa tính: ${result.skip_reason||'Thiếu hồ sơ liên kết.'}`;say(msg,'success');await refreshCurrent();}catch(err){say(err.message,'error');}return;} }
+    if(form.hasAttribute('data-pzt-update-tournament')){e.preventDefault();try{const fd=new FormData(form),tournament={};['name','starts_at','venue','registration_deadline','fee','capacity','prize','description'].forEach(k=>{tournament[k]=fd.get(k);});await optimisticTournamentMutation('update',{tournament_id:currentId,tournament},d=>{Object.assign(d.tournament,tournament);});say('Đã lưu thông tin giải.','success');}catch(err){say(err.message,'error');}return;}const reg=form.dataset.pztRegister;if(reg){e.preventDefault();try{const fd=new FormData(form);await api('register',{category_id:reg,partner_profile_id:fd.get('partner_profile_id')||'',team_name:fd.get('team_name')||''});say('Đã gửi đăng ký thành công. Trạng thái hiện tại: chờ chủ sân duyệt. Bảng đấu và lịch sẽ hiển thị sau khi chủ sân khóa danh sách và chia bảng.','success');activePublicTab='overview';void refreshCurrent(true);}catch(err){say(err.message,'error');}return;}const scheduleId=form.dataset.pztSchedule;if(scheduleId){e.preventDefault();try{const fd=new FormData(form),scheduled=fd.get('scheduled_at')?new Date(fd.get('scheduled_at')).toISOString():null,courtLabel=fd.get('court_label')||'';await optimisticTournamentMutation('schedule_match',{match_id:scheduleId,scheduled_at:scheduled,court_label:courtLabel},d=>{const m=(d.matches||[]).find(x=>x.id===scheduleId);if(m){m.scheduled_at=scheduled;m.court_label=courtLabel;m._optimistic=true;}});say('Đã lưu lịch thi đấu.','success');}catch(err){say(err.message,'error');}return;}const resultMatchId=form.dataset.pztMatchResult;if(resultMatchId){e.preventDefault();try{const fd=new FormData(form),a=Number(fd.get('score_a')),b=Number(fd.get('score_b'));if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>99||b>99||a===b)throw new Error('Tỷ số phải là hai số nguyên từ 0 đến 99 và không được hòa.');const result=await optimisticTournamentMutation('record_result',{match_id:resultMatchId,score_a:a,score_b:b,note:fd.get('note')||''},d=>{const m=(d.matches||[]).find(x=>x.id===resultMatchId);if(m){m.score_a=a;m.score_b=b;m.status='completed';m.winner_registration_id=a>b?m.team_a_registration_id:m.team_b_registration_id;m.result_note=fd.get('note')||'';m._optimistic=true;}});const msg=result.dupr_status==='applied'?'Đã xác nhận kết quả và cập nhật DUPR cho từng VĐV.':`Đã lưu kết quả. DUPR chưa tính: ${result.skip_reason||'Thiếu hồ sơ liên kết.'}`;say(msg,'success');}catch(err){say(err.message,'error');}return;} }
   async function handleChange(e) {
     const rosterFile=e.target.closest('[data-pzt-roster-file]');
     if(rosterFile&&rosterFile.files?.[0]){try{const file=rosterFile.files[0];if(file.size>2*1024*1024)throw new Error('File danh sách tối đa 2 MB.');const text=await file.text();const target=document.querySelector(`[data-pzt-roster-text="${rosterFile.dataset.pztRosterFile}"]`);if(target)target.value=text;say('Đã đọc file danh sách. Kiểm tra nội dung rồi bấm Nhập danh sách.','success');}catch(err){say(err.message,'error');}return;}
-    const cover=e.target.closest('[data-pzt-cover-file]');if(cover&&cover.files?.[0]){try{const f=cover.files[0];if(!f.type.startsWith('image/'))throw new Error('Ảnh bìa phải là tệp hình ảnh.');if(f.size>50*1024*1024)throw new Error('Ảnh bìa tối đa 50 MB.');const uploaded=await uploadBlob(currentId,f,f.type);await api('update',{tournament_id:currentId,tournament:{cover_path:uploaded.path}});say('Đã cập nhật ảnh bìa.','success');await refreshCurrent();}catch(err){say(err.message,'error');}cover.value='';}
+    const cover=e.target.closest('[data-pzt-cover-file]');if(cover&&cover.files?.[0]){try{const f=cover.files[0];if(!f.type.startsWith('image/'))throw new Error('Ảnh bìa phải là tệp hình ảnh.');if(f.size>50*1024*1024)throw new Error('Ảnh bìa tối đa 50 MB.');const uploaded=await uploadBlob(currentId,f,f.type);await api('update',{tournament_id:currentId,tournament:{cover_path:uploaded.path}});say('Đã cập nhật ảnh bìa.','success');void refreshCurrent(true);}catch(err){say(err.message,'error');}cover.value='';}
     const input=e.target.closest('[data-pzt-gallery-file]');if(input&&input.files?.[0]){try{await uploadGallery(input.files[0]);}catch(err){say(err.message,'error');}input.value='';}
   }
   async function deleteTournament(id) {
@@ -642,6 +702,29 @@
     await loadAdminList(true);
   }
   async function handleClick(e) { const b=e.target.closest('button');if(!b)return;try{
+    if(b.dataset.pztAthletePhone){
+      const entered=window.prompt(`Nhập số điện thoại cho ${b.dataset.pztAthleteName||'VĐV'}. Để trống nếu muốn xóa số đã lưu.`);
+      if(entered===null)return;
+      const phone=String(entered).replace(/\D/g,'');
+      if(phone&&(phone.length<9||phone.length>15))throw new Error('Số điện thoại cần có từ 9 đến 15 chữ số.');
+      b.disabled=true;b.textContent='ĐANG LƯU...';
+      try{await api('set_manual_athlete_phone',{athlete_profile_id:b.dataset.pztAthletePhone,phone});say(phone?'Đã cập nhật số điện thoại trên hồ sơ VĐV cũ.':'Đã xóa số điện thoại khỏi hồ sơ VĐV.','success');void refreshCurrent(true);}
+      finally{b.disabled=false;}
+      return;
+    }
+    if(b.dataset.pztClaimAthlete){
+      const athleteId=b.dataset.pztClaimAthlete;
+      if(!confirm(`Xác nhận nhận hồ sơ thi đấu của ${b.dataset.pztClaimName||'VĐV'}? Chỉ xác nhận nếu đây đúng là hồ sơ của bạn.`))return;
+      b.disabled=true;b.textContent='ĐANG LIÊN KẾT...';
+      try{await api('claim_manual_athlete_profiles',{athlete_profile_ids:[athleteId]});say('Đã liên kết hồ sơ thi đấu cũ. Đang đồng bộ lịch sử giải đấu...','success');dashboardCacheAt=0;void renderGuestTournamentSection(true);}
+      finally{b.disabled=false;}
+      return;
+    }
+    if(b.hasAttribute('data-pzt-poster-download')){
+      if(!pendingPoster)throw new Error('Chưa có poster xem trước.');
+      const a=document.createElement('a');a.href=pendingPoster.url;a.download=`poster-${(current?.tournament?.name||'peakzone').replace(/[^a-z0-9_-]+/gi,'-')}-${pendingPoster.categoryId}.png`;document.body.appendChild(a);a.click();a.remove();return;
+    }
+    if(b.hasAttribute('data-pzt-poster-publish')){b.disabled=true;b.textContent='ĐANG CÔNG BỐ...';try{await publishPendingPoster();}finally{b.disabled=false;}return;}
     if(b.hasAttribute('data-pzt-refresh'))return openPublic(true);
     if(b.hasAttribute('data-pzt-guest-refresh'))return renderGuestRegistrationSection(true);
     if(b.hasAttribute('data-pzt-dashboard-refresh'))return renderGuestTournamentSection(true);
@@ -656,9 +739,9 @@
     if(b.hasAttribute('data-pzt-admin-delete')){await deleteTournament(b.dataset.pztAdminDelete);return;}
     if(b.hasAttribute('data-pzt-delete-current')){await deleteTournament(currentId);return;}
     if(b.hasAttribute('data-pzt-admin-refresh-detail')){await refreshCurrent();return;}
-    if(b.dataset.pztDecision){await api('registration_decision',{registration_id:b.dataset.pztReg,status:b.dataset.pztDecision});say('Đã cập nhật trạng thái đăng ký.','success');await refreshCurrent();return;}
-    if(b.dataset.pztCancelReg){await api('cancel_registration',{registration_id:b.dataset.pztCancelReg});say('Đã hủy đăng ký.','success');await refreshCurrent();return;}
-    if(b.dataset.pztStatus){await api('status',{tournament_id:currentId,status:b.dataset.pztStatus});await refreshCurrent();await loadAdminList(true);say('Đã cập nhật trạng thái giải.','success');return;}
+    if(b.dataset.pztDecision){const regId=b.dataset.pztReg,next=b.dataset.pztDecision;await optimisticTournamentMutation('registration_decision',{registration_id:regId,status:next},d=>{const r=(d.registrations||[]).find(x=>x.id===regId);if(r)r.status=next;});say('Đã cập nhật trạng thái đăng ký.','success');return;}
+    if(b.dataset.pztCancelReg){const regId=b.dataset.pztCancelReg;await optimisticTournamentMutation('cancel_registration',{registration_id:regId},d=>{const r=(d.registrations||[]).find(x=>x.id===regId);if(r)r.status='cancelled';});say('Đã hủy đăng ký.','success');return;}
+    if(b.dataset.pztStatus){const next=b.dataset.pztStatus;await optimisticTournamentMutation('status',{tournament_id:currentId,status:next},d=>{d.tournament.status=next;});void loadAdminList(true);say('Đã cập nhật trạng thái giải.','success');return;}
     if(b.dataset.pztRosterTemplate){
       const category=(current?.categories||[]).find(c=>String(c.id)===String(b.dataset.pztRosterTemplate));
       if(!category)throw new Error('Không tìm thấy nội dung thi đấu để tạo file mẫu.');
@@ -673,7 +756,7 @@
       const preview=players.slice(0,5).map(p=>p.partner_name?`${p.name} / ${p.partner_name}`:p.name).join('\n');
       if(!confirm(`Nhập ${players.length} ${String(category.code).endsWith('_doubles')?'đội đôi':'vận động viên'} vào ${category.label}?\n\n${preview}${players.length>5?'\n…':''}\n\nCác dòng sẽ được thêm ở trạng thái Đã xác nhận. Nếu đã nhập tên bảng, hệ thống tạo sẵn bảng và gán đội. Lịch chưa có tỷ số có thể được tạo lại sau khi khóa danh sách. Tiếp tục nhập?`))return;
       b.disabled=true;b.textContent='ĐANG NHẬP...';
-      try{const result=await api('import_roster',{category_id:categoryId,players});say(`Đã nhập ${result.imported||players.length} đội/VĐV. ${result.assigned_to_existing_groups||0} đã được gán bảng. Hãy khóa danh sách rồi lưu phân bảng để tạo lịch.`, 'success');await refreshCurrent();}
+      try{const result=await api('import_roster',{category_id:categoryId,players});say(`Đã nhập ${result.imported||players.length} đội/VĐV. ${result.assigned_to_existing_groups||0} đã được gán bảng. Hãy khóa danh sách rồi lưu phân bảng để tạo lịch.`, 'success');void refreshCurrent(true);}
       finally{b.disabled=false;}
       return;
     }
@@ -686,12 +769,12 @@
       const preview=players.slice(0,5).map(p=>p.partner_name?`${p.name} / ${p.partner_name}`:p.name).join('\\n');
       if(!confirm(`Thêm ${players.length} ${String(category.code).endsWith('_doubles')?'đội đôi':'vận động viên'} vào giải đang mở?\\n\\n${preview}${players.length>5?'\\n…':''}\\n\\nLịch và kết quả cũ được giữ nguyên. Nếu sơ đồ Knock-out đã khóa, người mới sẽ nằm trong danh sách bổ sung và không bị chèn vào nhánh đang thi đấu. Tiếp tục?`))return;
       b.disabled=true;b.textContent='ĐANG BỔ SUNG...';
-      try{const result=await api('append_roster',{category_id:categoryId,players});const tail=result.pending_group_assignment?' Người mới được lưu trong danh sách bổ sung; sơ đồ Knock-out hiện tại không thay đổi.':` Đã tạo ${result.new_group_fixtures||0} trận vòng bảng mới.`;say(`Đã thêm ${result.appended||players.length} đội/VĐV.${tail}`,'success');if(textarea)textarea.value='';await refreshCurrent();}
+      try{const result=await api('append_roster',{category_id:categoryId,players});const tail=result.pending_group_assignment?' Người mới được lưu trong danh sách bổ sung; sơ đồ Knock-out hiện tại không thay đổi.':` Đã tạo ${result.new_group_fixtures||0} trận vòng bảng mới.`;say(`Đã thêm ${result.appended||players.length} đội/VĐV.${tail}`,'success');if(textarea)textarea.value='';void refreshCurrent(true);}
       finally{b.disabled=false;}
       return;
     }
-    if(b.dataset.pztLock){await api('lock_registrations',{category_id:b.dataset.pztLock});say('Đã khóa danh sách và lưu snapshot DUPR hiện tại.','success');await refreshCurrent();return;}
-    if(b.dataset.pztDraw){const id=b.dataset.pztDraw,count=Number(document.querySelector(`[data-pzt-groups="${id}"]`)?.value||4),adv=Number(document.querySelector(`[data-pzt-adv="${id}"]`)?.value||2),seed=!!document.querySelector(`[data-pzt-seeded="${id}"]`)?.checked;const existingGroupIds=(current?.groups||[]).filter(g=>g.category_id===id).map(g=>g.id);const hasAssigned=(current?.group_entries||[]).some(e=>existingGroupIds.includes(e.group_id));if(hasAssigned&&!confirm('Bốc thăm tự động sẽ xóa phân bảng đã nhập sẵn và tạo lại bảng theo số lượng bạn chọn. Bạn có chắc muốn tiếp tục?'))return;await api('draw_groups',{category_id:id,group_count:count,advancers_per_group:adv,seeded_by_dupr:seed});say('Đã chia bảng và tạo lịch vòng bảng.','success');await refreshCurrent();return;}
+    if(b.dataset.pztLock){await api('lock_registrations',{category_id:b.dataset.pztLock});say('Đã khóa danh sách và lưu snapshot DUPR hiện tại.','success');void refreshCurrent(true);return;}
+    if(b.dataset.pztDraw){const id=b.dataset.pztDraw,count=Number(document.querySelector(`[data-pzt-groups="${id}"]`)?.value||4),adv=Number(document.querySelector(`[data-pzt-adv="${id}"]`)?.value||2),seed=!!document.querySelector(`[data-pzt-seeded="${id}"]`)?.checked;const existingGroupIds=(current?.groups||[]).filter(g=>g.category_id===id).map(g=>g.id);const hasAssigned=(current?.group_entries||[]).some(e=>existingGroupIds.includes(e.group_id));if(hasAssigned&&!confirm('Bốc thăm tự động sẽ xóa phân bảng đã nhập sẵn và tạo lại bảng theo số lượng bạn chọn. Bạn có chắc muốn tiếp tục?'))return;await api('draw_groups',{category_id:id,group_count:count,advancers_per_group:adv,seeded_by_dupr:seed});say('Đã chia bảng và tạo lịch vòng bảng.','success');void refreshCurrent(true);return;}
     if(b.dataset.pztSaveGroupAssignments){
       const categoryId=b.dataset.pztSaveGroupAssignments;
       const panel=document.querySelector(`[data-pzt-assignment-panel="${categoryId}"]`);
@@ -700,19 +783,19 @@
       const assignments=controls.map(el=>({registration_id:el.dataset.pztAssignmentReg,group_id:el.value}));
       if(assignments.some(x=>!x.group_id))throw new Error('Hãy chọn bảng cho tất cả đội đã được duyệt.');
       b.disabled=true;b.textContent='ĐANG LƯU...';
-      try{await api('save_group_assignments',{category_id:categoryId,assignments});say('Đã lưu danh sách bảng và cập nhật lại lịch vòng bảng.','success');await refreshCurrent();}
+      try{await api('save_group_assignments',{category_id:categoryId,assignments});say('Đã lưu danh sách bảng và cập nhật lại lịch vòng bảng.','success');void refreshCurrent(true);}
       finally{b.disabled=false;}
       return;
     }
-    if(b.dataset.pztKo){await api('make_knockout',{category_id:b.dataset.pztKo});say('Đã tạo sơ đồ Knock-out. Xem trước rồi khóa sơ đồ khi đã đúng.','success');await refreshCurrent();return;}
-    if(b.dataset.pztSwap){const panel=b.closest('[data-pzt-swap-panel]'),target=panel?.querySelector('[data-pzt-swap-target]')?.value;if(!target)throw new Error('Chọn trận cần đổi vị trí.');await api('swap_bracket_slots',{category_id:b.dataset.pztSwapCat,match_a_id:b.dataset.pztSwap,slot_a:panel.querySelector('[data-pzt-swap-own-slot]')?.value||'a',match_b_id:target,slot_b:panel.querySelector('[data-pzt-swap-other-slot]')?.value||'a'});say('Đã đổi vị trí đội trong sơ đồ.','success');await refreshCurrent();return;}
-    if(b.dataset.pztLockBracket){if(!confirm('Khóa sơ đồ Knock-out? Sau khi khóa, không thể bốc thăm lại.'))return;await api('lock_bracket',{category_id:b.dataset.pztLockBracket});say('Đã khóa sơ đồ Knock-out.','success');await refreshCurrent();return;}
+    if(b.dataset.pztKo){await api('make_knockout',{category_id:b.dataset.pztKo});say('Đã tạo sơ đồ Knock-out. Xem trước rồi khóa sơ đồ khi đã đúng.','success');void refreshCurrent(true);return;}
+    if(b.dataset.pztSwap){const panel=b.closest('[data-pzt-swap-panel]'),target=panel?.querySelector('[data-pzt-swap-target]')?.value;if(!target)throw new Error('Chọn trận cần đổi vị trí.');await api('swap_bracket_slots',{category_id:b.dataset.pztSwapCat,match_a_id:b.dataset.pztSwap,slot_a:panel.querySelector('[data-pzt-swap-own-slot]')?.value||'a',match_b_id:target,slot_b:panel.querySelector('[data-pzt-swap-other-slot]')?.value||'a'});say('Đã đổi vị trí đội trong sơ đồ.','success');void refreshCurrent(true);return;}
+    if(b.dataset.pztLockBracket){if(!confirm('Khóa sơ đồ Knock-out? Sau khi khóa, không thể bốc thăm lại.'))return;await api('lock_bracket',{category_id:b.dataset.pztLockBracket});say('Đã khóa sơ đồ Knock-out.','success');void refreshCurrent(true);return;}
     if(b.dataset.pztRetryDupr){
       const matchId=b.dataset.pztRetryDupr,scoreA=Number(b.dataset.pztRetryScoreA),scoreB=Number(b.dataset.pztRetryScoreB);
       if(!Number.isInteger(scoreA)||!Number.isInteger(scoreB)||scoreA===scoreB)throw new Error('Không tìm thấy tỷ số hợp lệ để tính lại DUPR.');
       if(!confirm('Tạo/khôi phục hồ sơ vận động viên giải đấu và tính DUPR cho kết quả đã lưu này? Hệ thống sẽ chống tính trùng theo mã trận.'))return;
       b.disabled=true;b.textContent='ĐANG TÍNH...';
-      try{const result=await api('record_result',{match_id:matchId,score_a:scoreA,score_b:scoreB,note:'Tính lại DUPR sau khi tạo hồ sơ VĐV giải đấu'});say(result.dupr_status==='applied'?'Đã tạo/khôi phục hồ sơ và cập nhật DUPR cho trận.':`Chưa cập nhật DUPR: ${result.skip_reason||'Thiếu dữ liệu hồ sơ.'}`,'success');await refreshCurrent();}
+      try{const result=await api('record_result',{match_id:matchId,score_a:scoreA,score_b:scoreB,note:'Tính lại DUPR sau khi tạo hồ sơ VĐV giải đấu'});say(result.dupr_status==='applied'?'Đã tạo/khôi phục hồ sơ và cập nhật DUPR cho trận.':`Chưa cập nhật DUPR: ${result.skip_reason||'Thiếu dữ liệu hồ sơ.'}`,'success');void refreshCurrent(true);}
       finally{b.disabled=false;}
       return;
     }
@@ -721,12 +804,22 @@
       if(!confirm('Hoàn tác kết quả và DUPR của trận này? Lịch sử sẽ được giữ trong audit log. Nếu VĐV đã có trận DUPR mới hơn, hệ thống sẽ yêu cầu hoàn tác các trận mới hơn trước.'))return;
       const result=await api('revert_result',{match_id:matchId,reason:'Chủ sân hoàn tác kết quả từ giao diện PEAKZONE'});
       say(result.dupr_reversed?'Đã hoàn tác điểm DUPR và kết quả trận.':'Đã hoàn tác kết quả trận; không có điểm DUPR cần khôi phục.','success');
-      await refreshCurrent();return;
+      void refreshCurrent(true);return;
     }
-    if(b.dataset.pztForfeit){if(!confirm('Xác nhận đội đối thủ bỏ cuộc và ghi nhận đội còn lại thắng?'))return;await api('forfeit_match',{match_id:b.dataset.pztMatchId,winner_slot:b.dataset.pztForfeit});await refreshCurrent();say('Đã ghi nhận bỏ cuộc và cập nhật đội đi tiếp.','success');return;}
-    if(b.dataset.pztMatchStatus){await api('match_status',{match_id:b.dataset.pztMatchId,status:b.dataset.pztMatchStatus});await refreshCurrent();say('Đã cập nhật trận đấu.','success');return;}
-    if(b.hasAttribute('data-pzt-finish')){if(!confirm('Xác nhận kết thúc giải và chốt thành tích?'))return;await api('finish',{tournament_id:currentId});await refreshCurrent();say('Đã tổng hợp kết quả chính thức.','success');return;}
-    if(b.hasAttribute('data-pzt-poster')){await generateAndPublishPoster();return;}
+    if(b.dataset.pztForfeit){if(!confirm('Xác nhận đội đối thủ bỏ cuộc và ghi nhận đội còn lại thắng?'))return;await api('forfeit_match',{match_id:b.dataset.pztMatchId,winner_slot:b.dataset.pztForfeit});say('Đã ghi nhận bỏ cuộc và cập nhật đội đi tiếp.','success');void refreshCurrent(true);return;}
+    if(b.dataset.pztMatchStatus){await api('match_status',{match_id:b.dataset.pztMatchId,status:b.dataset.pztMatchStatus});say('Đã cập nhật trận đấu.','success');void refreshCurrent(true);return;}
+    if(b.hasAttribute('data-pzt-finish')){
+      if(!confirm('Xác nhận kết thúc giải và chốt thành tích?'))return;
+      const oldLabel=b.textContent;b.disabled=true;b.textContent='ĐANG TỔNG KẾT...';
+      try{
+        await api('finish',{tournament_id:currentId});
+        await refreshCurrent();
+        say('Đã tổng hợp kết quả chính thức. Đang tạo poster xem trước.','success');
+        try{await generatePosterPreview();}catch(posterError){say(`Đã kết thúc giải. Bạn có thể tạo poster sau: ${posterError.message}`,'info');}
+      }finally{b.disabled=false;b.textContent=oldLabel;}
+      return;
+    }
+    if(b.hasAttribute('data-pzt-poster')){b.disabled=true;b.textContent='ĐANG TẠO...';try{await generateAndPublishPoster();}finally{b.disabled=false;b.textContent='🎨 Tạo / xem trước poster';}return;}
   }catch(err){say(err.message,'error');} }
   function boot() { ensureDom(); bindTournamentRealtime(); $('pzt-launcher')?.remove(); if(ownerMode())renderAdminShell(); else { renderGuestRegistrationSection(); renderGuestTournamentSection(); } }
   document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,500));

@@ -1,0 +1,590 @@
+/* PeakZone public chess rooms: Supabase-backed room list, seats, approvals, persisted moves and room-scoped WebRTC audio. */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const G = window.PZGames;
+  const GLYPH = {
+    chess: {K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'},
+    xiangqi: {K:'帥',A:'仕',E:'相',H:'傌',R:'俥',C:'炮',P:'兵',k:'將',a:'士',e:'象',h:'馬',r:'車',c:'砲',p:'卒'}
+  };
+  const LABEL = {chess:'Cờ vua',xiangqi:'Cờ tướng'};
+  let host = null, rooms = [], activeRoomId = '', selectedSquare = -1, selectedRevision = -1;
+  let stateChannel = null, stateCourt = '', loading = false, refreshTimer = null, lastError = '';
+  let voiceChannel = null, voiceRoomId = '', voiceStream = null, micOn = false;
+  let peers = new Map(), turnCredentials = null, turnExpiresAt = 0;
+  const sb = () => (typeof sbClient !== 'undefined' ? sbClient : null);
+  const auth = () => window.PZLobbyBoardAuth?.() || null;
+  const actorId = () => String(auth()?.memberId || '');
+  const actorToken = () => String(auth()?.token || '');
+  const call = async (fn,args) => {
+    if (!sb()) throw new Error('Chưa kết nối Supabase.');
+    const {data,error}=await sb().rpc(fn,args); if(error)throw error;
+    // The channel contains only a refresh signal; room contents are always re-read
+    // through token-validated RPCs, never exposed in an unauthenticated broadcast.
+    const mutating = ['pz_board_create_room','pz_board_join_room','pz_board_leave_room','pz_board_request_seat',
+      'pz_board_review_request','pz_board_start_game','pz_board_submit_move','pz_board_claim_draw',
+      'pz_board_resign','pz_board_set_mic','pz_board_delete_room'];
+    if (stateChannel && mutating.includes(fn)) {
+      stateChannel.send({type:'broadcast',event:'refresh',payload:{at:Date.now()}}).catch(()=>{});
+    }
+    return data;
+  };
+  const notify = (msg,type='info') => { try { toast(msg,type); } catch (_) { console.log('[PeakZone board]',msg); } };
+  const clone = obj => JSON.parse(JSON.stringify(obj));
+  const pieceSide = p => G.chess.side(p);
+  if (!document.getElementById('pzb-public-board-style')) {
+    const style=document.createElement('style'); style.id='pzb-public-board-style';
+    style.textContent=`
+      .pzb{display:grid;gap:14px;color:var(--pz-text,#e5edf6);font:inherit}
+      .pzb button,.pzb input,.pzb select{font:inherit}
+      .pzb button{cursor:pointer;border:0;border-radius:10px;padding:10px 13px;font-weight:700}
+      .pzb button:disabled{cursor:not-allowed;opacity:.48}
+      .pzb-head,.pzb-room-toolbar,.pzb-room-top,.pzb-list-title,.pzb-board-head,.pzb-player-strip{display:flex;align-items:center;justify-content:space-between;gap:10px}
+      .pzb-head{padding:16px;border:1px solid #34465c;border-radius:16px;background:linear-gradient(120deg,#142337,#1b3048)}
+      .pzb-head h2,.pzb-room-detail-head h2{margin:4px 0;font-size:1.35rem;font-weight:850}
+      .pzb-head p,.pzb-room-detail-head p,.pzb small{opacity:.78;font-size:.88rem}
+      .pzb-kicker{font-size:.7rem;letter-spacing:.13em;color:#86c6ff;font-weight:800}
+      .pzb-soft{background:#334155;color:#f8fafc}.pzb-primary{background:#0d9488;color:white}.pzb-danger,.pzb-reject{background:#b91c1c;color:white}
+      .pzb-create,.pzb-panel,.pzb-room-card{background:#18283b;border:1px solid #34465c;border-radius:15px;padding:15px;min-width:0}
+      .pzb-create-title,.pzb-list-title{font-weight:850;margin-bottom:12px}
+      .pzb-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+      .pzb-form-grid label,.pzb-request label{display:grid;gap:6px;font-size:.86rem;font-weight:700}
+      .pzb input,.pzb select{width:100%;min-width:0;background:#0d1b2b;border:1px solid #52647a;color:#fff;padding:10px;border-radius:9px}
+      .pzb-room-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+      .pzb-room-card h3{font-size:1.1rem;font-weight:850;margin:12px 0 5px}.pzb-room-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pzb-room-card-actions button{flex:1;min-width:130px}
+      .pzb-game-chip{font-size:.73rem;font-weight:900;letter-spacing:.05em;color:#a5d8ff}
+      .pzb-status,.pzb-seat-pill{font-size:.78rem;border-radius:999px;background:#263e57;padding:6px 10px}
+      .pzb-room-code,.pzb-counts,.pzb-small-list,.pzb-note{font-size:.84rem;color:#c6d3e1;margin:8px 0}
+      .pzb-counts{display:flex;gap:14px;flex-wrap:wrap}.pzb-small-list{display:flex;gap:12px;flex-wrap:wrap;min-height:24px}
+      .pzb-empty{padding:20px;text-align:center;color:#b8c5d5;background:#172538;border:1px dashed #52647a;border-radius:12px}
+      .pzb-room-toolbar{margin-bottom:8px}.pzb-room-detail-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 2px}
+      .pzb-main-grid{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(300px,1.2fr);gap:12px;align-items:start}
+      .pzb-panel h3{font-size:1rem;font-weight:850;margin:0 0 12px}.pzb-members{display:grid;gap:8px}
+      .pzb-member{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:9px;border-radius:10px;background:#20344b;font-size:.84rem}
+      .pzb-member-role{color:#9cc9ed}.pzb-mic-state{grid-column:1/-1;font-size:.78rem;color:#b9cbdc}
+      .pzb-request,.pzb-mic-controls{display:grid;gap:9px;margin-top:13px;padding:11px;background:#102236;border-radius:11px}
+      .pzb-request-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #34465c}
+      .pzb-request-row small{display:block}.pzb-approve{background:#047857;color:#fff}.pzb-subtitle{margin:14px 0 6px}
+      .pzb-board-panel{overflow:hidden}.pzb-board-head{margin-bottom:12px}.pzb-board-wrap{max-width:680px;margin:auto}
+      .pzb-player-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:.82rem;padding:8px 4px;color:#d8e7f5}
+      .pzb-player-card{min-width:0;display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid #3b4c43;border-radius:11px;background:linear-gradient(135deg,#1c2c2b,#243b31);color:#f7f8ef}
+      .pzb-player-card.active{border-color:#c5f477;box-shadow:inset 0 0 0 1px #c5f477,0 3px 12px #0004;background:linear-gradient(135deg,#243d2b,#31503a)}
+      .pzb-player-badge{width:32px;height:32px;flex:0 0 32px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#fff8df,#d8c99e);color:#1e293b;font-size:19px;font-weight:900;box-shadow:0 2px 4px #0006}
+      .pzb-player-card.black .pzb-player-badge{background:linear-gradient(145deg,#69716f,#202829);color:#fff;border:1px solid #99a49e}
+      .pzb-player-meta{min-width:0;display:grid;gap:2px}.pzb-player-meta b{font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzb-player-meta small{font-size:.67rem;color:#c1d0c3;letter-spacing:.04em}
+      .pzb-chess-wrap{box-sizing:border-box;background:#e8eee9;border:1px solid #c8d5cd;border-radius:14px;padding:clamp(5px,1.3vw,9px);width:100%;max-width:680px;margin:0 auto;box-shadow:0 8px 20px #071b1526}
+      .pzb-board-wrap,.pzb-chess-wrap,.pzb-board-panel{min-width:0;width:100%}
+      /* Fresh chessboard palette: cream + muted teal, clear contrasting pieces; app layout stays unchanged. */
+      .pzb-board{display:grid;gap:0;width:100%;max-width:660px;margin:0 auto;box-sizing:border-box;background:#789f93;border:7px solid #55796f;border-radius:9px;overflow:hidden;aspect-ratio:1;box-shadow:0 7px 18px #17382f30,inset 0 0 0 2px #f5f0df;container-type:inline-size}
+      .pzb-square{position:relative;display:grid;place-items:center;box-sizing:border-box;border-radius:0!important;padding:0!important;margin:0!important;min-width:0;min-height:0;aspect-ratio:1;background-color:#f3ecd9!important;color:#17202a;font-size:clamp(24px,6vw,54px);line-height:1;overflow:hidden;appearance:none;-webkit-appearance:none}
+      .pzb-square.dark{background-color:#78a397!important}.pzb-square.selected{outline:4px solid #f4c542;outline-offset:-4px}.pzb-square.target{box-shadow:inset 0 0 0 4px #16845e}
+      .pzb-square i{position:relative;z-index:1;display:block;width:100%;text-align:center;font-family:"DejaVu Sans","Segoe UI Symbol","Noto Sans Symbols 2",serif;font-size:clamp(27px,12.7cqw,84px);font-style:normal;font-weight:900;line-height:1;filter:drop-shadow(0 1.5px 1px #0004);-webkit-text-stroke:.8px #273330;transform:translateY(0);user-select:none;-webkit-user-select:none}
+      .pzb-square i.b{color:#202a29;text-shadow:0 1px 0 #eef0e5,0 0 1px #101817}
+      .pzb-square i.w{color:#fff;-webkit-text-stroke:1.8px #35483f;text-shadow:0 1px 0 #fff,0 2px 1px #34483f99,0 3px 3px #14251e66;filter:drop-shadow(0 2px 1.5px #263b3280)}
+      .pzb-coordinate{position:absolute;z-index:2;pointer-events:none;font:700 clamp(8px,1.35vw,12px)/1 Georgia,serif;opacity:.85}
+      .pzb-coordinate.rank{left:4px;top:3px}.pzb-coordinate.file{right:4px;bottom:3px}
+      .pzb-square:not(.dark) .pzb-coordinate{color:#587b6e}.pzb-square.dark .pzb-coordinate{color:#f7f3e6}
+      /* Xiangqi: every piece has a square hit-area and a genuinely circular, centered wooden disc. */
+      .pzb-xq-board{position:relative;isolation:isolate;box-sizing:border-box;width:min(100%,620px);max-width:620px;aspect-ratio:8/9;margin:10px auto;padding:0;background:repeating-linear-gradient(2deg,#0000 0 13px,#5d301b12 14px 16px,#fff2 17px 18px),repeating-linear-gradient(91deg,#0000 0 37px,#6a371b0d 38px 40px),linear-gradient(135deg,#e1bd87 0%,#d3a46e 22%,#c9945a 48%,#e4bf8a 73%,#b77e49 100%);border:9px solid #684126;border-radius:17px;box-shadow:0 9px 24px #0008,inset 0 0 0 2px #f0d09d,inset 0 0 0 6px #80502f,inset 0 0 24px #3c1f1445;overflow:hidden;touch-action:manipulation;container-type:inline-size}
+      .pzb-xq-board:before{content:"";position:absolute;inset:5px;border:1px solid #f5c58b90;border-radius:8px;pointer-events:none;z-index:1}
+      .pzb-xq-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+      .pzb-xq-point{position:absolute;transform:translate(-50%,-50%);display:grid!important;place-items:center!important;box-sizing:border-box!important;width:11.2%!important;height:auto!important;min-width:0!important;min-height:0!important;aspect-ratio:1/1!important;padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;background:transparent!important;appearance:none!important;-webkit-appearance:none!important;line-height:1!important;z-index:2}
+      .pzb-xq-point>i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;display:grid;place-items:center;width:84%;height:84%;min-width:0;min-height:0;aspect-ratio:1/1;border-radius:50%;overflow:hidden;border:2px solid #684020;background:radial-gradient(circle at 30% 22%,#fff8e9 0%,#f0d09b 42%,#cc995f 78%,#89552f 100%);box-shadow:0 4px 5px #3b241a85,inset 0 0 0 2px #fff8,inset 0 -3px 4px #61391980,0 0 0 1px #e9c18e;font-family:"Microsoft YaHei","Noto Sans CJK SC","PingFang SC",sans-serif;font-style:normal;font-weight:950;font-size:clamp(14px,5.6cqw,34px);line-height:1;letter-spacing:-.04em;white-space:nowrap;-webkit-text-stroke:.35px currentColor;}
+      .pzb-xq-point i.w{color:#a31325;text-shadow:0 1px 0 #fff,0 0 1px #fff}.pzb-xq-point i.b{color:#252322;text-shadow:0 1px 0 #fff,0 0 1px #fff}
+      .pzb-xq-point.selected i{box-shadow:0 0 0 4px #facc15,0 2px 3px #60381755}
+      .pzb-xq-point.target i{box-shadow:0 0 0 4px #16a34a,0 2px 3px #60381755}
+      .pzb-xq-point:disabled{opacity:1;cursor:default}
+      .pzb-board-status{text-align:center;padding:10px;font-weight:800}.pzb-game-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.pzb-game-actions button{background:#334c67;color:white}
+      .pzb-hint{display:block;margin-top:10px}.pzb-move-list{font-size:.83rem;margin-top:12px;padding:10px;background:#102236;border-radius:10px}.pzb-move-list div{margin-top:5px;line-height:1.7;overflow-wrap:anywhere}
+      .pzb-resign{display:block;margin:12px auto 0}.pzb-audio-tiles audio{width:100%;height:28px}
+      @media(max-width:760px){.pzb-form-grid,.pzb-main-grid{grid-template-columns:minmax(0,1fr)}.pzb-head,.pzb-room-detail-head{align-items:flex-start;flex-direction:column}.pzb-board-panel,.pzb-board-wrap,.pzb-chess-wrap{width:100%;max-width:100%;min-width:0}.pzb-chess-wrap{padding:6px;border-radius:10px}.pzb-board{width:100%;max-width:100%;border-width:5px}.pzb-xq-board{width:100%;max-width:620px;border-width:clamp(5px,1.4vw,9px)}.pzb-board-head{align-items:flex-start;flex-direction:column}}
+      @media(max-width:420px){.pzb-player-strip{gap:6px;padding:7px 0}.pzb-player-card{gap:6px;padding:7px 6px}.pzb-player-badge{width:27px;height:27px;flex-basis:27px;font-size:16px}.pzb-player-meta b{font-size:.78rem}.pzb-player-meta small{font-size:.62rem}.pzb-square i{font-size:clamp(25px,12.7cqw,58px)}.pzb-xq-point>i{font-size:clamp(14px,5.7cqw,23px)}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function initialBundle(kind) {
+    const position=G[kind].start(), key=G[kind].positionKey(position);
+    return {position,positionCounts:{[key]:1},positionHistory:[key],moveHistory:[]};
+  }
+  function currentRoom() { return rooms.find(r=>String(r.id)===String(activeRoomId)) || null; }
+  function myMember(room) { const id=actorId(); return room?.members?.find(m=>String(m.member_id)===id) || null; }
+  function roomMemberCount(room) { return (room?.members||[]).length; }
+  function seatPlayers(room) { return (room?.members||[]).filter(m=>m.seat); }
+  function canReview(room) { const mine=myMember(room); return !!mine && (mine.is_creator || !!mine.seat); }
+  function scheduleRefresh() { clearTimeout(refreshTimer); refreshTimer=setTimeout(()=>refresh().catch(showError),180); }
+  function showError(e) {
+    const msg=String(e?.message||e||'Lỗi không xác định');
+    if(msg!==lastError){lastError=msg;notify('Phòng cờ: '+msg,'error');}
+  }
+
+  async function refresh() {
+    const a=auth(); if(!a?.token || !host) return;
+    if(loading) return; loading=true;
+    try {
+      const res=await call('pz_board_list_rooms',{p_token:a.token});
+      if(res?.status==='unauthorized') throw new Error('Phiên khách đã hết hạn. Hãy vào lại phòng xé vé.');
+      if(res?.status!=='ok') throw new Error('Không tải được danh sách phòng cờ.');
+      rooms=Array.isArray(res.rooms)?res.rooms:[];
+      if(activeRoomId && !rooms.some(r=>String(r.id)===String(activeRoomId))) {
+        activeRoomId=''; await disconnectVoice();
+      }
+      lastError=''; render();
+      if(activeRoomId) call('pz_board_heartbeat',{p_token:a.token,p_room_id:activeRoomId}).catch(()=>{});
+    } finally { loading=false; }
+  }
+
+  function ensureStateChannel() {
+    const a=auth(); if(!a?.court || !sb()) return;
+    if(stateChannel && stateCourt===a.court) return;
+    if(stateChannel) sb().removeChannel(stateChannel);
+    stateCourt=a.court;
+    stateChannel=sb().channel('pz-public-board-state:'+a.court,{config:{broadcast:{self:false}}})
+      .on('broadcast',{event:'refresh'},scheduleRefresh)
+      .subscribe(status=>{if(status==='SUBSCRIBED')scheduleRefresh();});
+  }
+
+  function mount(root) {
+    if(!root) return;
+    if(host && host!==root) {
+      host.removeEventListener('click',onClick);
+      host.removeEventListener('submit',onSubmit);
+    }
+    host=root;
+    ensureStateChannel();
+    if(!host.querySelector('.pzb')) {
+      host.innerHTML='<div class="pzb"><div class="pzb-head"><div><span class="pzb-kicker">PEAKZONE • CỘNG ĐỒNG</span><h2>♟ Phòng cờ công khai</h2><p>Phòng cờ độc lập với phòng xé vé, đồng bộ và lưu trên Supabase.</p></div><button type="button" data-act="refresh" class="pzb-soft">↻ Làm mới</button></div><div id="pzb-content"></div></div>';
+    }
+    if(host.dataset.pzbBound!=='1') {
+      host.addEventListener('click',onClick);
+      host.addEventListener('submit',onSubmit);
+      host.dataset.pzbBound='1';
+    }
+    render();
+    refresh().catch(showError);
+  }
+
+  function render() {
+    if(!host || !host.isConnected) return;
+    const content=$('pzb-content'); if(!content)return;
+    const room=currentRoom();
+    if(room) {
+      content.innerHTML=renderRoom(room);
+    } else if(content.querySelector('#pzb-create-form')) {
+      // Keep the create form mounted while polling/realtime refreshes run.
+      // Replacing it on every refresh used to erase characters while the
+      // guest was typing the room code or name.
+      const live=content.querySelector('#pzb-room-list-live');
+      if(live) live.innerHTML=renderRoomListLive();
+      else content.innerHTML=renderRoomList();
+    } else {
+      content.innerHTML=renderRoomList();
+    }
+    const tiles=$('pzb-audio-tiles');
+    if(tiles) for(const peer of peers.values()) if(peer.audio) tiles.appendChild(peer.audio);
+  }
+
+  function renderRoomListLive() {
+    return `<div class="pzb-list-title"><b>Danh sách phòng đang mở</b><span>${rooms.length} phòng</span></div>
+      ${rooms.length?`<div class="pzb-room-grid">${rooms.map(roomCard).join('')}</div>`:'<div class="pzb-empty">Chưa có phòng cờ nào. Bạn có thể tạo phòng đầu tiên ở trên.</div>'}`;
+  }
+
+  function renderRoomList() {
+    const a=auth();
+    return `<form class="pzb-create" id="pzb-create-form">
+      <div class="pzb-create-title">＋ Tạo phòng cờ mới</div>
+      <div class="pzb-form-grid">
+        <label>Mã phòng<input name="code" minlength="3" maxlength="16" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,15}" title="3–16 ký tự; bắt đầu bằng chữ hoặc số; chỉ dùng chữ, số, dấu gạch dưới hoặc gạch ngang." placeholder="VD: CO_VUA01"></label>
+        <label>Tên phòng<input name="name" minlength="2" maxlength="60" required placeholder="VD: Cờ vua giao lưu tối nay"></label>
+        <label>Loại cờ<select name="game_type"><option value="chess">♟ Cờ vua</option><option value="xiangqi">帥 Cờ tướng</option></select></label>
+      </div>
+      <button class="pzb-primary" type="submit">Tạo phòng công khai</button>
+      <small>Người tạo sẽ giữ vị trí Trắng/Đỏ. Người khác có thể vào xem và xin vào chơi.</small>
+    </form>
+    <div id="pzb-room-list-live">${renderRoomListLive()}</div>
+    <div class="pzb-note">Tài khoản khách: <b>${esc(a?.name||'Khách')}</b>. Danh sách phòng giới hạn theo mã sân của phiên đăng nhập hiện tại.</div>`;
+  }
+
+  function roomCard(room) {
+    const players=seatPlayers(room), viewers=(room.members||[]).filter(m=>!m.seat), game=room.game||{};
+    const status=game.status==='playing'?'Đang đấu':game.status==='ended'?'Đã kết thúc':game.status==='abandoned'?'Gián đoạn':'Chờ người chơi';
+    return `<article class="pzb-room-card"><div class="pzb-room-top"><span class="pzb-game-chip">${room.game_type==='chess'?'♟ CỜ VUA':'帥 CỜ TƯỚNG'}</span><span class="pzb-status">${status}</span></div>
+      <h3>${esc(room.name)}</h3><div class="pzb-room-code">MÃ PHÒNG: <b>${esc(room.code)}</b></div>
+      <div class="pzb-counts"><span>♟ ${players.length}/2 người chơi</span><span>👁 ${viewers.length} người xem</span></div>
+      <div class="pzb-small-list">${players.map(m=>`<span>${m.seat==='white'?'⚪':'⚫'} ${esc(m.name)} · ${m.online?'Đang online':'Offline · vẫn giữ ghế'}</span>`).join('')||'<span>Chưa có người chơi</span>'}</div>
+      <div class="pzb-room-card-actions"><button type="button" class="pzb-primary" data-act="open" data-room="${esc(room.id)}">Vào phòng / Xem bàn cờ</button>${room.is_creator?`<button type="button" class="pzb-danger" data-act="delete-room" data-room="${esc(room.id)}">🗑 Xóa phòng cờ</button>`:''}</div></article>`;
+  }
+
+  function renderRoom(room) {
+    const a=auth(), me=myMember(room), minePending=(room.requests||[]).some(q=>String(q.member_id)===actorId());
+    const players=seatPlayers(room), viewers=(room.members||[]).filter(m=>!m.seat), game=room.game||null;
+    const kind=room.game_type, canStart=players.length===2 && players.every(m=>m.online===true) && (!game || ['waiting','ended','abandoned'].includes(game.status));
+    const side=me?.seat==='white'?'w':me?.seat==='black'?'b':'';
+    return `<div class="pzb-room-toolbar"><button type="button" class="pzb-soft" data-act="back">← Danh sách phòng</button><span style="display:flex;gap:8px;flex-wrap:wrap">${room.is_creator?`<button type="button" class="pzb-danger" data-act="delete-room" data-room="${esc(room.id)}">🗑 Xóa phòng cờ</button>`:''}<button type="button" class="pzb-danger" data-act="leave">Rời phòng cờ</button></span></div>
+      <div class="pzb-room-detail-head"><div><span class="pzb-game-chip">${kind==='chess'?'♟ CỜ VUA':'帥 CỜ TƯỚNG'}</span><h2>${esc(room.name)}</h2><p>Mã phòng <b>${esc(room.code)}</b> · Chủ phòng: ${esc(room.created_by_name)}</p></div><div class="pzb-seat-pill">${me?.seat?`Bạn: ${me.seat==='white'?'Trắng / Đỏ':'Đen'}`:'Bạn đang xem'}</div></div>
+      <div class="pzb-main-grid"><section class="pzb-panel"><h3>👥 Người trong phòng (${roomMemberCount(room)})</h3>
+        <div class="pzb-members">${(room.members||[]).map(m=>`<div class="pzb-member"><span class="pzb-member-role">${m.seat==='white'?'⚪ Trắng/Đỏ':m.seat==='black'?'⚫ Đen':'👁 Người xem'}</span><b>${esc(m.name)}${String(m.member_id)===actorId()?' (Bạn)':''}</b><span class="pzb-mic-state">${m.online?'🟢 Đang online':'🟡 Offline · vẫn giữ vị trí'} · ${m.mic_enabled?'🎙️ Mic bật':'🔇 Mic tắt'}</span></div>`).join('')||'<p>Chưa có ai trong phòng.</p>'}</div>
+        ${!me?'<button class="pzb-primary" data-act="join-active">Vào xem phòng</button>':''}
+        ${me&&!me.seat?`<div class="pzb-request"><label>Xin vào vị trí<select id="pzb-request-seat"><option value="auto">Vị trí còn trống bất kỳ</option><option value="white">Trắng / Đỏ</option><option value="black">Đen</option></select></label><button class="pzb-primary" data-act="request" ${minePending?'disabled':''}>${minePending?'Đã gửi yêu cầu':'Xin vào chơi'}</button></div>`:''}
+        ${canReview(room)&&(room.requests||[]).length?`<h4 class="pzb-subtitle">Yêu cầu xin vào chơi</h4>${room.requests.map(q=>`<div class="pzb-request-row"><span><b>${esc(q.name)}</b><small>Xin: ${q.requested_seat==='auto'?'vị trí trống':q.requested_seat==='white'?'Trắng/Đỏ':'Đen'}</small></span><span><button data-act="review" data-request="${esc(q.id)}" data-approve="1" class="pzb-approve">Duyệt</button><button data-act="review" data-request="${esc(q.id)}" data-approve="0" class="pzb-reject">Từ chối</button></span></div>`).join('')}`:''}
+        <div class="pzb-mic-controls"><button type="button" data-act="mic">${micOn?'🎙️ Tắt mic':'🎙️ Bật mic phòng này'}</button><small>Mic chỉ truyền trong phòng cờ này. Rời phòng sẽ ngắt mic và kết nối.</small><div id="pzb-audio-tiles"></div></div>
+      </section><section class="pzb-panel pzb-board-panel"><div class="pzb-board-head"><div><h3>♟ Bàn cờ trực tiếp</h3><p>${game?statusLabel(game,side):'Chưa có ván đấu được lưu.'}</p></div>${canStart?'<button class="pzb-primary" data-act="start-game">Bắt đầu ván</button>':''}</div>
+        ${game?renderBoard(room,game,side):'<div class="pzb-empty">Đang chờ người chơi thứ hai. Người xem có thể xin vào chơi.</div>'}
+        ${game?.status==='playing'&&me?.seat?'<button class="pzb-danger pzb-resign" data-act="resign">Xin thua</button>':''}
+      </section></div>`;
+  }
+
+  function statusLabel(game,side) {
+    if(game.status==='waiting')return 'Đang chờ đủ hai người chơi';
+    if(game.status==='abandoned'||game.status==='ended')return `${esc(game.result_reason||'Ván đã kết thúc')}${game.winner?' · Người thắng: '+(game.winner==='w'?'Trắng/Đỏ':'Đen'):' · Hòa / gián đoạn'}`;
+    return game.current_turn===side&&side?'Đến lượt bạn':`Lượt ${game.current_turn==='w'?'Trắng/Đỏ':'Đen'}`;
+  }
+
+  function renderBoard(room, game, mySide) {
+    const bundle=game.game_state||{}, pos=bundle.position, kind=room.game_type;
+    if(!pos||!Array.isArray(pos.b))return '<div class="pzb-empty">Dữ liệu bàn cờ không hợp lệ. Hãy tạo ván mới.</div>';
+    const eng=G[kind], n=eng.W*eng.H, canMove=game.status==='playing'&&mySide&&pos.turn===mySide;
+    const rotate=mySide==='b'; let cells='';
+    const targets=selectedSquare>=0?new Set(eng.legal(pos).filter(m=>m.from===selectedSquare).map(m=>m.to)):new Set();
+    let boardMarkup='';
+    if(kind==='xiangqi') {
+      for(let visual=0;visual<n;visual++) {
+        const sq=rotate?n-1-visual:visual, piece=pos.b[sq]||'', x=sq%9, y=Math.floor(sq/9);
+        const screenX=rotate?8-x:x, screenY=rotate?9-y:y;
+        const selected=sq===selectedSquare;
+        cells+=`<button type="button" data-act="square" data-square="${sq}" class="pzb-xq-point ${selected?'selected':''} ${targets.has(sq)?'target':''}" style="left:${(5.625 + screenX*11.09375).toFixed(4)}%;top:${(5 + screenY*10).toFixed(4)}%" ${canMove?'':'disabled'} aria-label="Cột ${x+1}, hàng ${y+1}">${piece?`<i class="${pieceSide(piece)}">${GLYPH.xiangqi[piece]||piece}</i>`:''}</button>`;
+      }
+      boardMarkup=`<div class="pzb-xq-board"><svg class="pzb-xq-lines" viewBox="0 0 800 900" preserveAspectRatio="none" aria-hidden="true">
+  <rect x="1" y="1" width="798" height="898" fill="transparent" stroke="#704326" stroke-width="7"/>
+  <g transform="translate(45 45) scale(.8875 .9)" fill="none" stroke="#633b23" stroke-width="5" stroke-linecap="square" opacity=".92">
+    <path d="M0 0H800 M0 100H800 M0 200H800 M0 300H800 M0 400H800 M0 500H800 M0 600H800 M0 700H800 M0 800H800 M0 900H800"/>
+    <path d="M0 0V900 M800 0V900 M100 0V400 M100 500V900 M200 0V400 M200 500V900 M300 0V400 M300 500V900 M400 0V400 M400 500V900 M500 0V400 M500 500V900 M600 0V400 M600 500V900 M700 0V400 M700 500V900"/>
+    <path d="M300 0L500 200 M500 0L300 200 M300 700L500 900 M500 700L300 900"/>
+  </g>
+  <rect x="46" y="406" width="708" height="88" fill="transparent"/>
+  <g fill="#754326" font-size="38" font-weight="700" text-anchor="middle" opacity=".88">
+    <text x="250" y="465">楚河</text><text x="550" y="465">漢界</text>
+  </g>
+</svg>${cells}</div>`;
+    } else {
+      for(let visual=0;visual<n;visual++) {
+        const sq=rotate?n-1-visual:visual, piece=pos.b[sq]||'', x=sq%eng.W, y=Math.floor(sq/eng.W);
+        const dark=((x+y)%2===1), selected=sq===selectedSquare;
+        const rankLabel=(visual%8===0)?`<span class="pzb-coordinate rank">${8-y}</span>`:'';
+        const fileLabel=(visual>=56)?`<span class="pzb-coordinate file">${'abcdefgh'[x]}</span>`:'';
+        cells+=`<button type="button" data-act="square" data-square="${sq}" class="pzb-square ${dark?'dark':''} ${selected?'selected':''} ${targets.has(sq)?'target':''}" ${canMove?'':'disabled'} aria-label="${'abcdefgh'[x]}${8-y}">${rankLabel}${fileLabel}${piece?`<i class="${pieceSide(piece)}">${GLYPH.chess[piece]||piece}</i>`:''}</button>`;
+      }
+      boardMarkup=`<div class="pzb-board chess" style="grid-template-columns:repeat(8,minmax(0,1fr))">${cells}</div>`;
+    }
+    const mineSeat=mySide==='w'?'Trắng/Đỏ':mySide==='b'?'Đen':'Người xem';
+    const key=kind==='chess'?G.chess.positionKey(pos):'';
+    const canClaim50=kind==='chess'&&canMove&&(pos.half||0)>=100;
+    const canClaimRepeat=kind==='chess'&&canMove&&Number(bundle.positionCounts?.[key]||0)>=3;
+    const whiteName=room.members.find(m=>m.seat==='white')?.name||'Chờ người chơi';
+    const blackName=room.members.find(m=>m.seat==='black')?.name||'Chờ người chơi';
+    const whiteActive=game.status==='playing'&&pos.turn==='w', blackActive=game.status==='playing'&&pos.turn==='b';
+    const playerMarkup=`<div class="pzb-player-strip"><div class="pzb-player-card ${whiteActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'帥':'♔'}</span><span class="pzb-player-meta"><b>${esc(whiteName)}</b><small>${kind==='xiangqi'?'ĐỎ':'TRẮNG'} · ${whiteActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div><div class="pzb-player-card black ${blackActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'將':'♚'}</span><span class="pzb-player-meta"><b>${esc(blackName)}</b><small>${kind==='xiangqi'?'ĐEN':'ĐEN'} · ${blackActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div></div>`;
+    return `<div class="pzb-board-wrap">${playerMarkup}
+      ${kind==='chess'?'<div class="pzb-chess-wrap">'+boardMarkup+'</div>':boardMarkup}
+      <div class="pzb-board-status">${game.status==='playing'?(canMove?'Đến lượt bạn':`Đang chờ ${pos.turn==='w'?'Trắng/Đỏ':'Đen'} đi`):esc(game.result_reason||'Ván cờ chờ bắt đầu')}</div>
+      <div class="pzb-game-actions">${canClaim50?'<button data-act="claim" data-reason="50moves">Tuyên bố hòa 50 nước</button>':''}${canClaimRepeat?'<button data-act="claim" data-reason="repetition">Tuyên bố hòa lặp 3 lần</button>':''}</div>
+      <small class="pzb-hint">${mySide?'Bạn đang ở vị trí '+mineSeat+'.':'Bạn đang xem ván đấu; chỉ người đến lượt mới được đi.'} Nước đi hợp lệ được kiểm tra trước khi lưu lên Supabase.</small>
+      <div class="pzb-move-list"><b>Lịch sử nước đi</b><div>${(game.moves||[]).slice(-18).map((m,i)=>`${(game.moves.length-Math.min(18,game.moves.length))+i+1}. ${esc(m.notation||`${m.from} → ${m.to}`)}`).join(' · ')||'Chưa có nước đi.'}</div></div>
+    </div>`;
+  }
+
+  async function onSubmit(ev) {
+    if(ev.target?.id!=='pzb-create-form')return;
+    ev.preventDefault();
+    const form=ev.target, fd=new FormData(form), code=String(fd.get('code')||'').trim().toUpperCase(), name=String(fd.get('name')||'').trim(), kind=String(fd.get('game_type')||'chess');
+    try {
+      const res=await call('pz_board_create_room',{p_token:actorToken(),p_code:code,p_name:name,p_game_type:kind,p_initial_state:initialBundle(kind)});
+      if(res.status==='code_taken')return notify('Mã phòng đã có người sử dụng. Hãy chọn mã khác.','error');
+      if(res.status==='name_taken')return notify('Tên phòng đang được sử dụng. Hãy đặt tên riêng khác.','error');
+      if(res.status==='invalid')return notify('Thông tin chưa hợp lệ: mã phòng cần 3–16 ký tự, bắt đầu bằng chữ/số; tên phòng tối thiểu 2 ký tự.','error');
+      if(res.status==='invalid_state')return notify('Không tạo được trạng thái bàn cờ ban đầu. Hãy tải lại trang và thử lại.','error');
+      if(res.status==='unauthorized')return notify('Phiên khách không còn hợp lệ. Hãy vào lại sảnh chờ rồi tạo phòng.','error');
+      if(res.status!=='ok')throw new Error('Không tạo được phòng: '+String(res.status||'lỗi không xác định'));
+      activeRoomId=res.room_id; selectedSquare=-1; await refresh(); await ensureVoiceChannel(currentRoom()); notify('Đã tạo phòng cờ công khai.','success');
+    } catch(e){showError(e);}
+  }
+
+  async function onClick(ev) {
+    const b=ev.target.closest('button[data-act]'); if(!b||!host?.contains(b))return;
+    const act=b.dataset.act, room=currentRoom();
+    try {
+      if(act==='refresh'){await refresh();return;}
+      if(act==='back'){await suspendActive();render();return;}
+      if(act==='open'){await openRoom(b.dataset.room);return;}
+      if(act==='join-active'){if(room)await joinRoom(room.id);return;}
+      if(act==='leave'){await leaveActive();return;}
+      if(act==='delete-room'){await deletePublicRoom(b.dataset.room||room?.id,b);return;}
+      if(act==='request'){await requestSeat(room);return;}
+      if(act==='review'){await reviewRequest(b.dataset.request,b.dataset.approve==='1');return;}
+      if(act==='start-game'){await startGame(room);return;}
+      if(act==='square'){await clickSquare(Number(b.dataset.square),room);return;}
+      if(act==='claim'){await claimDraw(room,b.dataset.reason);return;}
+      if(act==='resign'){if(confirm('Bạn xác nhận xin thua ván này?')){const res=await call('pz_board_resign',{p_token:actorToken(),p_room_id:room.id});if(res.status!=='ok')notify('Không thể xin thua ván này.','error');await refresh();}return;}
+      if(act==='mic'){await toggleMic();return;}
+    } catch(e){showError(e);}
+  }
+
+  async function deletePublicRoom(roomId, button) {
+    const target=rooms.find(r=>String(r.id)===String(roomId));
+    if(!target)throw new Error('Phòng cờ không còn tồn tại. Hãy làm mới danh sách.');
+    if(!target.is_creator)throw new Error('Chỉ người tạo phòng mới được xóa phòng cờ này.');
+    if(!confirm(`Xóa vĩnh viễn phòng “${target.name}”? Ván đấu, lịch sử nước đi và thành viên trong phòng sẽ bị xóa.`))return;
+    if(button)button.disabled=true;
+    try {
+      const wasActive=String(activeRoomId)===String(roomId);
+      if(wasActive)await disconnectVoice();
+      const res=await call('pz_board_delete_room',{p_token:actorToken(),p_room_id:roomId});
+      if(res?.status==='forbidden')throw new Error('Chỉ người tạo phòng mới được xóa phòng cờ này.');
+      if(res?.status==='unauthorized')throw new Error('Phiên đăng nhập đã hết hạn. Hãy vào lại phòng xé vé.');
+      if(res?.status==='no_room')throw new Error('Phòng cờ không còn tồn tại.');
+      if(res?.status!=='ok')throw new Error('Không xóa được phòng cờ.');
+      if(wasActive){activeRoomId='';selectedSquare=-1;selectedRevision=-1;}
+      await refresh();
+      notify(`Đã xóa phòng cờ “${target.name}”.`,'success');
+    } catch(e) { if(button)button.disabled=false; throw e; }
+  }
+
+  async function openRoom(id) {
+    if(activeRoomId && String(activeRoomId)!==String(id)) await suspendActive();
+    await joinRoom(id);
+  }
+  async function joinRoom(id) {
+    const res=await call('pz_board_join_room',{p_token:actorToken(),p_room_id:id});
+    if(res.status!=='ok')throw new Error(res.status==='no_room'?'Phòng không còn mở hoặc không thuộc cụm sân này.':'Không vào được phòng cờ.');
+    activeRoomId=id; selectedSquare=-1; await refresh(); await ensureVoiceChannel(currentRoom());
+  }
+  async function requestSeat(room) {
+    const requested=$('pzb-request-seat')?.value||'auto';
+    const res=await call('pz_board_request_seat',{p_token:actorToken(),p_room_id:room.id,p_requested_seat:requested});
+    if(res.status==='already_pending')notify('Bạn đã gửi yêu cầu, chờ người chơi duyệt.','info');
+    else if(res.status!=='ok')notify('Chưa gửi được yêu cầu: '+res.status,'error');
+    else notify('Đã gửi yêu cầu vào chơi. Người chơi/chủ phòng sẽ duyệt.','success');
+    await refresh();
+  }
+  async function reviewRequest(id,approve) {
+    const res=await call('pz_board_review_request',{p_token:actorToken(),p_request_id:id,p_approve:approve});
+    if(res.status==='seat_taken')notify('Vị trí vừa có người khác chiếm. Yêu cầu vẫn đang chờ.','error');
+    else if(res.status!=='ok')notify('Không duyệt được yêu cầu: '+res.status,'error');
+    else notify(approve?'Đã duyệt người chơi vào vị trí.':'Đã từ chối yêu cầu.','success');
+    await refresh();
+  }
+  async function startGame(room) {
+    const res=await call('pz_board_start_game',{p_token:actorToken(),p_room_id:room.id,p_initial_state:initialBundle(room.game_type)});
+    if(res.status!=='ok')throw new Error(res.status==='need_two_players'?'Cần đủ hai vị trí người chơi trước khi bắt đầu.':res.status==='already_playing'?'Ván hiện tại đang diễn ra.':'Không bắt đầu được ván cờ.');
+    selectedSquare=-1; await refresh(); notify('Ván cờ đã bắt đầu và được lưu.','success');
+  }
+
+  async function clickSquare(sq,room) {
+    const game=room?.game, bundle=game?.game_state, pos=bundle?.position, me=myMember(room);
+    if(!game||game.status!=='playing'||!me?.seat)return;
+    const mySide=me.seat==='white'?'w':'b'; if(pos.turn!==mySide)return;
+    const eng=G[room.game_type], piece=pos.b[sq]||'';
+    if(selectedSquare<0) {
+      if(piece&&eng.side(piece)===mySide){selectedSquare=sq;selectedRevision=game.revision;render();}
+      return;
+    }
+    if(piece&&eng.side(piece)===mySide){selectedSquare=sq;selectedRevision=game.revision;render();return;}
+    const legal=eng.legal(pos).filter(m=>m.from===selectedSquare&&m.to===sq);
+    if(!legal.length){selectedSquare=-1;render();return;}
+    let move=legal[0];
+    if(legal.some(m=>m.promo)) {
+      const answer=(prompt('Phong cấp: q = Hậu, r = Xe, b = Tượng, n = Mã','q')||'q').trim().toLowerCase()[0];
+      move=legal.find(m=>m.promo===(['q','r','b','n'].includes(answer)?answer:'q'))||legal[0];
+    }
+    selectedSquare=-1;
+    const next=clone(bundle), oldPos=next.position;
+    next.position=eng.apply(oldPos,move);
+    const key=eng.positionKey(next.position);
+    next.positionCounts=next.positionCounts||{}; next.positionCounts[key]=(Number(next.positionCounts[key])||0)+1;
+    next.positionHistory=Array.isArray(next.positionHistory)?next.positionHistory:[]; next.positionHistory.push(key);
+    const gaveCheck=eng.inCheck(next.position,next.position.turn);
+    next.moveHistory=Array.isArray(next.moveHistory)?next.moveHistory:[];
+    next.moveHistory.push({side:oldPos.turn,gaveCheck,from:move.from,to:move.to,promo:move.promo||''});
+    const result=room.game_type==='chess'?G.chess.result(next.position,next.positionCounts):G.xiangqi.result(next.position,next.positionCounts,next);
+    const notation=`${move.from+1} → ${move.to+1}${move.promo?' = '+move.promo.toUpperCase():''}`;
+    const res=await call('pz_board_submit_move',{p_token:actorToken(),p_room_id:room.id,p_expected_revision:game.revision,
+      p_next_state:next,p_move:{from:move.from,to:move.to,promo:move.promo||'',side:oldPos.turn,notation,at:new Date().toISOString()},p_result:result});
+    if(res.status==='conflict'){await refresh();notify('Bàn cờ vừa được cập nhật trên thiết bị khác. Đã tải lại nước đi mới nhất.','info');return;}
+    if(res.status!=='ok')throw new Error('Nước đi chưa được lưu: '+res.status);
+    selectedRevision=-1; await refresh();
+  }
+
+  async function claimDraw(room,reason) {
+    const res=await call('pz_board_claim_draw',{p_token:actorToken(),p_room_id:room.id,p_reason:reason});
+    if(res.status==='not_claimable')notify('Chưa đủ điều kiện tuyên bố hòa theo luật này.','error');
+    else if(res.status!=='ok')notify('Không tuyên bố hòa được: '+res.status,'error');
+    await refresh();
+  }
+
+  /* ---------- Room-scoped WebRTC voice ---------- */
+  async function fetchTurnServers() {
+    if(turnCredentials&&turnExpiresAt>Date.now()+60000)return turnCredentials;
+    try {
+      if(typeof SUPABASE_URL==='undefined'||typeof SUPABASE_KEY==='undefined')return [];
+      const res=await fetch(SUPABASE_URL+'/functions/v1/pz-board-turn-credentials',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY},body:JSON.stringify({p_token:actorToken(),p_room_id:activeRoomId})});
+      if(!res.ok)return [];
+      const data=await res.json(); if(Array.isArray(data.iceServers)&&data.iceServers.length){turnCredentials=data.iceServers;turnExpiresAt=Date.now()+50*60*1000;return turnCredentials;}
+    } catch(e){console.warn('[PZ board TURN]',e);}
+    return [];
+  }
+  const baseIce=[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}];
+  function allPresence() {
+    if(!voiceChannel)return [];
+    const raw=voiceChannel.presenceState();
+    return Object.values(raw||{}).flat().filter(x=>x&&x.memberId);
+  }
+  async function ensureVoiceChannel(room) {
+    if(!room||!sb())return;
+    if(voiceChannel&&voiceRoomId===String(room.id))return;
+    await disconnectVoice();
+    voiceRoomId=String(room.id);
+    const a=auth();
+    voiceChannel=sb().channel('pz-board-voice:'+room.id,{config:{broadcast:{self:false},presence:{key:String(a.memberId)}}})
+      .on('presence',{event:'sync'},()=>{syncVoicePeers().catch(console.warn);scheduleRefresh();})
+      .on('broadcast',{event:'signal'},({payload})=>handleSignal(payload).catch(e=>console.warn('[PZ board RTC signal]',e)))
+      .subscribe(async status=>{
+        if(status==='SUBSCRIBED'&&voiceChannel){try{await voiceChannel.track({memberId:String(a.memberId),name:a.name||'Khách',mic:micOn});syncVoicePeers();}catch(e){console.warn('[PZ board presence]',e);}}
+      });
+  }
+  async function broadcastSignal(to,data) {
+    if(!voiceChannel)return;
+    await voiceChannel.send({type:'broadcast',event:'signal',payload:Object.assign({from:actorId(),to,roomId:voiceRoomId},data)});
+  }
+  function closePeer(id,notifyPeer) {
+    const peer=peers.get(id); if(!peer)return;
+    if(notifyPeer)broadcastSignal(id,{type:'bye'}).catch(()=>{});
+    try{peer.pc.close();}catch(_){}
+    peers.delete(id);
+    peer.audio?.remove();
+  }
+  function makePeer(id,name) {
+    const old=peers.get(id); if(old&&old.pc.signalingState!=='closed')return old;
+    const pc=new RTCPeerConnection({iceServers:peerIce});
+    const peer={pc,ice:[],offerSent:false,makingOffer:false,name,audio:null}; peers.set(id,peer);
+    pc.onicecandidate=e=>{if(e.candidate)broadcastSignal(id,{type:'ice',data:e.candidate.toJSON()}).catch(()=>{});};
+    pc.ontrack=e=>{
+      let audio=peer.audio;
+      if(!audio){audio=document.createElement('audio');audio.id='pzb-audio-'+String(id).replace(/[^\w-]/g,'');audio.autoplay=true;audio.playsInline=true;peer.audio=audio;}
+      audio.srcObject=e.streams[0]||new MediaStream([e.track]);$('pzb-audio-tiles')?.appendChild(audio);audio.play().catch(()=>{});
+    };
+    pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){notify('Mic chưa kết nối được với '+(name||'người trong phòng')+'. Kiểm tra TURN hoặc mạng.','error');closePeer(id,false);}};
+    return peer;
+  }
+  let peerIce=baseIce;
+  async function syncVoicePeers() {
+    if(!voiceChannel||!voiceRoomId)return;
+    const all=allPresence(), others=all.filter(x=>String(x.memberId)!==actorId());
+    const present=new Set(others.map(x=>String(x.memberId)));
+    for(const id of [...peers.keys()])if(!present.has(id))closePeer(id,false);
+    for(const remote of others) {
+      const id=String(remote.memberId);
+      // A speaker must connect to silent listeners too. If both speak, the lower ID
+      // initiates once to avoid glare; if only one speaks, that speaker initiates.
+      if(micOn && (!remote.mic || actorId()<id)) await makeOffer(id,remote.name);
+    }
+  }
+  async function makeOffer(id,name) {
+    const peer=makePeer(id,name); if(peer.offerSent||peer.makingOffer||!voiceStream)return;
+    peer.makingOffer=true;
+    try {
+      voiceStream.getAudioTracks().forEach(t=>{if(!peer.pc.getSenders().some(s=>s.track?.id===t.id))peer.pc.addTrack(t,voiceStream);});
+      await peer.pc.setLocalDescription(await peer.pc.createOffer());
+      peer.offerSent=true; await broadcastSignal(id,{type:'offer',name:auth()?.name||'Khách',data:peer.pc.localDescription.toJSON()});
+    } finally {peer.makingOffer=false;}
+  }
+  async function handleSignal(m) {
+    if(!m||m.roomId!==voiceRoomId||String(m.to)!==actorId()||String(m.from)===actorId())return;
+    // Ignore SDP/ICE from anyone who is not in the latest token-validated room roster.
+    const roster=currentRoom()?.members||[];
+    if(!roster.some(x=>String(x.member_id)===String(m.from)))return;
+    const id=String(m.from), name=m.name||'Người chơi';
+    if(m.type==='bye'){closePeer(id,false);return;}
+    let peer=peers.get(id);
+    if(m.type==='offer') {
+      peer=peer||makePeer(id,name);
+      if(peer.pc.signalingState!=='stable')return;
+      await peer.pc.setRemoteDescription(m.data);
+      if(micOn&&voiceStream)voiceStream.getAudioTracks().forEach(t=>{if(!peer.pc.getSenders().some(s=>s.track?.id===t.id))peer.pc.addTrack(t,voiceStream);});
+      for(const c of peer.ice.splice(0))await peer.pc.addIceCandidate(c);
+      await peer.pc.setLocalDescription(await peer.pc.createAnswer());
+      await broadcastSignal(id,{type:'answer',name:auth()?.name||'Khách',data:peer.pc.localDescription.toJSON()});
+    } else if(m.type==='answer'&&peer&&peer.pc.signalingState==='have-local-offer') {
+      await peer.pc.setRemoteDescription(m.data);for(const c of peer.ice.splice(0))await peer.pc.addIceCandidate(c);
+    } else if(m.type==='ice') {
+      peer=peer||makePeer(id,name); if(peer.pc.remoteDescription)await peer.pc.addIceCandidate(m.data);else peer.ice.push(m.data);
+    }
+  }
+  async function toggleMic() {
+    if(!activeRoomId)return;
+    if(micOn) {await setMic(false);return;}
+    if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return notify('Trình duyệt cần HTTPS và hỗ trợ micro/WebRTC.','error');
+    try {
+      peerIce=[...baseIce,...await fetchTurnServers()];
+      voiceStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      micOn=true;
+      const res=await call('pz_board_set_mic',{p_token:actorToken(),p_room_id:activeRoomId,p_enabled:true});
+      if(res.status!=='ok')throw new Error('Không cập nhật được trạng thái mic.');
+      const a=auth(); if(voiceChannel)await voiceChannel.track({memberId:String(a.memberId),name:a.name||'Khách',mic:true});
+      for(const id of [...peers.keys()])closePeer(id,true);
+      await refresh();await syncVoicePeers();
+    } catch(e) {
+      micOn=false;voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;
+      try{await call('pz_board_set_mic',{p_token:actorToken(),p_room_id:activeRoomId,p_enabled:false});}catch(_){}
+      notify('Không bật được mic: '+(e?.message||'cần cấp quyền micro hoặc cấu hình kết nối'),'error');
+    }
+  }
+  async function setMic(on) {
+    if(!activeRoomId)return;
+    const roomId=activeRoomId;
+    if(!on) {
+      micOn=false;
+      try{await call('pz_board_set_mic',{p_token:actorToken(),p_room_id:roomId,p_enabled:false});}catch(_){}
+      if(voiceChannel){try{const a=auth();await voiceChannel.track({memberId:String(a?.memberId||''),name:a?.name||'Khách',mic:false});}catch(_){}}
+      for(const id of [...peers.keys()])closePeer(id,true);
+      voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;
+      await syncVoicePeers();await refresh();
+    }
+  }
+  async function disconnectVoice() {
+    if(micOn&&activeRoomId)try{await call('pz_board_set_mic',{p_token:actorToken(),p_room_id:activeRoomId,p_enabled:false});}catch(_){}
+    micOn=false;
+    for(const id of [...peers.keys()])closePeer(id,true);
+    voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;
+    if(voiceChannel){try{await voiceChannel.untrack();}catch(_){}try{await sb()?.removeChannel(voiceChannel);}catch(_){}voiceChannel=null;}
+    voiceRoomId='';
+  }
+
+  async function leaveActive(opts={}) {
+    const id=activeRoomId, token=actorToken(); if(!id)return;
+    await disconnectVoice();
+    try{await call('pz_board_leave_room',{p_token:token,p_room_id:id});}catch(e){if(!opts.silent)showError(e);}
+    activeRoomId='';selectedSquare=-1;selectedRevision=-1;
+    if(host)await refresh().catch(()=>{});
+    if(!opts.silent)notify('Đã rời phòng cờ. Mic và kết nối phòng đã ngắt.','success');
+  }
+
+  // Local logout / switching views may stop media, but never sends a server-side
+  // leave command. The seat remains reserved until the explicit Rời phòng cờ action.
+  async function suspendActive() {
+    if(!activeRoomId)return;
+    await disconnectVoice();
+    activeRoomId='';selectedSquare=-1;selectedRevision=-1;
+  }
+
+  window.PZBoardRooms={mount,leaveActive,suspendActive,refresh};
+  setInterval(()=>{if(host&&host.isConnected&&activeRoomId&&auth()?.token){call('pz_board_heartbeat',{p_token:actorToken(),p_room_id:activeRoomId}).catch(()=>{});}},12000);
+  setInterval(()=>{if(host&&host.isConnected&&document.visibilityState!=='hidden')refresh().catch(()=>{});},7000);
+  // Closing/reloading a tab only drops local media. It must NOT release the
+  // board-room membership or seat; only an explicit leave action may do that.
+  window.addEventListener('pagehide',()=>{
+    if(!activeRoomId)return;
+    try{call('pz_board_set_mic',{p_token:actorToken(),p_room_id:activeRoomId,p_enabled:false}).catch(()=>{});}catch(_){}
+    try{voiceStream?.getTracks().forEach(t=>t.stop());}catch(_){}
+  });
+})();

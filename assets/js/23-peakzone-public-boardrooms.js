@@ -5,7 +5,7 @@
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const G = window.PZGames;
   const GLYPH = {
-    chess: {K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'},
+    chess: {K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟\uFE0E',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟\uFE0E'},
     xiangqi: {K:'帥',A:'仕',E:'相',H:'傌',R:'俥',C:'炮',P:'兵',k:'將',a:'士',e:'象',h:'馬',r:'車',c:'砲',p:'卒'}
   };
   const LABEL = {chess:'Cờ vua',xiangqi:'Cờ tướng'};
@@ -19,7 +19,13 @@
   const actorToken = () => String(auth()?.token || '');
   const call = async (fn,args) => {
     if (!sb()) throw new Error('Chưa kết nối Supabase.');
-    const {data,error}=await sb().rpc(fn,args); if(error)throw error;
+    // Bắt đầu ván và đi quân phải qua server kiểm tra luật.
+    const move = fn==='pz_board_submit_move';
+    const {data,error} = move || fn==='pz_board_start_game'
+      ? await sb().functions.invoke('pz-board-move',{body:{action:move?'move':'start',p_token:args.p_token,p_room_id:args.p_room_id,
+          ...(move?{p_expected_revision:args.p_expected_revision,from:args.p_move.from,to:args.p_move.to,promo:args.p_move.promo}:{})}})
+      : await sb().rpc(fn,args);
+    if(error)throw error;
     // The channel contains only a refresh signal; room contents are always re-read
     // through token-validated RPCs, never exposed in an unauthenticated broadcast.
     const mutating = ['pz_board_create_room','pz_board_join_room','pz_board_leave_room','pz_board_request_seat',
@@ -238,7 +244,7 @@
     pzlRoot?.classList.toggle('pzl-public-boardroom-focus',!!room);
     host?.classList.toggle('pzb-room-focus',!!room);
     if(room) {
-      content.innerHTML=renderRoom(room);
+      paintRoom(content,room);
     } else if(content.querySelector('#pzb-create-form')) {
       // Keep the create form mounted while polling/realtime refreshes run.
       // Replacing it on every refresh used to erase characters while the
@@ -251,6 +257,24 @@
     }
     const tiles=$('pzb-audio-tiles');
     if(tiles) for(const peer of peers.values()) if(peer.audio) tiles.appendChild(peer.audio);
+  }
+
+  // Vẽ lại phòng mà không làm gập mục đang mở hoặc mất lựa chọn của người dùng.
+  function paintRoom(content,room) {
+    const html=renderRoom(room), id=String(room.id);
+    const same=content.querySelector('.pzb-room-focus')?.dataset.roomId===id;
+    if(same && content.pzbHtml===html) return;
+    const open={}; let seat='', scroll=0;
+    if(same) {
+      for(const cls of ['pzb-room-tools','pzb-move-details']) open[cls]=!!content.querySelector('.'+cls)?.open;
+      seat=content.querySelector('#pzb-request-seat')?.value||'';
+      scroll=content.querySelector('.pzb-room-tools-body')?.scrollTop||0;
+    }
+    content.innerHTML=html; content.pzbHtml=html;
+    content.querySelector('.pzb-room-focus').dataset.roomId=id;
+    for(const cls in open) { const el=content.querySelector('.'+cls); if(el&&open[cls]) el.open=true; }
+    const select=content.querySelector('#pzb-request-seat'); if(select&&seat) select.value=seat;
+    const body=content.querySelector('.pzb-room-tools-body'); if(body) body.scrollTop=scroll;
   }
 
   function renderRoomListLive() {

@@ -9,3 +9,6 @@ verify_jwt = false
 
 [functions.pz-tournaments]
 verify_jwt = false
+
+[functions.pz-board-move]
+verify_jwt = false

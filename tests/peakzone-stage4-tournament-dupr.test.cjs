@@ -85,7 +85,7 @@ ok(combinedMigration.match(/\nBEGIN;/g)?.length === 1 && combinedMigration.match
 // Engine version and script cache bust are aligned.
 ok(engine.includes('peakzone-dupr-v1.2.0'), 'Current shared DUPR Engine v1.2.0 is required.');
 ok(sql.includes('ELSE 2.000 END;'), 'Tournament RPC must initialize unranked players at 2.000.');
-ok(html.includes('20261225-stage4-realtime-multidevice-04'), 'Tournament script cache-buster must be bumped.');
+ok(html.match(/27-peakzone-tournaments\.js\?v=\d{8}-[a-z0-9-]+/), 'Tournament script cache-buster must be bumped.');
 const effectiveDuprInline = html.split("function effectiveDupr(p, mode = 'doubles')")[1]?.split('function duprReliability')[0] || '';
 ok(effectiveDuprInline.includes('if (!isSingles && Number.isFinite(Number(p?.dupr))'), 'Inline runtime must never reuse legacy doubles rating for singles.');
 

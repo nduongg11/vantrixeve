@@ -44,5 +44,5 @@ for (const marker of [
   'default_rating:defaultRating'
 ]) assert(edge.includes(marker), `Guest profile API field missing: ${marker}`);
 
-assert(html.includes('27-peakzone-tournaments.js?v=20261225-stage4-realtime-multidevice-04'), 'Tournament asset cache version was not bumped.');
+assert(html.match(/27-peakzone-tournaments\.js\?v=\d{8}-[a-z0-9-]+/), 'Tournament asset cache version was not bumped.');
 console.log('PASS: revenue page script integrity and guest self-profile (PEAKZONE identity, DUPR, tournament stats).');

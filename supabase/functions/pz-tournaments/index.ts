@@ -452,6 +452,23 @@ async function handle(req:Request):Promise<Response>{
       await db.from('pz_tournament_categories').update({group_count:count,advancers_per_group:adv,seeded_by_dupr:!!(input.seeded_by_dupr??cat.seeded_by_dupr),bracket_locked:false}).eq('id',categoryId);
       return json(req,{ok:true,groups:groups.length,teams:regs.length,advancers:count*adv});
     }
+    if(action==='prepare_manual_groups'){
+      if(!owner)return json(req,{error:'Chỉ chủ sân mới được tạo khung bảng thủ công.'},403);
+      const categoryId=String(input.category_id||'');
+      if(!uuidRe.test(categoryId))return json(req,{error:'Mã nội dung không hợp lệ.'},400);
+      if(!await ensureCategoryCourt(db,categoryId,court))return json(req,{error:'Không tìm thấy nội dung.'},404);
+      const groupCount=Number(input.group_count??4),advancers=Number(input.advancers_per_group??2);
+      if(!Number.isInteger(groupCount)||groupCount<1||groupCount>64||!Number.isInteger(advancers)||advancers<1||advancers>32){
+        return json(req,{error:'Số bảng hoặc số đội đi tiếp mỗi bảng không hợp lệ.'},400);
+      }
+      const {data,error}=await db.rpc('pz_admin_prepare_manual_tournament_groups',{
+        p_category_id:categoryId,
+        p_group_count:groupCount,
+        p_advancers_per_group:advancers
+      });
+      if(error)throw error;
+      return json(req,{ok:true,...(data&&typeof data==='object'?data:{})});
+    }
     if(action==='save_group_assignments'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới được chỉnh sửa danh sách bảng.'},403);
       const categoryId=String(input.category_id||'');

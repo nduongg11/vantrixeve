@@ -27,7 +27,11 @@ assert.match(tournamentUi, /pz_tournament_summaries.*pz_tournament_gallery/, 'Re
 assert.match(tournamentUi, /data-pzt-poster-category/, 'poster can be generated per tournament content');
 assert.match(tournamentUi, /data-pzt-poster-download/, 'poster preview can be downloaded as PNG');
 assert.match(tournamentUi, /data-pzt-poster-publish/, 'poster can be published after preview');
-assert.match(tournamentUi, /DUPR snapshot:/, 'poster includes stored DUPR snapshot');
+assert.match(tournamentUi, /DUPR SNAPSHOT:/i, 'poster includes stored DUPR snapshot');
+assert.match(tournamentUi, /vantri-poster-court-background\.webp/, 'poster uses a clean court photo rather than the flattened sample');
+assert.match(tournamentUi, /uniqueTournamentIds/, 'poster frame varies by tournament');
+assert.match(tournamentUi, /frameVariant===1[\s\S]*frameVariant===2/, 'poster has three distinct frame geometries');
+assert.doesNotMatch(tournamentUi, /vantri-results-template\.webp/, 'poster does not render the flattened reference artwork');
 assert.match(communityEdge, /'https:\/\/vantrixeve\.netlify\.app'/, 'CORS allow-list contains active Netlify origin');
 assert.match(communityEdge, /probe\('pz_call_push_invites','call_id'\)/, 'community health check uses the actual call_id column');
 assert.match(index, /<div class="inline-flex items-center justify-center gap-3 mb-3" aria-label="Pickleball Vân Trì">\s*<img/, 'login header places logo alongside the white/turquoise title');

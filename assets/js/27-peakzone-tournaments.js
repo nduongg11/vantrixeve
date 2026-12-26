@@ -506,7 +506,12 @@
     return (items || []).filter(item => {
       const caption=String(item?.caption||'').trim();
       const kind=String(item?.kind||'').toLowerCase();
-      return kind!=='poster' && !/^(poster|ảnh poster|poster kết quả)(?:\s*[·•:-]|$)/i.test(caption);
+      const mediaPath=String(item?.media_path||item?.path||item?.url||'').split('?')[0];
+      const legacyPosterName=`${caption} ${mediaPath}`;
+      const isLegacyPoster=/^(poster|ảnh poster|poster kết quả)(?:\s*[·•:-]|$)/i.test(caption)
+        || /(?:^|[\\/_. -])poster(?:[\\/_. -]|$)/i.test(legacyPosterName)
+        || /poster[-_ ]?(?:ketqua|result|tongket)/i.test(legacyPosterName);
+      return kind!=='poster' && !isLegacyPoster;
     });
   }
   function summaryMarkup(detail, hideSavedPoster=false) {
@@ -518,7 +523,7 @@
     return `<div class="pzt-card"><h3 class="font-extrabold">🏆 Tổng kết giải</h3>${(s.categories||[]).map(c=>`<div class="mt-3"><b>${esc(c.label)}</b><p class="text-lime-200">🥇 ${esc(teamName(c.champion))}</p><p>🥈 ${esc(teamName(c.runner_up))}</p><p class="pzt-muted">Chung kết: ${c.final_score?.a??'—'} : ${c.final_score?.b??'—'}</p></div>`).join('')}${poster}</div>`;
   }
   async function openDetail(id, tab='overview') {
-    currentId=id;activePublicTab=tab;setBody('<div class="pzt-empty">Đang tải chi tiết...</div>');
+    clearPosterPreviewForSwitch(id);currentId=id;activePublicTab=tab;setBody('<div class="pzt-empty">Đang tải chi tiết...</div>');
     try {
       const requests=[api('detail',{tournament_id:id})];
       if(!ownerMode())requests.push(api('partner_options'));
@@ -567,7 +572,7 @@
       else if(!el.querySelector('[data-pzt-list-error]')) el.insertAdjacentHTML('afterbegin',notice);
     }
   }
-  async function showAdminDetail(id) { currentId=id;activeAdminTab='overview';try{const res=await api('detail',{tournament_id:id});current=res.detail;activePublicTab='overview';renderAdminDetail();}catch(e){say(e.message,'error');} }
+  async function showAdminDetail(id) { clearPosterPreviewForSwitch(id);currentId=id;activeAdminTab='overview';try{const res=await api('detail',{tournament_id:id});current=res.detail;activePublicTab='overview';renderAdminDetail();}catch(e){say(e.message,'error');} }
   function renderAdminDetail() {
     const el=$('pztAdminDetail');if(!el||!current)return;
     const d=current,t=d.tournament;
@@ -620,141 +625,222 @@
     });
   }
   let pendingPoster=null;
+  function clearPosterPreviewForSwitch(nextTournamentId) {
+    if(String(currentId||'')===String(nextTournamentId||''))return;
+    if(pendingPoster?.url)URL.revokeObjectURL(pendingPoster.url);
+    pendingPoster=null;
+    const preview=$('pztPosterPreview');
+    if(preview){preview.innerHTML='';preview.classList.add('pzt-hide');}
+  }
   async function makePoster(categoryId) {
-    if(!current?.summary?.summary)throw new Error('Hãy kết thúc giải và tạo dữ liệu tổng kết trước.');
+    if(!current?.summary?.summary) throw new Error('Hãy kết thúc giải và tạo dữ liệu tổng kết trước.');
     const summaryCategories=current.summary.summary.categories||[];
     const category=summaryCategories.find(c=>String(c.category_id)===String(categoryId));
-    if(!category)throw new Error('Hãy chọn một nội dung thi đấu đã có kết quả chính thức.');
-    if(!category.champion||!category.runner_up)throw new Error('Nội dung này chưa có đủ Vô địch và Á quân.');
+    if(!category) throw new Error('Hãy chọn một nội dung thi đấu đã có kết quả chính thức.');
+    if(!category.champion||!category.runner_up) throw new Error('Nội dung này chưa có đủ Vô địch và Á quân.');
 
-    // Use the exact Vân Trì result-poster artwork supplied by the owner as the template.
-    // Dynamic event/result text is masked and redrawn so old sample names/scores never leak.
+    // The supplied image is a visual reference only. Never draw the flattened sample
+    // poster: it contains baked-in title, names, initials and score which caused ghosts.
+    // Build every pixel from clean court photography + editable vector/text layers.
     const width=1122,height=1402,canvas=document.createElement('canvas');
     canvas.width=width;canvas.height=height;
-    const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Trình duyệt không hỗ trợ tạo poster.');
-    const template=await posterImage(new URL('/assets/images/vantri-results-template.webp',location.origin).href);
-    if(!template)throw new Error('Không tải được mẫu poster Vân Trì. Kiểm tra tệp assets/images/vantri-results-template.webp.');
-    ctx.drawImage(template,0,0,width,height);
+    const ctx=canvas.getContext('2d');
+    if(!ctx) throw new Error('Trình duyệt không hỗ trợ tạo poster.');
+    const [courtPhoto,logo]=await Promise.all([
+      posterImage(new URL('/assets/images/vantri-poster-court-background.webp',location.origin).href),
+      posterImage(new URL('/assets/icons/peakzone-v3-transparent-192.png',location.origin).href)
+    ]);
+    if(!courtPhoto) throw new Error('Không tải được ảnh nền sân Vân Trì. Kiểm tra assets/images/vantri-poster-court-background.webp.');
+    if(!logo) throw new Error('Không tải được logo Vân Trì. Kiểm tra assets/icons/peakzone-v3-transparent-192.png.');
 
-    const rounded=(x,y,w,h,r,color)=>{
+    const roundPath=(x,y,w,h,r)=>{
       ctx.beginPath();
-      if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);
-      ctx.fillStyle=color;ctx.fill();
+      if(ctx.roundRect) ctx.roundRect(x,y,w,h,r);
+      else { ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath(); }
     };
-    const fitText=(value,x,y,maxWidth,maxSize,minSize,weight,color,italic=false)=>{
+    const fillRound=(x,y,w,h,r,fill)=>{roundPath(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();};
+    const strokeRound=(x,y,w,h,r,color,line=3)=>{roundPath(x,y,w,h,r);ctx.strokeStyle=color;ctx.lineWidth=line;ctx.stroke();};
+    const fitText=(value,x,y,maxWidth,maxSize,minSize,weight,color,align='left',family='Arial')=>{
       const text=String(value??'').replace(/\s+/g,' ').trim()||'—';
-      let size=maxSize;
-      const makeFont=()=>`${italic?'italic ':''}${weight} ${size}px Arial`;
-      ctx.font=makeFont();
-      while(ctx.measureText(text).width>maxWidth&&size>minSize){size-=2;ctx.font=makeFont();}
-      let visible=text;
-      while(ctx.measureText(visible).width>maxWidth&&visible.length>2){visible=visible.slice(0,-2)+'…';}
-      ctx.fillStyle=color;ctx.textAlign='left';ctx.fillText(visible,x,y);ctx.textAlign='left';
+      let size=maxSize;ctx.textAlign=align;ctx.textBaseline='alphabetic';
+      while(size>minSize){ctx.font=`${weight} ${size}px ${family}`;if(ctx.measureText(text).width<=maxWidth)break;size-=2;}
+      ctx.font=`${weight} ${size}px ${family}`;ctx.fillStyle=color;
+      let out=text;
+      while(ctx.measureText(out).width>maxWidth&&out.length>2)out=out.slice(0,-2)+'…';
+      ctx.fillText(out,x,y);ctx.textAlign='left';
+      return size;
     };
-    const teamDisplayName=team=>{
-      const one=team?.player_one?.display_name||team?.manual_player_one_name||'';
-      const two=team?.player_two?.display_name||team?.manual_player_two_name||'';
-      return [one,two].filter(Boolean).join(' / ')||team?.team_name||'Chưa xác định';
+    const wrapLines=(value,maxWidth,font,maxLines=2)=>{
+      const words=String(value??'').trim().split(/\s+/).filter(Boolean);const lines=[];let line='';
+      ctx.font=font;
+      for(const word of words){const next=line?`${line} ${word}`:word;if(line&&ctx.measureText(next).width>maxWidth){lines.push(line);line=word;}else line=next;}
+      if(line)lines.push(line);
+      if(lines.length>maxLines){const kept=lines.slice(0,maxLines);let tail=lines.slice(maxLines-1).join(' ');while(ctx.measureText(tail+'…').width>maxWidth&&tail.length>3)tail=tail.slice(0,-2);kept[maxLines-1]=tail+'…';return kept;}
+      return lines;
     };
-    const teamRating=team=>{
-      const snap=team?.dupr_snapshot||{};
-      const values=[snap.player_one?.selected,snap.player_two?.selected]
-        .filter(v=>v!==null&&v!==undefined&&v!=='')
-        .map(v=>Number(v)).filter(Number.isFinite).map(v=>v.toFixed(2));
-      return values.length?values.join(' / '):'—';
-    };
+    const gradient=(x1,y1,x2,y2,stops)=>{const g=ctx.createLinearGradient(x1,y1,x2,y2);for(const [p,c] of stops)g.addColorStop(p,c);return g;};
+    const textShadow=()=>{ctx.shadowColor='rgba(0,0,0,.32)';ctx.shadowBlur=8;ctx.shadowOffsetY=2;};
+    const clearShadow=()=>{ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;};
+
+    // Background: clean court image is used only as photography, never as a pre-printed poster.
+    ctx.fillStyle='#071a31';ctx.fillRect(0,0,width,height);
+    ctx.drawImage(courtPhoto,620,0,502,450);
+    ctx.fillStyle=gradient(0,0,1122,0,[[0,'#071a31'],[.48,'rgba(7,26,49,.98)'],[.78,'rgba(7,26,49,.28)'],[1,'rgba(7,26,49,.12)']]);
+    ctx.fillRect(0,0,width,450);
+    ctx.fillStyle=gradient(0,330,0,620,[[0,'rgba(7,26,49,0)'],[1,'#0b294b']]);ctx.fillRect(0,330,width,300);
+    ctx.fillStyle=gradient(0,610,1122,1402,[[0,'#0b2a4c'],[.55,'#123b68'],[1,'#071a31']]);ctx.fillRect(0,610,width,792);
+    // Decorative yellow/cyan court lines.
+    ctx.save();ctx.globalAlpha=.32;ctx.strokeStyle='#48b8d4';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(0,1250);ctx.lineTo(1122,1035);ctx.moveTo(0,1320);ctx.lineTo(1122,1105);ctx.stroke();ctx.restore();
+    ctx.fillStyle='#f2c33c';ctx.fillRect(0,0,250,14);ctx.fillRect(0,14,14,105);
+
+    // Brand lockup.
+    ctx.drawImage(logo,48,38,166,166);
+    ctx.fillStyle='#c9d9ef';ctx.font='700 25px Arial';ctx.fillText('SÂN PICKLEBALL',242,91);
+    fitText('VÂN TRÌ',240,158,810,72,48,900,'#85b9ff');
+    ctx.fillStyle='#9eb7d4';ctx.font='600 18px Arial';ctx.fillText('PICKLEBALL · KẾT NỐI ĐAM MÊ',244,194);
+
+    // Tournament title adapts to short and long names.
+    const title=String(current.tournament?.name||'GIẢI ĐẤU PICKLEBALL').trim();
+    let titleSize=76,titleFont=`900 ${titleSize}px Arial`,titleLines=wrapLines(title,990,titleFont,2);
+    while(titleLines.length>1&&titleSize>48){titleSize-=2;titleFont=`900 ${titleSize}px Arial`;titleLines=wrapLines(title,990,titleFont,2);}
+    ctx.font=titleFont;ctx.fillStyle='#ffffff';textShadow();
+    const titleStart=titleLines.length>1?272:318;
+    titleLines.forEach((line,i)=>ctx.fillText(line,62,titleStart+i*(titleSize+5)));
+    clearShadow();
+    ctx.strokeStyle='#f3c328';ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();
+    ctx.moveTo(64,Math.min(357,titleStart+titleLines.length*(titleSize+2)-2));
+    ctx.quadraticCurveTo(300,Math.min(378,titleStart+titleLines.length*(titleSize+2)+18),690,Math.min(355,titleStart+titleLines.length*(titleSize+2)-5));ctx.stroke();
+
+    // Date / venue strip. Every label is generated from the selected tournament record.
+    fillRound(60,380,1002,56,18,'rgba(224,239,255,.96)');
+    ctx.fillStyle='#163a62';ctx.font='900 26px Arial';ctx.fillText('▦',80,417);
+    fitText(date(current.tournament?.starts_at),123,417,235,27,19,850,'#102d52');
+    ctx.beginPath();ctx.arc(384,408,11,0,Math.PI*2);ctx.fillStyle='#173c65';ctx.fill();
+    ctx.beginPath();ctx.arc(384,404,4,0,Math.PI*2);ctx.fillStyle='#dcecff';ctx.fill();
+    fitText(current.tournament?.venue||'Sân Pickleball Vân Trì',410,417,620,26,17,800,'#102d52');
+
+    // Official-result badge.
+    fillRound(62,458,468,62,31,'#09294e');strokeRound(62,458,468,62,31,'#f4c431',3);
+    ctx.beginPath();ctx.arc(101,489,20,0,Math.PI*2);ctx.fillStyle='#ffce32';ctx.fill();
+    ctx.strokeStyle='#08264b';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(91,489);ctx.lineTo(98,496);ctx.lineTo(112,479);ctx.stroke();
+    fitText('KẾT QUẢ CHÍNH THỨC',139,499,365,29,21,900,'#ffffff');
+
+    // Category banner adapts to each selected category; the frame style is deterministic
+    // per tournament + category, so different competitions do not reuse an identical card frame.
+    const seedText=`${current.tournament?.id||currentId}|${categoryId}|${category.code||category.label||''}`;
+    const seed=[...seedText].reduce((n,ch)=>(n*31+ch.charCodeAt(0))>>>0,7);
+    const knownTournaments=[...(adminListCache||[]),...(publicListCache||[])];
+    const uniqueTournamentIds=[...new Set(knownTournaments.map(t=>String(t.id)))];
+    const tournamentIndex=uniqueTournamentIds.indexOf(String(current.tournament?.id||currentId));
+    const categoryIndex=(current.categories||[]).findIndex(c=>String(c.id)===String(categoryId));
+    // In the visible tournament list, the first three events receive three distinct
+    // frame geometries. Category index also varies frames inside one event.
+    const frameVariant=((tournamentIndex>=0?tournamentIndex:seed)+(categoryIndex>=0?categoryIndex:0))%3;
+    const accents=['#f4c532','#63d4de','#9cbcff'];
+    const accent=accents[frameVariant];
+    const categoryLabel=String(category.label||category.code||'NỘI DUNG THI ĐẤU').toLocaleUpperCase('vi-VN');
+    ctx.save();
+    if(frameVariant===1){ctx.beginPath();ctx.moveTo(60,540);ctx.lineTo(1030,540);ctx.lineTo(1062,604);ctx.lineTo(88,604);ctx.closePath();}
+    else {roundPath(60,540,1002,64,18);}
+    ctx.fillStyle=gradient(60,540,1062,604,[[0,'#f9cf39'],[1,'#dba51d']]);ctx.fill();ctx.restore();
+    // Trophy pictogram.
+    ctx.save();ctx.translate(111,550);ctx.fillStyle='#0a2b51';ctx.strokeStyle='#0a2b51';ctx.lineWidth=8;
+    ctx.beginPath();ctx.moveTo(20,8);ctx.lineTo(86,8);ctx.lineTo(80,49);ctx.quadraticCurveTo(53,83,26,49);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(20,17);ctx.bezierCurveTo(-12,6,-8,54,27,55);ctx.moveTo(86,17);ctx.bezierCurveTo(118,6,114,54,79,55);ctx.stroke();
+    ctx.fillRect(49,66,10,18);ctx.fillRect(32,83,44,8);
+    ctx.restore();
+    fitText(categoryLabel,250,587,760,43,24,950,'#09254a');
+    // Variant identity mark.
+    ctx.fillStyle='#0b2b50';ctx.globalAlpha=.18;ctx.fillRect(1010,548,7,48);ctx.globalAlpha=1;
+    ctx.fillStyle=accent;ctx.fillRect(1030,548,8,48);
+
     const teamPlayers=team=>{
-      const one=String(team?.player_one?.display_name||team?.manual_player_one_name||team?.team_name||'').trim();
+      const one=String(team?.player_one?.display_name||team?.manual_player_one_name||team?.team_name||team?.name||'').trim();
       const two=String(team?.player_two?.display_name||team?.manual_player_two_name||'').trim();
       return [one,two].filter(Boolean);
     };
-    const sameText=(a,b)=>String(a??'').normalize('NFC').replace(/\s+/g,' ').trim().toLocaleLowerCase('vi-VN')===String(b??'').normalize('NFC').replace(/\s+/g,' ').trim().toLocaleLowerCase('vi-VN');
-    const drawCardDetails=(team,top,isChampion)=>{
-      const names=teamPlayers(team);
-      const display=teamDisplayName(team);
-      const rating=teamRating(team);
-      // The source artwork already contains sample names, sample DUPR text and initials.
-      // Repaint the complete inner panel opaquely so none of those sample glyphs can bleed through.
-      const grad=ctx.createLinearGradient(405,top+16,856,top+198);
-      if(isChampion){
-        grad.addColorStop(0,'#174c83');
-        grad.addColorStop(.55,'#0b376b');
-        grad.addColorStop(1,'#08264f');
-      }else{
-        grad.addColorStop(0,'#294d79');
-        grad.addColorStop(.55,'#153b68');
-        grad.addColorStop(1,'#102e57');
-      }
+    const teamDisplayName=team=>teamPlayers(team).join(' / ')||String(team?.team_name||team?.name||'Chưa xác định');
+    const teamRating=team=>{
+      const snap=team?.dupr_snapshot||{};
+      const values=[snap.player_one?.selected,snap.player_two?.selected]
+        .filter(v=>v!==null&&v!==undefined&&v!=='').map(Number).filter(Number.isFinite).map(v=>v.toFixed(2));
+      return values.length?values.join(' / '):'—';
+    };
+    const initialsFor=team=>{
+      const names=teamPlayers(team);const letters=names.map(n=>Array.from(n.trim())[0]||'');
+      return (letters.join('')||Array.from(teamDisplayName(team).trim())[0]||'?').toLocaleUpperCase('vi-VN').slice(0,2);
+    };
+    const drawTrophy=(x,y,metal)=>{
+      const g=gradient(x,y,x+90,y+112,metal==='gold'?[[0,'#fff0a2'],[.45,'#f1bd32'],[1,'#a86b0b']]:[[0,'#ffffff'],[.48,'#c8d5e7'],[1,'#71839b']]);
+      ctx.save();ctx.translate(x,y);ctx.fillStyle=g;ctx.strokeStyle=metal==='gold'?'#fff0a2':'#eef5ff';ctx.lineWidth=6;
+      ctx.beginPath();ctx.moveTo(24,8);ctx.lineTo(76,8);ctx.lineTo(70,45);ctx.quadraticCurveTo(50,72,30,45);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.arc(19,30,18,-Math.PI/2,Math.PI/2);ctx.stroke();ctx.beginPath();ctx.arc(81,30,18,Math.PI/2,Math.PI*1.5);ctx.stroke();
+      ctx.fillRect(44,69,12,17);ctx.fillRect(28,88,44,8);ctx.restore();
+    };
+    const drawCard=(team,y,isChampion)=>{
+      const x=42,w=1038,h=232,metal=isChampion?'gold':'silver';
+      const border=isChampion?'#f7cb48':'#c4d5e9';
+      const base=gradient(x,y,x+w,y+h,isChampion?[[0,'#173f70'],[.5,'#0b2c54'],[1,'#071d3a']]:[[0,'#244a78'],[.5,'#12345e'],[1,'#0a2344']]);
+      // Different generated frame geometry for separate tournament/category posters.
+      ctx.save();ctx.shadowColor='rgba(0,0,0,.42)';ctx.shadowBlur=20;ctx.shadowOffsetY=8;
+      if(frameVariant===1){ctx.beginPath();ctx.moveTo(x+28,y);ctx.lineTo(x+w-44,y);ctx.lineTo(x+w,y+30);ctx.lineTo(x+w-22,y+h);ctx.lineTo(x+18,y+h);ctx.lineTo(x,y+h-28);ctx.closePath();}
+      else if(frameVariant===2){ctx.beginPath();ctx.moveTo(x+26,y);ctx.lineTo(x+w-26,y);ctx.quadraticCurveTo(x+w,y,x+w,y+28);ctx.lineTo(x+w,y+h-28);ctx.quadraticCurveTo(x+w,y+h,x+w-26,y+h);ctx.lineTo(x+26,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-28);ctx.lineTo(x,y+28);ctx.quadraticCurveTo(x,y,x+26,y);ctx.closePath();}
+      else roundPath(x,y,w,h,34);
+      ctx.fillStyle=base;ctx.fill();ctx.restore();
       ctx.save();
-      ctx.fillStyle=grad;
-      ctx.fillRect(407,top+17,451,181);
+      if(frameVariant===0){strokeRound(x+2,y+2,w-4,h-4,32,border,6);strokeRound(x+12,y+12,w-24,h-24,26,'rgba(255,255,255,.24)',2);}
+      else if(frameVariant===1){ctx.beginPath();ctx.moveTo(x+28,y+4);ctx.lineTo(x+w-46,y+4);ctx.lineTo(x+w-5,y+31);ctx.lineTo(x+w-26,y+h-5);ctx.lineTo(x+20,y+h-5);ctx.lineTo(x+5,y+h-30);ctx.closePath();ctx.strokeStyle=border;ctx.lineWidth=6;ctx.stroke();ctx.fillStyle=border;ctx.fillRect(x+24,y+15,8,42);}
+      else {strokeRound(x+3,y+3,w-6,h-6,30,border,5);strokeRound(x+15,y+15,w-30,h-30,23,'rgba(255,255,255,.28)',2);ctx.fillStyle=border;ctx.fillRect(x+20,y+25,7,h-50);}
       ctx.restore();
+      // Subtle top accent slash varies per poster frame.
+      ctx.save();ctx.strokeStyle=accent;ctx.lineWidth=7;ctx.globalAlpha=.88;ctx.beginPath();
+      if(frameVariant===1){ctx.moveTo(x+w-215,y+20);ctx.lineTo(x+w-165,y+20);ctx.moveTo(x+w-145,y+20);ctx.lineTo(x+w-95,y+20);}
+      else {ctx.moveTo(x+w-205,y+24);ctx.lineTo(x+w-155,y+24);ctx.moveTo(x+w-130,y+24);ctx.lineTo(x+w-80,y+24);}
+      ctx.stroke();ctx.restore();
 
-      const first=names[0]||display||'Chưa xác định';
-      const second=names.length>1?names[1]:'';
-      if(second){
-        fitText(first,440,top+76,390,43,23,900,'#ffffff');
-        fitText(second,442,top+116,386,29,19,800,'#f1f6ff');
+      drawTrophy(x+78,y+39,metal);
+      // Ribbon and award label.
+      fillRound(x+52,y+145,190,54,12,isChampion?'#f2c13a':'#ccd8e8');
+      ctx.fillStyle=isChampion?'#17365e':'#223b5e';ctx.font='900 24px Arial';ctx.textAlign='center';ctx.fillText(isChampion?'VÔ ĐỊCH':'Á QUÂN',x+147,y+180);ctx.textAlign='left';
+      // Dynamic player name(s), with line wrapping for doubles and long names.
+      const names=teamPlayers(team);const display=teamDisplayName(team);
+      if(names.length>1){
+        fitText(names[0],x+300,y+83,555,43,22,900,'#ffffff');
+        fitText(names[1],x+300,y+128,555,37,20,850,'#e7f0fc');
       }else{
-        fitText(first,440,top+96,390,46,24,900,'#ffffff');
+        const full=display;let size=48;
+        while(size>27){ctx.font=`900 ${size}px Arial`;if(ctx.measureText(full).width<=555)break;size-=2;}
+        fitText(full,x+300,y+105,555,size,27,900,'#ffffff');
       }
-
-      const pillY=top+143;
-      rounded(438,pillY,302,39,20,isChampion?'#09264d':'#102c53');
-      ctx.strokeStyle='#f2c329';ctx.lineWidth=3;
-      ctx.beginPath();ctx.roundRect?ctx.roundRect(438,pillY,302,39,20):ctx.rect(438,pillY,302,39);ctx.stroke();
-      ctx.font='800 19px Arial';ctx.fillStyle='#ffd34e';ctx.textAlign='center';
-      const ratingText=`DUPR snapshot: ${rating}`;
-      let ratingFont=19;ctx.font=`800 ${ratingFont}px Arial`;
-      while(ctx.measureText(ratingText).width>278&&ratingFont>14){ratingFont--;ctx.font=`800 ${ratingFont}px Arial`;}
-      ctx.fillText(ratingText,589,pillY+26);ctx.textAlign='left';
-
-      // Fully cover the old sample initial while preserving the metallic medallion ring.
-      const cx=958,cy=top+78;
-      const medal=ctx.createRadialGradient(cx-10,cy-12,5,cx,cy,51);
-      medal.addColorStop(0,isChampion?'#28619a':'#4775a7');
-      medal.addColorStop(1,isChampion?'#123c70':'#244a78');
-      ctx.beginPath();ctx.arc(cx,cy,49,0,Math.PI*2);ctx.fillStyle=medal;ctx.fill();
-      const initials=names.length>1
-        ? names.slice(0,2).map(n=>Array.from(n.trim())[0]||'').join('').toLocaleUpperCase('vi-VN')
-        : Array.from((first.trim().split(/\s+/).pop()||'?'))[0].toLocaleUpperCase('vi-VN');
-      ctx.font=`900 ${initials.length>1?40:51}px Arial`;ctx.fillStyle='#fff8dc';ctx.textAlign='center';
-      ctx.fillText(initials||'?',cx,cy+(initials.length>1?14:18));ctx.textAlign='left';
+      // Snapshot is part of the selected team, not a fixed sample value.
+      const ratingText=`DUPR SNAPSHOT: ${teamRating(team)}`;
+      fillRound(x+296,y+163,555,43,22,'#082447');strokeRound(x+296,y+163,555,43,22,border,3);
+      fitText(ratingText,x+573,y+192,520,21,15,900,'#ffd45a','center');
+      // Initial medallion is drawn from this team's actual player names.
+      const cx=x+936,cy=y+112,r=57;const med=ctx.createRadialGradient(cx-15,cy-18,4,cx,cy,r);
+      med.addColorStop(0,isChampion?'#3f78b0':'#8b9eb9');med.addColorStop(1,isChampion?'#123a69':'#304f77');
+      ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=med;ctx.fill();ctx.strokeStyle=border;ctx.lineWidth=7;ctx.stroke();
+      const initials=initialsFor(team);ctx.font=`900 ${initials.length>1?38:48}px Arial`;ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(initials,cx,cy+16);ctx.textAlign='left';
+      // Small crown on the champion medallion.
+      if(isChampion){ctx.fillStyle='#f7cb48';ctx.beginPath();ctx.moveTo(cx-42,cy-r-8);ctx.lineTo(cx-32,cy-r-34);ctx.lineTo(cx-8,cy-r-17);ctx.lineTo(cx+7,cy-r-42);ctx.lineTo(cx+23,cy-r-17);ctx.lineTo(cx+42,cy-r-30);ctx.lineTo(cx+38,cy-r+1);ctx.closePath();ctx.fill();}
     };
 
-    // Tournament title: an opaque cover is required because the supplied base artwork
-    // contains the literal sample title "Test". A translucent layer creates ghosted text.
-    const titleBg=ctx.createLinearGradient(52,228,52,345);
-    titleBg.addColorStop(0,'#e5f0ff');titleBg.addColorStop(1,'#c9e0fa');
-    ctx.save();ctx.shadowColor='rgba(197,219,246,.75)';ctx.shadowBlur=10;
-    ctx.fillStyle=titleBg;ctx.fillRect(57,231,458,108);ctx.restore();
-    fitText(current.tournament?.name||'Giải đấu Pickleball',69,333,450,116,42,900,'#071e48',true);
-    ctx.strokeStyle='#f3bb18';ctx.lineWidth=9;ctx.lineCap='round';ctx.beginPath();
-    ctx.moveTo(61,354);ctx.quadraticCurveTo(257,380,478,348);ctx.stroke();
+    drawCard(category.champion,624,true);
+    drawCard(category.runner_up,876,false);
 
-    // Date/venue strip is fully opaque to remove the sample date and venue from the template.
-    const dateBg=ctx.createLinearGradient(60,374,60,423);
-    dateBg.addColorStop(0,'#d7e8f9');dateBg.addColorStop(1,'#c4dcf4');
-    ctx.fillStyle=dateBg;ctx.fillRect(60,374,670,48);
-    ctx.fillStyle='#102b55';ctx.font='900 25px Arial';ctx.fillText('▦',70,408);
-    fitText(date(current.tournament?.starts_at),111,408,190,27,20,800,'#102b55');
-    ctx.beginPath();ctx.arc(323,398,12,0,Math.PI*2);ctx.fillStyle='#102b55';ctx.fill();
-    ctx.beginPath();ctx.arc(323,394,4,0,Math.PI*2);ctx.fillStyle='#d9eaff';ctx.fill();
-    fitText(current.tournament?.venue||'Sân Pickleball Vân Trì',347,408,365,26,18,800,'#102b55');
+    // Final score panel.
+    const scoreA=category.final_score?.a??'—',scoreB=category.final_score?.b??'—';
+    fillRound(155,1140,812,92,34,'#09294e');strokeRound(155,1140,812,92,34,accent,4);
+    // Tiny score bars emblem.
+    ctx.fillStyle='#f3c53d';ctx.fillRect(196,1190,12,22);ctx.fillRect(216,1176,12,36);ctx.fillRect(236,1162,12,50);
+    fitText('CHUNG KẾT',280,1198,220,28,20,900,'#ffffff');
+    fitText(`${scoreA}  –  ${scoreB}`,590,1205,320,52,42,950,'#ffd24b','center');
 
-    // The category banner also contains a baked-in sample label; replace it completely.
-    ctx.fillStyle='#f5c21c';ctx.fillRect(171,535,320,58);
-    fitText(String(category.label||'NỘI DUNG').toLocaleUpperCase('vi-VN'),188,579,300,48,27,900,'#08234f',true);
-
-    // Replace champion/runner-up sample text, DUPR and medallion initials in-place.
-    drawCardDetails(category.champion,628,true);
-    drawCardDetails(category.runner_up,867,false);
-
-    // The source artwork contains a baked-in final score. Use an opaque inner lozenge
-    // so neither the old score nor its anti-aliased edges remain visible.
-    rounded(153,1110,385,78,30,'#082650');
-    fitText('Chung kết:',166,1161,170,34,25,800,'#ffffff');
-    fitText(`${category.final_score?.a??'—'}  –  ${category.final_score?.b??'—'}`,342,1165,180,43,30,900,'#f9c832');
+    // Venue slogan / footer.
+    ctx.fillStyle='#cde2f8';ctx.font='italic 700 31px Georgia';ctx.fillText('Pickleball Vân Trì',65,1310);
+    ctx.fillStyle='#f2c33d';ctx.font='italic 700 27px Georgia';ctx.fillText('Kết nối đam mê!',65,1350);
+    ctx.fillStyle='#8ca9c8';ctx.font='600 15px Arial';ctx.textAlign='right';ctx.fillText('PEAKZONE · KẾT QUẢ ĐÃ XÁC NHẬN',1060,1360);ctx.textAlign='left';
 
     return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Không tạo được ảnh poster.')),'image/png',.96));
   }
@@ -768,8 +854,8 @@
     pendingPoster={blob,url,categoryId,categoryLabel,tournamentId:currentId};
     document.querySelectorAll('#pztAdminDetail img.pzt-summary-poster').forEach(img=>img.remove());
     preview.classList.remove('pzt-hide');
-    preview.innerHTML=`<div class="pzt-row"><b>Xem trước poster · ${esc(categoryLabel)}</b><span class="pzt-chip">PNG · 1122 × 1402 · 1 poster hiện tại</span></div><img class="pzt-poster mt-2" src="${url}" alt="Poster ${esc(current.tournament?.name||'giải đấu')} · ${esc(categoryLabel)}"><div class="pzt-match-actions mt-3"><button type="button" class="pzt-btn alt" data-pzt-poster-download>Tải PNG</button><button type="button" class="pzt-btn" data-pzt-poster-publish>Công bố poster</button></div>`;
-    say('Đã tạo poster theo mẫu Vân Trì. Kiểm tra thông tin trước khi công bố.','success');
+    preview.innerHTML=`<div class="pzt-row"><b>Xem trước · ${esc(current.tournament?.name||'Giải đấu')} · ${esc(categoryLabel)}</b><span class="pzt-chip">01 poster đang chọn</span></div><img class="pzt-poster mt-2" src="${url}" alt="Poster ${esc(current.tournament?.name||'giải đấu')} · ${esc(categoryLabel)}"><div class="pzt-match-actions mt-3"><button type="button" class="pzt-btn alt" data-pzt-poster-download>Tải PNG</button><button type="button" class="pzt-btn" data-pzt-poster-publish>Công bố poster</button></div>`;
+    say('Đã dựng poster mới theo dữ liệu giải và nội dung đang chọn. Poster cũ đã được thay khỏi vùng xem trước.','success');
   }
   async function publishPendingPoster(){
     if(!pendingPoster||pendingPoster.tournamentId!==currentId)throw new Error('Không còn poster xem trước của giải này.');

@@ -55,22 +55,29 @@ assert.match(lobby, /KHÔNG ĐÁNH · VÀO SẢNH XEM\/GIAO LƯU/i);
 assert.match(lobby, /truthy\(e\.is_social_only\)/);
 assert.match(lobby, /attendance_date/);
 
-// Single official result poster, one latest saved poster, no old gallery posters.
+// A single current poster is generated from clean photography + vector text; the sample
+// poster is never used as a flattened background, so sample text cannot bleed through.
 assert.match(poster, /pzt-summary-poster/);
 assert.match(poster, /visibleTournamentGallery/);
+assert.match(poster, /legacyPosterName/);
+assert.match(poster, /isLegacyPoster/);
 assert.match(poster, /poster kết quả/i);
 assert.match(poster, /summary_publish/);
 assert.match(tournamentEdge, /replaced_previous:true/);
-
-assert.match(poster, /DUPR snapshot:/);
+assert.match(poster, /DUPR SNAPSHOT:/i);
 assert.match(poster, /category\.champion/);
 assert.match(poster, /category\.runner_up/);
-assert.match(poster, /Chung kết:/);
-assert.match(poster, /PNG · 1122 × 1402 · 1 poster hiện tại/);
-assert.match(poster, /titleBg\.addColorStop\(0,'#e5f0ff'\)/, 'poster title cover must be opaque to remove baked-in sample text');
-assert.match(poster, /ctx\.fillRect\(407,top\+17,451,181\)/, 'winner/runner panels must fully cover old template names and DUPR');
-assert.match(poster, /ctx\.arc\(cx,cy,49,0,Math\.PI\*2\)/, 'medallion cover must hide the original initial');
-assert.match(poster, /rounded\(153,1110,385,78,30,'#082650'\)/, 'final score panel must fully cover old sample score');
-assert.ok(fs.existsSync(path.join(root, 'assets/images/vantri-results-template.webp')));
+assert.match(poster, /CHUNG KẾT/);
+assert.match(poster, /01 poster đang chọn/);
+assert.match(poster, /clearPosterPreviewForSwitch/);
+assert.match(poster, /uniqueTournamentIds/);
+assert.match(poster, /frameVariant===1/);
+assert.match(poster, /frameVariant===2/);
+assert.match(poster, /vantri-poster-court-background\.webp/);
+assert.match(poster, /peakzone-v3-transparent-192\.png/);
+assert.doesNotMatch(poster, /drawImage\(template/);
+assert.doesNotMatch(poster, /vantri-results-template\.webp/);
+assert.ok(fs.existsSync(path.join(root, 'assets/images/vantri-poster-court-background.webp')));
+assert.ok(fs.existsSync(path.join(root, 'assets/icons/peakzone-v3-transparent-192.png')));
 
-console.log('PASS: ticket billing only on explicit server start; once per player/court/VN day; social-only and midnight attendance; single current result poster.');
+console.log('PASS: ticket billing only on explicit server start; once per player/court/VN day; social-only and midnight attendance; data-driven single poster with per-event frame variants and no flattened sample overlay.');

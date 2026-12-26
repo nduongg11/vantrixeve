@@ -67,6 +67,10 @@ assert.match(poster, /category\.champion/);
 assert.match(poster, /category\.runner_up/);
 assert.match(poster, /Chung kết:/);
 assert.match(poster, /PNG · 1122 × 1402 · 1 poster hiện tại/);
+assert.match(poster, /titleBg\.addColorStop\(0,'#e5f0ff'\)/, 'poster title cover must be opaque to remove baked-in sample text');
+assert.match(poster, /ctx\.fillRect\(407,top\+17,451,181\)/, 'winner/runner panels must fully cover old template names and DUPR');
+assert.match(poster, /ctx\.arc\(cx,cy,49,0,Math\.PI\*2\)/, 'medallion cover must hide the original initial');
+assert.match(poster, /rounded\(153,1110,385,78,30,'#082650'\)/, 'final score panel must fully cover old sample score');
 assert.ok(fs.existsSync(path.join(root, 'assets/images/vantri-results-template.webp')));
 
 console.log('PASS: ticket billing only on explicit server start; once per player/court/VN day; social-only and midnight attendance; single current result poster.');

@@ -663,46 +663,78 @@
         .map(v=>Number(v)).filter(Number.isFinite).map(v=>v.toFixed(2));
       return values.length?values.join(' / '):'—';
     };
+    const teamPlayers=team=>{
+      const one=String(team?.player_one?.display_name||team?.manual_player_one_name||team?.team_name||'').trim();
+      const two=String(team?.player_two?.display_name||team?.manual_player_two_name||'').trim();
+      return [one,two].filter(Boolean);
+    };
+    const sameText=(a,b)=>String(a??'').normalize('NFC').replace(/\s+/g,' ').trim().toLocaleLowerCase('vi-VN')===String(b??'').normalize('NFC').replace(/\s+/g,' ').trim().toLocaleLowerCase('vi-VN');
     const drawCardDetails=(team,top,isChampion)=>{
+      const names=teamPlayers(team);
       const display=teamDisplayName(team);
       const rating=teamRating(team);
-      // Cover only the editable central text area. The original trophy, laurel,
-      // metal ribbon, glow, divider, crown and player medallion remain untouched.
-      const grad=ctx.createLinearGradient(405,top,866,top+205);
-      grad.addColorStop(0,'rgba(15,56,103,.98)');
-      grad.addColorStop(.58,'rgba(8,43,88,.99)');
-      grad.addColorStop(1,'rgba(7,31,65,.98)');
-      // Rebuild only the central name panel with the same navy/gold treatment as the reference.
-      // A straight, softly blended panel avoids covering the cup, ribbon, divider, laurel or crown.
+      // The source artwork already contains sample names, sample DUPR text and initials.
+      // Repaint the complete inner panel opaquely so none of those sample glyphs can bleed through.
+      const grad=ctx.createLinearGradient(405,top+16,856,top+198);
+      if(isChampion){
+        grad.addColorStop(0,'#174c83');
+        grad.addColorStop(.55,'#0b376b');
+        grad.addColorStop(1,'#08264f');
+      }else{
+        grad.addColorStop(0,'#294d79');
+        grad.addColorStop(.55,'#153b68');
+        grad.addColorStop(1,'#102e57');
+      }
+      ctx.save();
       ctx.fillStyle=grad;
-      ctx.fillRect(408,top+22,448,166);
-      fitText(display,440,top+91,390,47,25,900,'#ffffff');
-      rounded(438,top+119,300,42,21,'#09254b');
-      ctx.strokeStyle='#f2c329';ctx.lineWidth=3;ctx.stroke();
-      ctx.font='800 20px Arial';ctx.fillStyle='#ffd34e';ctx.textAlign='center';
-      ctx.fillText(`DUPR snapshot: ${rating}`,588,top+147);ctx.textAlign='left';
+      ctx.fillRect(407,top+17,451,181);
+      ctx.restore();
 
-      // Keep the original sample medallion ring/crown/laurel; replace only the old initial inside it.
+      const first=names[0]||display||'Chưa xác định';
+      const second=names.length>1?names[1]:'';
+      if(second){
+        fitText(first,440,top+76,390,43,23,900,'#ffffff');
+        fitText(second,442,top+116,386,29,19,800,'#f1f6ff');
+      }else{
+        fitText(first,440,top+96,390,46,24,900,'#ffffff');
+      }
+
+      const pillY=top+143;
+      rounded(438,pillY,302,39,20,isChampion?'#09264d':'#102c53');
+      ctx.strokeStyle='#f2c329';ctx.lineWidth=3;
+      ctx.beginPath();ctx.roundRect?ctx.roundRect(438,pillY,302,39,20):ctx.rect(438,pillY,302,39);ctx.stroke();
+      ctx.font='800 19px Arial';ctx.fillStyle='#ffd34e';ctx.textAlign='center';
+      const ratingText=`DUPR snapshot: ${rating}`;
+      let ratingFont=19;ctx.font=`800 ${ratingFont}px Arial`;
+      while(ctx.measureText(ratingText).width>278&&ratingFont>14){ratingFont--;ctx.font=`800 ${ratingFont}px Arial`;}
+      ctx.fillText(ratingText,589,pillY+26);ctx.textAlign='left';
+
+      // Fully cover the old sample initial while preserving the metallic medallion ring.
       const cx=958,cy=top+78;
-      ctx.beginPath();ctx.arc(cx,cy,37,0,Math.PI*2);
-      ctx.fillStyle='rgba(26,75,132,.98)';ctx.fill();
-      const initials=display.trim().split(/\s+/);
-      const initial=(initials[initials.length-1]||'?').charAt(0).toLocaleUpperCase('vi-VN');
-      ctx.font='900 53px Arial';ctx.fillStyle='#fff8dc';ctx.textAlign='center';
-      ctx.fillText(initial,cx,cy+18);ctx.textAlign='left';
+      const medal=ctx.createRadialGradient(cx-10,cy-12,5,cx,cy,51);
+      medal.addColorStop(0,isChampion?'#28619a':'#4775a7');
+      medal.addColorStop(1,isChampion?'#123c70':'#244a78');
+      ctx.beginPath();ctx.arc(cx,cy,49,0,Math.PI*2);ctx.fillStyle=medal;ctx.fill();
+      const initials=names.length>1
+        ? names.slice(0,2).map(n=>Array.from(n.trim())[0]||'').join('').toLocaleUpperCase('vi-VN')
+        : Array.from((first.trim().split(/\s+/).pop()||'?'))[0].toLocaleUpperCase('vi-VN');
+      ctx.font=`900 ${initials.length>1?40:51}px Arial`;ctx.fillStyle='#fff8dc';ctx.textAlign='center';
+      ctx.fillText(initials||'?',cx,cy+(initials.length>1?14:18));ctx.textAlign='left';
     };
 
-    // Tournament title area: keep the sample's sky, yellow underline and visual hierarchy.
-    const titleBg=ctx.createLinearGradient(52,226,52,359);
-    titleBg.addColorStop(0,'rgba(226,239,255,.90)');titleBg.addColorStop(1,'rgba(198,222,249,.88)');
-    ctx.fillStyle=titleBg;ctx.fillRect(55,228,465,116);
+    // Tournament title: an opaque cover is required because the supplied base artwork
+    // contains the literal sample title "Test". A translucent layer creates ghosted text.
+    const titleBg=ctx.createLinearGradient(52,228,52,345);
+    titleBg.addColorStop(0,'#e5f0ff');titleBg.addColorStop(1,'#c9e0fa');
+    ctx.save();ctx.shadowColor='rgba(197,219,246,.75)';ctx.shadowBlur=10;
+    ctx.fillStyle=titleBg;ctx.fillRect(57,231,458,108);ctx.restore();
     fitText(current.tournament?.name||'Giải đấu Pickleball',69,333,450,116,42,900,'#071e48',true);
     ctx.strokeStyle='#f3bb18';ctx.lineWidth=9;ctx.lineCap='round';ctx.beginPath();
     ctx.moveTo(61,354);ctx.quadraticCurveTo(257,380,478,348);ctx.stroke();
 
-    // Date + venue line is dynamic. Rebuild it on the same pale-sky strip as the sample.
+    // Date/venue strip is fully opaque to remove the sample date and venue from the template.
     const dateBg=ctx.createLinearGradient(60,374,60,423);
-    dateBg.addColorStop(0,'rgba(210,229,250,.94)');dateBg.addColorStop(1,'rgba(185,212,242,.92)');
+    dateBg.addColorStop(0,'#d7e8f9');dateBg.addColorStop(1,'#c4dcf4');
     ctx.fillStyle=dateBg;ctx.fillRect(60,374,670,48);
     ctx.fillStyle='#102b55';ctx.font='900 25px Arial';ctx.fillText('▦',70,408);
     fitText(date(current.tournament?.starts_at),111,408,190,27,20,800,'#102b55');
@@ -710,16 +742,17 @@
     ctx.beginPath();ctx.arc(323,394,4,0,Math.PI*2);ctx.fillStyle='#d9eaff';ctx.fill();
     fitText(current.tournament?.venue||'Sân Pickleball Vân Trì',347,408,365,26,18,800,'#102b55');
 
-    // Official badge remains from the exact reference. Replace category text only.
-    ctx.fillStyle='rgba(247,194,24,.98)';ctx.fillRect(170,535,320,58);
+    // The category banner also contains a baked-in sample label; replace it completely.
+    ctx.fillStyle='#f5c21c';ctx.fillRect(171,535,320,58);
     fitText(String(category.label||'NỘI DUNG').toLocaleUpperCase('vi-VN'),188,579,300,48,27,900,'#08234f',true);
 
-    // Champion and runner-up details are replaced in place; nothing is appended to an old-poster gallery.
+    // Replace champion/runner-up sample text, DUPR and medallion initials in-place.
     drawCardDetails(category.champion,628,true);
     drawCardDetails(category.runner_up,867,false);
 
-    // The sample's final-score lozenge and chart icon are retained; only the score is replaced.
-    rounded(153,1110,385,78,30,'rgba(8,38,80,.98)');
+    // The source artwork contains a baked-in final score. Use an opaque inner lozenge
+    // so neither the old score nor its anti-aliased edges remain visible.
+    rounded(153,1110,385,78,30,'#082650');
     fitText('Chung kết:',166,1161,170,34,25,800,'#ffffff');
     fitText(`${category.final_score?.a??'—'}  –  ${category.final_score?.b??'—'}`,342,1165,180,43,30,900,'#f9c832');
 

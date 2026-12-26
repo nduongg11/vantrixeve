@@ -113,19 +113,31 @@
       let modal = $('pzlTimeModal');
       if (!modal) {
         modal = document.createElement('div'); modal.id = 'pzlTimeModal';
-        modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:#020617eF;display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(2,6,23,.86);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))';
         document.body.appendChild(modal);
       }
       const selected = new Set((Array.isArray(initial) ? initial : []).filter(x => slots.includes(x)));
-      modal.innerHTML = `<div style="width:min(100%,440px);max-height:85dvh;overflow:auto;background:#142238;border:1px solid #475569;border-radius:16px;padding:18px;color:#fff"><h3 style="font-weight:800;font-size:18px">🕒 Chọn khung giờ điểm danh</h3><p style="color:#cbd5e1;font-size:13px;margin:8px 0 12px">Bạn có thể tích một hoặc nhiều khung giờ trước khi xác nhận.</p><div id="pzlTimeChoices">${slots.map((s,i)=>`<label style="display:flex;gap:10px;align-items:center;padding:11px;border:1px solid #475569;border-radius:10px;margin:7px 0"><input type="checkbox" data-time-index="${i}" ${selected.has(s)?'checked':''} style="width:18px;height:18px;accent-color:#22d3ee"><b>${h(s)}</b></label>`).join('')}</div><p id="pzlTimeError" style="color:#fca5a5;font-size:12px;display:none">Vui lòng chọn ít nhất một khung giờ.</p><div style="display:flex;gap:8px;margin-top:14px"><button type="button" data-time-confirm style="flex:1;background:#0e7490">XÁC NHẬN ĐIỂM DANH</button></div></div>`;
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'pzlTimeTitle');
+      modal.tabIndex = -1;
+      modal.innerHTML = `<div style="width:min(100%,440px);max-height:85dvh;overflow:auto;background:linear-gradient(155deg,#142238 0%,#1d3552 100%);border:2px solid #38bdf8;border-radius:18px;padding:18px;color:#fff;box-shadow:0 22px 70px #02061799"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h3 id="pzlTimeTitle" style="font-weight:900;font-size:19px;margin:0">🕒 Chọn khung giờ điểm danh</h3><button type="button" data-time-cancel aria-label="Đóng cửa sổ chọn khung giờ" title="Đóng" style="flex:0 0 42px;width:42px;height:42px;min-height:42px;padding:0;border-radius:12px;background:#fee2e2;color:#9f1239;border:1px solid #fda4af;font-size:25px;line-height:1;font-weight:900">×</button></div><p style="color:#dbeafe;font-size:13px;margin:10px 0 12px">Bạn có thể tích một hoặc nhiều khung giờ trước khi xác nhận.</p><div id="pzlTimeChoices">${slots.map((s,i)=>`<label style="display:flex;gap:10px;align-items:center;padding:13px;border:1px solid #56718d;border-radius:12px;margin:8px 0;background:rgba(255,255,255,.06);min-height:48px"><input type="checkbox" data-time-index="${i}" ${selected.has(s)?'checked':''} style="width:20px;height:20px;accent-color:#22d3ee"><b style="font-size:15px">${h(s)}</b></label>`).join('')}</div><p id="pzlTimeError" style="color:#fecaca;font-size:12px;display:none">Vui lòng chọn ít nhất một khung giờ.</p><div style="display:flex;gap:9px;margin-top:16px"><button type="button" data-time-cancel style="flex:0 0 34%;min-height:48px;background:#334155;color:#fff;border:1px solid #64748b;border-radius:12px;font-weight:900">ĐÓNG</button><button type="button" data-time-confirm style="flex:1;min-height:48px;background:linear-gradient(100deg,#0e7490,#0891b2);border:1px solid #67e8f9;border-radius:12px;color:#fff;font-weight:900">XÁC NHẬN ĐIỂM DANH</button></div></div>`;
+      const close = () => {
+        if (modal?.isConnected) modal.remove();
+        resolve(null);
+      };
       modal.onclick = ev => {
-        if (ev.target === modal || ev.target.closest('[data-time-cancel]')) return;
+        if (ev.target === modal || ev.target.closest('[data-time-cancel]')) { close(); return; }
         if (ev.target.closest('[data-time-confirm]')) {
           const picked = [...modal.querySelectorAll('input[data-time-index]:checked')].map(x => slots[Number(x.dataset.timeIndex)]);
           if (!picked.length) { modal.querySelector('#pzlTimeError').style.display = 'block'; return; }
           modal.remove(); resolve(picked);
         }
       };
+      modal.onkeydown = ev => {
+        if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+      };
+      modal.focus();
     });
   }
 
@@ -4404,8 +4416,8 @@
 #pzl header button{background:#e7edf7;color:#334155;border:1px solid #d9e1ee;border-radius:13px;padding:10px 16px}
 #pzl header button.bad{background:#ef4058;color:white;border:0;box-shadow:0 5px 12px #ef405833}
 #pzl #pzlHint{margin:14px 0 12px;padding:12px 14px;border:1px solid #dbe4ec;border-radius:15px;background:rgba(255,255,255,.82);color:#425466;font-size:16px}
-#pzl .start{background:linear-gradient(100deg,#5148e5,#5687ee);color:#fff;border:0;border-radius:15px;min-height:60px;padding:15px 20px;font-size:18px;box-shadow:0 7px 16px #536de533}
-#pzl .start.on{background:linear-gradient(100deg,#5148e5,#5687ee);font-size:17px;color:#fff}#pzl .start.locked{background:linear-gradient(100deg,#64748b,#94a3b8);opacity:.72;filter:saturate(.6)}#pzl .start.locked{background:linear-gradient(100deg,#64748b,#94a3b8);opacity:.72;filter:saturate(.6)}
+#pzl .start{width:100%;background:linear-gradient(105deg,#0f766e 0%,#0891b2 52%,#2563eb 100%);color:#fff;border:2px solid #facc15;border-radius:18px;min-height:76px;padding:18px 20px;font-size:clamp(19px,4.8vw,23px);font-weight:950;letter-spacing:.02em;box-shadow:0 9px 24px #0e749044,inset 0 1px 0 #ffffff55;margin:8px 0 14px}
+#pzl .start.on{background:linear-gradient(105deg,#1d4ed8 0%,#0e7490 100%);font-size:clamp(17px,4.5vw,20px);color:#fff;border-color:#7dd3fc}#pzl .start.locked{background:linear-gradient(105deg,#64748b,#94a3b8);border-color:#cbd5e1;opacity:.78;filter:saturate(.6)}
 #pzl .bar{background:linear-gradient(110deg,#fff0c6,#ffd5b4);color:#75451c;border:1px solid #e6b875;border-radius:16px;padding:16px 18px;margin:14px 0;box-shadow:0 4px 12px #9a6b2420}
 #pzl .bar button{min-width:90px;background:#11aa91;color:#fff;border:0;border-radius:12px}
 #pzl .bar button:not(.go){background:#b8a0a0;color:#fff}
@@ -4441,7 +4453,9 @@
  #pzl header span{display:flex;gap:7px;width:100%}
  #pzl header span button{flex:1}
  #pzl #pzlHint{font-size:15px;padding:12px}
- #pzl .start{font-size:17px;min-height:58px}
+ #pzl .start{font-size:19px;min-height:72px;padding:16px 14px;border-radius:17px}
+ #pzl .pzl-checkin-card{padding:14px}
+ #pzl .pzl-checkin-edit{min-height:60px!important;font-size:15px!important}
  #pzl nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
  #pzl nav button{font-size:14px;min-height:48px}
  #pzl .pzl-view button{flex:0 0 auto;padding:9px 13px}
@@ -4550,8 +4564,9 @@
 #pzlVoicePreview audio{width:100%;max-width:100%}#pzlVoicePreview .pzl-voice-preview-card>div{display:flex;gap:8px;flex-wrap:wrap}
 #pzlVoicePreview button{padding:9px 12px;border-radius:9px;font-weight:700}#pzlVoicePreview small{color:#cbd5e1}
 /* PEAKZONE chat: familiar messenger layout, clear bubbles and timestamps */
-#pzl .pzl-checkin-card{margin:12px 0;padding:15px;background:#fff;border:1px solid #cfe1e8;border-radius:16px;box-shadow:0 5px 18px #164e6310;color:#153247}
+#pzl .pzl-checkin-card{margin:14px 0;padding:17px;background:linear-gradient(135deg,#e6fffb 0%,#eff6ff 58%,#fff7ed 100%);border:2px solid #2dd4bf;border-radius:19px;box-shadow:0 8px 24px #0f766e20;color:#153247}
 #pzl .pzl-checkin-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#pzl .pzl-checkin-top>b{font-size:16px!important;letter-spacing:.025em}
 #pzl .pzl-checkin-top>b{color:#173d58;font-size:14px;font-weight:900;letter-spacing:.02em}
 #pzl .pzl-checkin-guide{margin-top:7px;color:#526577;font-size:12px;line-height:1.5}
 #pzl .pzl-chat-group-avatar{background:linear-gradient(135deg,#d9efff,#e8e2ff);color:#1e4f7a;border:1px solid #c8dced}
@@ -4560,8 +4575,8 @@
 #pzl .pzl-checkin-state{display:inline-flex;align-items:center;border-radius:999px;padding:5px 10px;background:#d9f7e9;color:#08734d;font-size:10px;font-weight:900}
 #pzl .pzl-checkin-state.social{background:#e1eaff;color:#244c93}
 #pzl .pzl-checkin-slots{margin-top:9px;color:#475569;font-size:13px;line-height:1.55;font-weight:650}
-#pzl .pzl-checkin-edit{margin-top:10px;background:#e8f2ff!important;color:#17436f!important;border:1px solid #c6dcf6!important;border-radius:10px!important;padding:8px 12px!important;font-size:12px}
-#pzl .pzl-checkin-edit:disabled{opacity:.55;cursor:not-allowed}
+#pzl .pzl-checkin-edit{display:block;width:100%;margin-top:13px;background:linear-gradient(105deg,#0f766e 0%,#0891b2 58%,#2563eb 100%)!important;color:#fff!important;border:2px solid #facc15!important;border-radius:15px!important;padding:14px 16px!important;min-height:58px!important;font-size:15px!important;font-weight:950!important;letter-spacing:.02em;box-shadow:0 7px 18px #0e749033,inset 0 1px 0 #ffffff55}
+#pzl .pzl-checkin-edit:disabled{background:linear-gradient(105deg,#64748b,#94a3b8)!important;border-color:#cbd5e1!important;color:#fff!important;opacity:.78;cursor:not-allowed}
 #pzl #pzlPane-chat{height:100%;min-height:0;display:flex;flex:1 1 auto;flex-direction:column;gap:0;background:#eaf1f7;border:1px solid #d7e1eb;border-radius:16px;overflow:hidden}
 #pzl .pzl-chat-header{display:flex;align-items:center;gap:10px;padding:11px 13px;background:#fff;border-bottom:1px solid #dce5ed;flex:0 0 auto}
 #pzl .pzl-chat-header-icon{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#e4f2ff;font-size:19px}

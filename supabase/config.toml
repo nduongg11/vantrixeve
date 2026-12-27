@@ -12,3 +12,6 @@ verify_jwt = false
 
 [functions.pz-board-move]
 verify_jwt = false
+
+[functions.pz-lobby-livekit-token]
+verify_jwt = false

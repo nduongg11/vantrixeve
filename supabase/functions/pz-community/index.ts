@@ -198,7 +198,7 @@ async function handle(req: Request): Promise<Response> {
       }
       const idByHash = new Map(identityRows.map((x: any) => [x.phone_hash, x.id]));
       const publicById = new Map(profiles.map((p: any) => [p.id, p]));
-      return respond({ ok: true, members: rows.map(x => { const profileId = idByHash.get(x.phone_hash); const p: any = profileId ? publicById.get(profileId) : null; return p ? { member_id: x.member_id, display_name: p.display_name, avatar_url: publicUrl(db, p.avatar_path) } : null; }).filter(Boolean) });
+      return respond({ ok: true, members: rows.map(x => { const profileId = idByHash.get(x.phone_hash); const p: any = profileId ? publicById.get(profileId) : null; return p ? { member_id: x.member_id, profile_id: profileId, display_name: p.display_name, avatar_url: publicUrl(db, p.avatar_path) } : null; }).filter(Boolean) });
     }
 
     if (action === 'profile') return respond({ ok: true, profile });

@@ -408,6 +408,16 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
  #pzl.chat-mobile-mode .vt-chat-list-actions{flex:0 0 auto!important;gap:4px!important;}
  #pzl.chat-mobile-mode .vt-chat-list-actions button{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;}
 }
+/* The conversation header alone receives the top safe-area inset.
+   Keep the composer and bottom navigation exactly where they already are. */
+@media(max-width:1024px){
+ #pzl.chat-mobile-mode #pzlPane-chat .pzl-messenger.thread-open .pzl-chat-header{
+   box-sizing:border-box!important;
+   min-height:calc(61px + env(safe-area-inset-top,0px))!important;
+   padding:calc(7px + env(safe-area-inset-top,0px)) 8px 7px!important;
+   flex:0 0 auto!important;
+ }
+}
 #pzl #vtNav [data-nav="game"].sel{
  color:#ffbd42!important;background:rgba(255,189,66,.12)!important;
  border-color:rgba(255,189,66,.22)!important;box-shadow:inset 0 0 0 1px rgba(255,189,66,.08)!important;

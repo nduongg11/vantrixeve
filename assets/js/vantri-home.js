@@ -400,10 +400,13 @@
           return `<article class="vt-personal-history-row"><span class="vt-history-result ${won ? 'is-win' : 'is-loss'}">${won ? 'W' : 'L'}</span><span><b>${won ? 'Chiến thắng' : 'Đã tham gia trận'}</b><small>Đối thủ: ${esc(opponent)}</small></span><time>${esc(fmtDate(log.ts || log.day))}</time></article>`;
         }).join('') : '<div class="vt-personal-empty">Chưa có lịch sử trận đấu được đồng bộ cho hồ sơ này.</div>';
         const slotsText = slots.length ? slots.join(' · ') : 'Chưa cập nhật khung giờ chơi.';
+        const socialCount = value => Number.isFinite(Number(value)) ? new Intl.NumberFormat('vi-VN').format(Number(value)) : '—';
         const postCount = Number(data.post_count ?? mapped.post_count ?? member.post_count ?? posts.length) || 0;
+        // The label is rendered in the profile footer; derive it from the same
+        // live profile count instead of referencing an undeclared variable.
+        const postCountLabel = `${socialCount(postCount)} bài viết`;
         const followersCount = data.followers_count ?? data.follower_count ?? mapped.followers_count ?? mapped.follower_count;
         const followingCount = data.following_count ?? mapped.following_count;
-        const socialCount = value => Number.isFinite(Number(value)) ? new Intl.NumberFormat('vi-VN').format(Number(value)) : '—';
         const usernameSource = data.username || data.handle || mapped.username || mapped.handle || member.username || member.handle || '';
         const username = usernameSource
           ? '@' + String(usernameSource).replace(/^@+/, '')
@@ -480,7 +483,17 @@
           <section class="vt-profile-posts"><div class="vt-section-heading"><h3>Bài viết</h3><small>${posts.length ? `${posts.length} bài mới nhất` : 'Bài công khai đã tải'}</small></div>${postMarkup}</section>`;
       }
     };
-    renderProfile(mapped);
+    try {
+      renderProfile(mapped);
+    } catch (error) {
+      // A rendering error must never strand the user in a hidden-navigation
+      // state. Clean up the temporary route and leave the lounge available.
+      console.error('[Vân Trì profile] render failed', error);
+      dialog.remove();
+      profileHost?.classList.remove('vt-profile-mode');
+      document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+      return false;
+    }
     dialog.addEventListener('click', async event => {
       if (event.target.closest('[data-profile-back-lounge]')) return returnToLoungeHome();
       if (event.target.closest('[data-close]')) return closeProfile();
@@ -730,7 +743,17 @@
     document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active');
 
     if (me?.id) window.__vtMe = me;
-    const opened = openProfile(profileMember.id, profileMember, true);
+    let opened = false;
+    try {
+      opened = openProfile(profileMember.id, profileMember, true);
+    } catch (error) {
+      console.error('[Vân Trì profile] open failed', error);
+      $('vtProfile')?.remove();
+      profileHost.classList.remove('vt-profile-mode');
+      document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+      if (typeof window.toast === 'function') window.toast('Hồ sơ chưa mở được. Thanh điều hướng đã được khôi phục.', 'error');
+      return false;
+    }
     if (!opened) {
       // Last-resort visual recovery: preserve the current dock and report the
       // actual error rather than hiding navigation without changing screens.
@@ -773,7 +796,12 @@
       if (!target) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      Promise.resolve(openMyProfile()).catch(error => console.warn('[Vân Trì profile navigation]', error));
+      Promise.resolve().then(() => openMyProfile()).catch(error => {
+        console.error('[Vân Trì profile navigation]', error);
+        $('vtProfile')?.remove();
+        $('pzl')?.classList.remove('vt-profile-mode');
+        document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+      });
     }, true);
   }
   window.VTCommunityProfile = (person) => {

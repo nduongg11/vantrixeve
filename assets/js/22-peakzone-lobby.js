@@ -1033,7 +1033,17 @@
   // It deliberately does not change room.autoDispatch or other members' ready state.
   window.PZLobbyGuestStatus = function () {
     if (!me || session?.role !== 'guest') return { active: false, ready: false, roomCode: '' };
-    return { active: true, ready: pzSocialMode() ? false : !!me.ready, queueStatus: me.queueStatus || (me.ready ? 'active' : 'checked_in'), social: pzSocialOnlySession(), roomCode: String(me.room || '').toUpperCase(), queueSessionId: String(me.queueSessionId || ''), connected: true };
+    return {
+      active: true,
+      memberId: String(me.id || ''),
+      roomId: String(session?.roomId || ''),
+      ready: pzSocialMode() ? false : !!me.ready,
+      queueStatus: String(me.queueStatus || (me.ready ? 'active' : 'checked_in')),
+      social: pzSocialOnlySession(),
+      roomCode: String(me.room || '').toUpperCase(),
+      queueSessionId: String(me.queueSessionId || ''),
+      connected: true
+    };
   };
   window.PZLobbySetReady = async function (on) {
     if (me?.socialOnly || me?.dailyResetRequired) { toast('Bạn chưa điểm danh thi đấu hôm nay. Vẫn có thể xem và giao lưu trong sảnh.', 'info'); return false; }

@@ -1,7 +1,17 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const ALLOWED_ORIGINS = new Set(['https://xevesanvantri.netlify.app', 'capacitor://localhost', 'http://localhost', 'https://localhost']);
-const cors = { 'Access-Control-Allow-Origin': 'https://xevesanvantri.netlify.app', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const ALLOWED_ORIGINS = new Set([
+  'https://vantrixeve.netlify.app',
+  'https://xevesanvantri.netlify.app', // legacy Netlify host, if still used
+  'capacitor://localhost',
+  'http://localhost',
+  'https://localhost'
+]);
+const cors = {
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Max-Age': '86400'
+};
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), { status, headers:{...cors,'Content-Type':'application/json'} });
 const enc = new TextEncoder();
 const digits = (v: unknown) => String(v || '').replace(/\D/g,'');
@@ -39,27 +49,75 @@ async function fcmAccessToken() {
   const data=await response.json().catch(()=>({})); if(!response.ok||!data.access_token)throw new Error('Không lấy được FCM OAuth token: '+(data.error_description||data.error||response.status));
   cachedFcm={token:data.access_token,at:nowSec}; return data.access_token;
 }
-async function authMember(db:any, token:string) {
-  if(!token||token.length<40)throw new Error('Phiên thành viên không hợp lệ.');
-  const tokenHash=await hash(token);
-  const {data:member,error}=await db.from('pz_lobby_members').select('id,session_id,court_code,room_code,phone,display_name,last_seen,left_at').eq('token_hash',tokenHash).is('left_at',null).gt('last_seen',new Date(Date.now()-180000).toISOString()).maybeSingle();
-  if(error||!member)throw new Error('Phiên Sảnh giao lưu đã hết hạn.');
-  const {data:guest}=await db.from('guest_sessions').select('id,court_code,room_code,phone_hash,status,expires_at').eq('id',member.session_id).eq('status','active').gt('expires_at',new Date().toISOString()).maybeSingle();
-  if(!guest||!guest.phone_hash||guest.court_code!==member.court_code||guest.room_code!==member.room_code)throw new Error('Phiên khách không còn hiệu lực.');
-  return {member,guest};
+class HttpError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function authMember(db: any, token: string, ownerToken = '') {
+  if (!token || token.length < 40 || token.length > 200) {
+    throw new HttpError(401, 'LOBBY_TOKEN_INVALID', 'Phiên Sảnh giao lưu không hợp lệ.');
+  }
+  const tokenHash = await hash(token);
+  const { data: member, error: memberError } = await db.from('pz_lobby_members')
+    .select('id,session_id,court_code,room_code,phone,display_name,last_seen,left_at')
+    .eq('token_hash', tokenHash).is('left_at', null).maybeSingle();
+  if (memberError) {
+    console.error('[pz-send-native-call] member lookup failed', memberError);
+    throw new HttpError(503, 'MEMBER_LOOKUP_FAILED', 'Không kiểm tra được thành viên trong Sảnh.');
+  }
+  if (!member) throw new HttpError(401, 'LOBBY_MEMBER_NOT_ACTIVE', 'Thành viên không còn hoạt động trong Sảnh.');
+
+  const { data: guest, error: guestError } = await db.from('guest_sessions')
+    .select('id,court_code,room_code,phone_hash,status,expires_at')
+    .eq('id', member.session_id).eq('status', 'active')
+    .gt('expires_at', new Date().toISOString()).maybeSingle();
+  if (guestError) {
+    console.error('[pz-send-native-call] guest session lookup failed', guestError);
+    throw new HttpError(503, 'GUEST_SESSION_LOOKUP_FAILED', 'Không kiểm tra được phiên khách.');
+  }
+  if (guest && guest.phone_hash && guest.court_code === member.court_code && guest.room_code === member.room_code) {
+    return { member, guest, isOwner: false };
+  }
+
+  // Owner lounge members do not have guest_sessions. Require both the owner
+  // token and this exact lobby-member token, validated by the existing RPC.
+  if (ownerToken && ownerToken.length >= 40 && ownerToken.length <= 200) {
+    const { data: ownerResult, error: ownerError } = await db.rpc('pz_lobby_owner_ping', {
+      p_owner: ownerToken,
+      p_token: token
+    });
+    if (ownerError) {
+      console.error('[pz-send-native-call] owner session validation failed', ownerError);
+      throw new HttpError(503, 'OWNER_SESSION_LOOKUP_FAILED', 'Không kiểm tra được phiên chủ sân.');
+    }
+    const ownerValid = ownerResult?.status === 'ok'
+      && ownerResult?.is_owner === true
+      && String(ownerResult?.court_code || '').toUpperCase() === String(member.court_code || '').toUpperCase();
+    if (ownerValid) return { member, guest: null, isOwner: true };
+    throw new HttpError(401, 'OWNER_SESSION_INVALID', 'Phiên chủ sân không còn hợp lệ. Hãy đăng nhập lại và vào Sảnh.');
+  }
+
+  throw new HttpError(401, 'GUEST_SESSION_INVALID', 'Phiên khách không còn hiệu lực. Hãy vào lại Sảnh Trà Đá.');
 }
 
 async function handle(req:Request):Promise<Response>{
-  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
+  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
   if(req.method!=='POST')return json({error:'Method not allowed'},405);
   try{
     const url=Deno.env.get('SUPABASE_URL')||'', service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
     if(!url||!service)return json({error:'Thiếu SUPABASE_URL hoặc SUPABASE_SERVICE_ROLE_KEY.'},500);
     const input=await req.json(), db=createClient(url,service,{auth:{persistSession:false}});
     const action=String(input.action||'');
-    const auth=await authMember(db,String(input.p_token||''));
-    const {member,guest}=auth;
+    const auth=await authMember(db,String(input.p_token||''),String(input.p_owner||''));
+    const {member,guest,isOwner}=auth;
     if(action==='register_device'){
+      if (isOwner || !guest?.phone_hash) return json({ok:false,registered:false,skipped:'owner_device_registration_not_supported'},200);
       const platform=String(input.platform||''), tokenType=String(input.token_type||''), deviceToken=String(input.device_token||'');
       if(!['ios','android'].includes(platform)||!['ios_voip','android_fcm'].includes(tokenType)||!deviceToken||deviceToken.length>8192) return json({error:'Thông tin thiết bị native không hợp lệ.'},400);
       if((platform==='ios'&&tokenType!=='ios_voip')||(platform==='android'&&tokenType!=='android_fcm'))return json({error:'Loại token không khớp nền tảng.'},400);
@@ -111,8 +169,10 @@ async function handle(req:Request):Promise<Response>{
     const {error:insertError}=await db.from('pz_call_push_invites').insert({call_id:callId,court_code:member.court_code,room_code:member.room_code,caller_member_id:member.id,recipient_member_id:recipient.id,expires_at:expiresAt,call_video:!!input.video,status:'sent'});
     if(insertError&&!String(insertError.message||'').toLowerCase().includes('duplicate'))throw insertError;
     let avatar='';
-    const {data:profile}=await db.from('pz_community_profiles').select('avatar_path').eq('court_code',member.court_code).eq('phone_hash',guest.phone_hash).maybeSingle();
-    if(profile?.avatar_path)avatar=`${url}/storage/v1/object/public/pz-community/${profile.avatar_path}`;
+    if (guest?.phone_hash) {
+      const {data:profile}=await db.from('pz_community_profiles').select('avatar_path').eq('court_code',member.court_code).eq('phone_hash',guest.phone_hash).maybeSingle();
+      if(profile?.avatar_path)avatar=`${url}/storage/v1/object/public/pz-community/${profile.avatar_path}`;
+    }
     const payload={call_id:callId,expires_at:String(Date.now()+45000),caller_name:String(member.display_name||'Thành viên').slice(0,60),caller_avatar:avatar,call_mode:input.video?'video':'audio',room_code:String(member.room_code),caller_member_id:String(member.id)};
     const {data:devices,error:deviceError}=await db.from('pz_native_call_devices').select('id,platform,token_type,device_token').eq('court_code',member.court_code).eq('phone_hash',recipientSession.phone_hash);
     if(deviceError)throw deviceError;
@@ -134,7 +194,11 @@ async function handle(req:Request):Promise<Response>{
       }catch(e){failed++;console.warn('[PEAKZONE native call push]',e);}
     }
     return json({ok:true,sent,failed,removed,expires_at:expiresAt,devices:(devices||[]).length});
-  }catch(e){return json({error:e instanceof Error?e.message:String(e)},400);}
+  }catch(e){
+    if (e instanceof HttpError) return json({error:e.message,code:e.code},e.status);
+    console.error('[pz-send-native-call] unhandled error',e);
+    return json({error:e instanceof Error?e.message:String(e),code:'NATIVE_CALL_INTERNAL_ERROR'},500);
+  }
 }
 Deno.serve(async req=>{
   const response=await handle(req);const origin=req.headers.get('origin')||'';if(ALLOWED_ORIGINS.has(origin))response.headers.set('Access-Control-Allow-Origin',origin);response.headers.set('Vary','Origin');return response;

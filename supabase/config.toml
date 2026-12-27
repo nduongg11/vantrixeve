@@ -15,3 +15,6 @@ verify_jwt = false
 
 [functions.pz-lobby-livekit-token]
 verify_jwt = false
+
+[functions.pz-send-native-call]
+verify_jwt = false

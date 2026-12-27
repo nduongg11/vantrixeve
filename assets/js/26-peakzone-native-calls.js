@@ -13,8 +13,12 @@
     const c = getContext();
     if (!c?.token) return { ok:false, sent:0, skipped:'no_active_lobby' };
     const response = await fetch(supabaseUrl() + endpoint, {
-      method:'POST', headers:{ 'Content-Type':'application/json', apikey:apiKey(), Authorization:'Bearer '+apiKey() },
-      body:JSON.stringify({ ...payload, p_token:c.token })
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', apikey:apiKey() },
+      // The Edge Function verifies the short-lived lounge token server-side.
+      // A Supabase publishable/anon API key is not a user JWT and must not be
+      // sent as a Bearer token when gateway JWT verification is enabled.
+      body:JSON.stringify({ ...payload, p_token:c.token, ...(c.ownerToken ? { p_owner:String(c.ownerToken) } : {}) })
     });
     const data = await response.json().catch(()=>({}));
     if (!response.ok || !data.ok) throw new Error(data.error || `Native call API ${response.status}`);
@@ -30,6 +34,10 @@
   };
   window.pzRegisterNativeCallDevice = async function (platform, tokenType, deviceToken) {
     if (!platform || !tokenType || !deviceToken) return { ok:false };
+    const c = getContext();
+    // Device push registration currently maps devices to a guest phone_hash.
+    // Do not attempt that guest-only operation for owner-lounge sessions.
+    if (c?.isOwnerLounge) return { ok:false, registered:false, skipped:'owner_device_registration_not_supported' };
     return nativeApi({ action:'register_device', platform, token_type:tokenType, device_token:String(deviceToken), app_id:'com.vantri.peakzone' });
   };
 

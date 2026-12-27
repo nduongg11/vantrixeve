@@ -333,3 +333,38 @@ html body #pzl #vtHome .vt-oldbtn{width:100%;margin-top:12px;background:#173a66}
 #pzl #vtHome .vt-feed-card .pzc-media{margin:7px 0 2px;border-radius:10px;overflow:hidden}
 #pzl #vtHome .vt-feed-card .pzc-media img{width:100%;max-height:190px;object-fit:cover;border-radius:10px}
 #pzl #vtHome .vt-feed-card .pzc-media video{width:100%;max-height:190px;border-radius:10px;background:#000}
+
+
+/* Vân Trì backend-backed member profiles and in-app notifications */
+#pzl #vtProfile .vt-profile-cover{background-position:center;background-size:cover;background-repeat:no-repeat;}
+#pzl #vtProfile .vt-profile-avatar{display:grid;place-items:center;flex:0 0 88px;overflow:hidden;border-radius:50%;background:#174a80;color:#fff;font-size:26px;font-weight:950;}
+#pzl #vtProfile .vt-profile-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;}
+#pzl #vtProfile .vt-profile-edit{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #24496f;border-radius:13px;background:#0c2341;}
+#pzl #vtProfile .vt-profile-edit label{color:#9fc3e8;font-size:10px;font-weight:900;letter-spacing:.07em;}
+#pzl #vtProfile .vt-profile-edit textarea{width:100%;min-height:88px;padding:10px;border:1px solid #315d87;border-radius:10px;background:#081a30;color:#edf6ff;font:inherit;font-size:14px;resize:vertical;}
+#pzl #vtProfile .vt-profile-edit-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#pzl #vtProfile .vt-profile-edit-foot small{color:#85a8cc;font-size:10px;}
+#pzl #vtProfile .vt-profile-edit-foot button{min-height:40px;padding:8px 13px;border:0;border-radius:10px;background:#f08a18;color:#fff;font-size:10px;font-weight:950;}
+#pzl #vtProfile .vt-profile-post{margin:9px 0;padding:12px;border:1px solid #25476b;border-radius:13px;background:#0b203b;}
+#pzl #vtProfile .vt-profile-post>small{color:#8eafd0;font-size:10px;}
+#pzl #vtProfile .vt-profile-post p{margin:8px 0;color:#e8f2ff;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;}
+#pzl #vtProfile .vt-profile-post img,#pzl #vtProfile .vt-profile-post video{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:10px;background:#06152a;margin-top:7px;}
+#pzl #vtProfile.vt-notifications-screen{position:fixed;inset:0;z-index:10070;overflow:auto;background:#07162d;color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) 14px calc(22px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;}
+#pzl #vtProfile .vt-notif-mark-all{width:auto;min-width:80px;height:36px;padding:4px 9px;border:1px solid #2d6596;border-radius:9px;background:#102f51;color:#bde1ff;font-size:10px;}
+#pzl #vtProfile .vt-notif-toolbar{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:10px 0;padding:10px;border:1px solid #24496f;border-radius:12px;background:#0c2341;color:#a9c5e2;font-size:10px;}
+#pzl #vtProfile .vt-notif-toolbar button{min-height:36px;padding:6px 10px;border:1px solid #3b6d9a;border-radius:9px;background:#12365b;color:#d8ecff;font-size:10px;font-weight:850;white-space:nowrap;}
+#pzl #vtProfile .vt-notif-list{display:grid;gap:7px;}
+#pzl #vtProfile .vt-notif-row{display:flex;align-items:center;gap:10px;width:100%;min-height:76px;padding:10px;border:1px solid #1e3c5e;border-radius:13px;background:#0b203a;color:#eaf4ff;text-align:left;}
+#pzl #vtProfile .vt-notif-row.unread{border-color:#326c9f;background:#102b4b;}
+#pzl #vtProfile .vt-notif-avatar{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;overflow:hidden;border-radius:50%;background:#174a80;color:#fff;font-weight:900;}
+#pzl #vtProfile .vt-notif-avatar img{width:100%;height:100%;object-fit:cover;}
+#pzl #vtProfile .vt-notif-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px;}
+#pzl #vtProfile .vt-notif-copy b{color:#f2f8ff;font-size:11px;}
+#pzl #vtProfile .vt-notif-copy span{color:#c5d8ed;font-size:11px;line-height:1.4;}
+#pzl #vtProfile .vt-notif-copy small{color:#7fa3c9;font-size:9px;}
+#pzl #vtProfile .vt-notif-row>i{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:transparent;}
+#pzl #vtProfile .vt-notif-row.unread>i{background:#38a9ff;box-shadow:0 0 0 4px #38a9ff22;}
+#pzl #vtHome .vt-top-actions [data-vt="bell"]{position:relative;}
+#pzl #vtHome .vt-notif-badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border:1px solid #07162d;border-radius:999px;background:#e34b3d;color:#fff;font-size:9px;font-weight:950;line-height:15px;text-align:center;}
+#pzl .pzl-meet-avatar[data-vt-profile-peer],#pzl .pzl-meet-name[data-vt-profile-peer]{pointer-events:auto;cursor:pointer;}
+#pzl .pzl-meet-name[data-vt-profile-peer]{position:relative;z-index:4;text-decoration:underline;text-decoration-color:#ffffff55;text-underline-offset:2px;}

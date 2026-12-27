@@ -1,4 +1,5 @@
 /* PEAKZONE 24 - persistent Trà đá Vân Trì mode and explicit new-day start.
+   Bản 24 cũ không kèm migration định nghĩa RPC này; SQL77 hiện bổ sung hai RPC trạng thái/mở ngày.
    The owner may explicitly confirm/start the current xé vé day before 21:00,
    even if the mode row was initialized as social_lounge=false on first load.
    The server RPC remains authoritative and rejects requests at/after 21:00. */
@@ -71,7 +72,7 @@
 
   const deny = () => {
     try {
-      window.toast?.('Đã qua giờ thi đấu. Trà đá Vân Trì vẫn mở, nhưng không nhận điểm danh hoặc ghép trận mới.', 'info');
+      window.toast?.('Đã khóa điểm danh và xé vé trong khung giờ này. Gọi đồ cũng tạm khóa; chat, gọi thoại, video chung, cộng đồng và trò chơi vẫn hoạt động.', 'info');
     } catch (_) {}
     return false;
   };
@@ -103,7 +104,7 @@
       banner.style.cssText = 'margin:10px 0;padding:13px 15px;border:1px solid #4f83c8;border-radius:13px;background:#eaf3ff;color:#173d70;font-weight:800;line-height:1.5';
       home.prepend(banner);
     }
-    banner.textContent = '🌙 Trà đá Vân Trì đang mở. Bạn vẫn có thể chat, gửi ảnh, gửi tin thoại, gọi mic/video và chơi cờ. Điểm danh, xé vé và ghép trận sân mới đang tạm dừng.';
+    banner.textContent = '🌙 Trà đá Vân Trì vẫn mở. Chỉ tạm khóa điểm danh, xé vé và gọi đồ. Bạn vẫn có thể chat, gửi ảnh/tin thoại, gọi mic/video chung, tham gia cộng đồng và chơi trò chơi.';
   }
 
   function renderOwnerControl() {
@@ -115,7 +116,7 @@
       panel = document.createElement('section');
       panel.id = 'pzOwnerSocialModeControl';
       panel.style.cssText = 'border:1px solid #3d668b;border-radius:16px;padding:15px;background:linear-gradient(120deg,#182f4a,#203b58);color:#f8fafc;margin-bottom:14px;';
-      panel.innerHTML = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><div><div style="font-weight:800;font-size:15px">🍵 Trà đá Vân Trì · Chế độ buổi tối</div><div id="pzOwnerSocialModeStatus" style="font-size:12px;color:#cbd5e1;margin-top:5px">Đang tải trạng thái từ máy chủ…</div><div style="font-size:11px;color:#aebed0;margin-top:4px">Sau 21:00 sảnh chuyển sang giao lưu. Chủ sân có thể bắt đầu ngày xé vé mới từ 00:00 đến trước 21:00.</div></div><button type="button" id="pzOwnerSocialModeReopen" style="border:0;border-radius:10px;padding:11px 14px;background:#84cc16;color:#142238;font-weight:800;cursor:pointer">🎟️ BẮT ĐẦU XÉ VÉ NGÀY MỚI</button></div>';
+      panel.innerHTML = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><div><div style="font-weight:800;font-size:15px">🍵 Trà đá Vân Trì · Chế độ buổi tối</div><div id="pzOwnerSocialModeStatus" style="font-size:12px;color:#cbd5e1;margin-top:5px">Đang tải trạng thái từ máy chủ…</div><div style="font-size:11px;color:#aebed0;margin-top:4px">Sau 21:00 chỉ khóa điểm danh, xé vé và gọi đồ. Chat, gọi thoại, video chung, cộng đồng và trò chơi vẫn mở. Chủ sân mở ngày mới từ 00:00 đến trước 21:00.</div></div><button type="button" id="pzOwnerSocialModeReopen" style="border:0;border-radius:10px;padding:11px 14px;background:#84cc16;color:#142238;font-weight:800;cursor:pointer">🎟️ BẮT ĐẦU XÉ VÉ NGÀY MỚI</button></div>';
       dash.prepend(panel);
       panel.querySelector('#pzOwnerSocialModeReopen')?.addEventListener('click', reopenPlay);
     }
@@ -131,13 +132,13 @@
       if (active === true) {
         status.textContent = canReopen
           ? 'Đang ở chế độ giao lưu · Chủ sân có thể bắt đầu ngày xé vé mới.'
-          : 'Đang ở chế độ giao lưu · Chỉ bắt đầu ngày mới từ 00:00 đến trước 21:00.';
+          : 'Đang khóa nghiệp vụ thi đấu · Chỉ bắt đầu ngày mới từ 00:00 đến trước 21:00.';
       } else if (active === false) {
-        status.textContent = 'Ngày xé vé hôm nay đã được mở · Hoạt động thi đấu đang bật. Nút mở ngày mới sẽ khóa để tránh mở lặp.';
+        status.textContent = 'Ngày hoạt động hôm nay đã được chủ sân mở · Điểm danh, xé vé và gọi đồ đang hoạt động.';
       } else {
         status.textContent = statusError
           ? 'Chưa đọc được trạng thái máy chủ: ' + statusError
-          : 'Chưa đọc được trạng thái máy chủ. Kiểm tra SQL37 và kết nối Supabase.';
+          : 'Chưa đọc được trạng thái máy chủ. Kiểm tra migration SQL77 và kết nối Supabase.';
       }
     }
 
@@ -150,10 +151,10 @@
       button.style.opacity = enabled ? '1' : '.45';
       button.style.cursor = enabled ? 'pointer' : 'not-allowed';
       button.title = enabled
-        ? 'Kết thúc chế độ Trà đá Vân Trì và bắt đầu ngày xé vé mới.'
+        ? 'Mở ngày mới: cho phép điểm danh, xé vé và gọi đồ trở lại.'
         : active === false
-          ? 'Ngày xé vé hôm nay đã được mở.'
-          : 'Nút chỉ mở khi Trà đá Vân Trì đang hoạt động, từ 00:00 đến trước 21:00.';
+          ? 'Ngày hoạt động hôm nay đã được mở.'
+          : 'Nút mở ngày mới chỉ hoạt động từ 00:00 đến trước 21:00.';
     }
   }
 
@@ -168,7 +169,7 @@
         throw new Error('Đang trong khung giờ Trà đá Vân Trì (21:00–24:00). Hãy bắt đầu ngày xé vé mới sau 00:00.');
       }
       const owner = window.PZOwner;
-      if (!owner) throw new Error('Không tải được xác thực chủ sân. Hãy tải lại trang sau khi cập nhật assets/js/21-peakzone-game.js.');
+      if (!owner) throw new Error('Không tải được xác thực chủ sân. Hãy đăng nhập lại rồi thử mở ngày mới.');
       let token = owner.token();
       if (!token) token = await owner.login();
       if (!token || token === 'absent') throw new Error('Không xác thực được chủ sân. Vui lòng đăng nhập lại và kiểm tra SQL quản lý chủ sân.');
@@ -179,7 +180,7 @@
       } catch (rpcError) {
         const msg = String(rpcError?.message || rpcError || '');
         if (/pz_lobby_set_social_mode|could not find|does not exist|schema cache/i.test(msg)) {
-          throw new Error('Supabase chưa có RPC pz_lobby_set_social_mode. ZIP hiện tại không kèm migration định nghĩa RPC này; hãy kiểm tra lịch sử migration/bản SQL gốc của dự án trước khi bổ sung. Không dùng database/37_peakzone_lobby_voice_turn_auth.sql thay thế vì đó là migration thoại.');
+          throw new Error('Supabase chưa có RPC pz_lobby_set_social_mode. Hãy chạy database/77_peakzone_day_open_food_order_lock.sql rồi deploy lại.');
         }
         throw rpcError;
       }
@@ -191,7 +192,7 @@
       }
 
       await window.PZRefreshSocialMode();
-      try { window.toast?.('Đã xác nhận ngày xé vé mới. Hoạt động thi đấu đã được mở.', 'success'); } catch (_) {}
+      try { window.toast?.('Đã mở ngày mới. Điểm danh, xé vé và gọi đồ đã được mở lại.', 'success'); } catch (_) {}
     } catch (e) {
       const message = String(e?.message || e);
       try { window.toast?.(message, 'error'); } catch (_) { alert(message); }

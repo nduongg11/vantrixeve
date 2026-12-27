@@ -13,7 +13,7 @@
   const baseUrl = () => (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : window.SUPABASE_URL || '').replace(/\/$/, '');
   const anonKey = () => typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : window.SUPABASE_KEY || '';
   const client = () => typeof sbClient !== 'undefined' ? sbClient : window.sbClient;
-  const COMMUNITY_BUILD = '2026-12-26-owner-lounge-auth-health-04';
+  const COMMUNITY_BUILD = '2026-12-27-profile-notifications-video-global-06';
   async function resolveContext() {
     const base = ctx();
     if (!base?.token) return base;
@@ -30,10 +30,10 @@
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok || data.version !== COMMUNITY_BUILD) {
-      const failed = Object.entries(data.checks || {}).filter(([,ok]) => !ok).map(([name]) => name);
+      const failed = Object.entries(data.checks || {}).filter(([name,ok]) => !ok && name !== 'migration76_lobby_video_auth').map(([name]) => name);
       if (!response.ok || !data.ok) {
         const details = failed.length ? ` Các mục chưa đạt: ${failed.join(', ')}.` : '';
-        throw new Error(`${data.error || `Health Check pz-community thất bại (HTTP ${response.status}).`}${details} Kiểm tra migration 43, migration 49, migration 66 và migration 67.`);
+        throw new Error(`${data.error || `Health Check pz-community thất bại (HTTP ${response.status}).`}${details} Kiểm tra migration 43, 49, 66, 67, 75 và 77. Phòng video chung cần migration 76.`);
       }
       throw new Error(`Phiên bản Cộng đồng không đồng bộ: frontend yêu cầu ${COMMUNITY_BUILD}, nhưng máy chủ trả ${data.version || 'không có version'}. Hãy cập nhật đúng assets/js/25-peakzone-community.js và deploy lại Netlify.`);
     }
@@ -320,6 +320,41 @@
     if(error)throw error;
     return {path:signed.path,mime:file.type,name:file.name,size:file.size};
   }
+  async function uploadCourtImage(file) {
+    const signed=await api('court_image_upload_sign',{mime:file.type,size:file.size});
+    const sb=client(); if(!sb?.storage)throw new Error('Storage chưa sẵn sàng.');
+    const {error}=await sb.storage.from('pz-community').uploadToSignedUrl(signed.path,signed.token,file,{contentType:file.type,upsert:false});
+    if(error)throw error;
+    return {path:signed.path,url:signed.url};
+  }
+  async function updateCurrentProfile(fields = {}) {
+    const data = await api('profile_update', fields);
+    state.profile = data.profile;
+    await loadRoomProfiles();
+    window.dispatchEvent(new CustomEvent('pz-community-profile-updated', { detail: data.profile }));
+    return data.profile;
+  }
+  async function fetchProfileById(profileId) {
+    const id = String(profileId || '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Mã hồ sơ không hợp lệ.');
+    return api('profile_view', { profile_id:id });
+  }
+  async function fetchProfileByMemberId(memberId) {
+    const id = String(memberId || '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Mã thành viên không hợp lệ.');
+    const data = await api('member_profile', { member_id:id });
+    if (data.profile) {
+      state.profiles.set(id, { member_id:id, profile_id:data.profile.id, display_name:data.profile.display_name, bio:data.profile.bio, avatar_url:data.profile.avatar_url, cover_url:data.profile.cover_url });
+      window.dispatchEvent(new CustomEvent('pz-community-profiles-updated'));
+    }
+    return data;
+  }
+  async function listNotifications(limit = 30) {
+    return api('notifications_list', { limit });
+  }
+  async function markNotificationRead(notificationId = '', all = false) {
+    return api('notification_mark_read', { notification_id:notificationId, all:all === true });
+  }
   async function submitPost(form) {
     if(state.busy)return;
     const content=form.elements.content.value.trim(),category=form.elements.category.value,files=[...(form.elements.media.files||[])];
@@ -431,6 +466,13 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
   window.addEventListener('pz-lobby-ready',()=>{loadRoomProfiles();subscribeProfileRealtime();injectEntryButtons();void warmHome(true);});
   window.PZCommunityProfileForMember = id => state.profiles.get(String(id)) || null;
+  window.PZCommunityFetchProfileById = fetchProfileById;
+  window.PZCommunityFetchProfileByMemberId = fetchProfileByMemberId;
+  window.PZCommunityUploadProfileAsset = uploadFile;
+  window.PZCommunityUploadCourtImage = uploadCourtImage;
+  window.PZCommunityUpdateCurrentProfile = updateCurrentProfile;
+  window.PZCommunityListNotifications = listNotifications;
+  window.PZCommunityMarkNotificationRead = markNotificationRead;
   window.PZCommunityWarmHome = warmHome;
   window.PZCommunityHomePreview = homePreview;
   window.PZCommunityPostsBy = id => {

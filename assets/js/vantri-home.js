@@ -16,6 +16,10 @@
   let homeWarmAt = 0;
   let previousScrollTop = 0;
   let profileReturnScroll = 0;
+  let notificationUnreadCount = 0;
+  let notificationLastFetchAt = 0;
+  let notificationFetchBusy = false;
+  const isUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
 
   const getMe = () => window.__vtMe || null;
   // The main app state is a top-level lexical `let state`, not a window property.
@@ -88,8 +92,12 @@
   };
   const courtImage = name => {
     try {
-      const value = appState()?.settings?.courtImages?.[name];
-      return /^data:image\/(?:jpeg|png|webp);base64,[\w+/=]+$/.test(String(value || '')) ? value : '';
+      const settings = appState()?.settings || {};
+      const pathOrUrl = String(settings.courtImagePaths?.[name] || '');
+      const base = String(window.SUPABASE_URL || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '')).replace(/\/$/,'');
+      if (base && pathOrUrl.startsWith(base + '/storage/v1/object/public/pz-community/') && /^https:\/\//i.test(pathOrUrl)) return pathOrUrl;
+      const legacy = settings.courtImages?.[name];
+      return /^data:image\/(?:jpeg|png|webp);base64,[\w+/=]+$/.test(String(legacy || '')) ? legacy : '';
     } catch (_) { return ''; }
   };
   const playerName = id => {
@@ -116,14 +124,15 @@
   };
 
   function openProfile(id, fallback = null) {
-    const member = memberById(id) || (String(getMe()?.id) === String(id) ? getMe() : null) || fallback;
+    const rawId = cleanId(id);
+    const member = memberById(rawId) || (String(getMe()?.id) === rawId ? getMe() : null) || fallback;
     if (!member) return;
     const me = getMe();
-    const own = String(me?.id) === String(member.id);
-    const profileData = communityProfile(member.id) || {};
-    const name = profileData.display_name || member.display_name || member.name || 'Thành viên';
+    const memberId = cleanId(member.id || rawId);
+    const own = String(me?.id) === memberId;
+    const mapped = communityProfile(memberId) || {};
+    const profileId = cleanId(mapped.profile_id || fallback?.profile_id || (isUuid(rawId) ? rawId : ''));
     const slots = asArray(member.time_slots || member.timeSlots);
-    const posts = window.PZCommunityPostsBy?.(member.id) || '';
     const before = document.querySelector('#pzl main')?.scrollTop || 0;
     profileReturnScroll = before;
     $('vtProfile')?.remove();
@@ -132,28 +141,98 @@
     dialog.className = 'vt-profile-screen';
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
-    dialog.setAttribute('aria-label', `Hồ sơ ${name}`);
-    const avatarHtml = avatar({ ...member, display_name: name, avatar_url: profileData.avatar_url || member.avatar_url }, 'vt-profile-avatar');
-    dialog.innerHTML = `
-      <header class="vt-profile-top"><button type="button" data-close aria-label="Quay lại">‹</button><b>HỒ SƠ THÀNH VIÊN</b><span></span></header>
-      <div class="vt-profile-cover"><span>VÂN TRÌ</span><small>PICKLEBALL CLUB</small></div>
-      <div class="vt-profile-summary">${avatarHtml}<div class="vt-profile-name"><h2>${esc(name)}</h2><span class="vt-online ${isOnline(member) || own ? 'is-online' : ''}"><i></i>${own || isOnline(member) ? 'Đang hoạt động' : 'Không hoạt động'}</span></div></div>
-      <div class="vt-profile-actions">${own
-        ? `<button type="button" data-slots ${$('pzlCheckinEdit')?.disabled ? 'disabled' : ''}>🕒 Sửa khung giờ</button><button type="button" data-avatar>📷 Đổi ảnh đại diện</button>`
-        : memberById(member.id) ? `<button type="button" class="primary" data-msg="${esc(member.id)}">💬 Nhắn tin</button>` : `<span class="vt-profile-readonly">Hồ sơ công khai</span>`}</div>
-      <div class="vt-profile-facts">${slots.length ? `<div><small>KHUNG GIỜ ĐÃ ĐĂNG KÝ</small><b>${esc(slots.join(' · '))}</b></div>` : ''}<div><small>THÀNH VIÊN</small><b>${own ? 'Hồ sơ của bạn' : 'Cộng đồng Vân Trì'}</b></div></div>
-      <section class="vt-profile-posts"><div class="vt-section-heading"><h3>Bài viết</h3><small>Bài đã tải từ Cộng đồng</small></div>${posts || '<div class="vt-empty"><span>✦</span><b>Chưa có bài viết đã tải</b><small>Không có nội dung nào để hiển thị ở thời điểm này.</small></div>'}</section>`;
-    dialog.addEventListener('click', event => {
+    dialog.setAttribute('aria-label', `Hồ sơ ${getName(member)}`);
+
+    const renderProfile = (remote = null) => {
+      const data = remote?.profile || remote || {};
+      const name = data.display_name || mapped.display_name || member.display_name || member.name || 'Thành viên';
+      const avatarUrl = data.avatar_url || mapped.avatar_url || member.avatar_url || '';
+      const coverUrl = data.cover_url || mapped.cover_url || '';
+      const bio = String(data.bio ?? mapped.bio ?? '').slice(0,320);
+      const posts = Array.isArray(remote?.items) ? remote.items : [];
+      const postMarkup = posts.length ? posts.map(post => {
+        const media = asArray(post.media).map(item => {
+          const url = String(item.url || '');
+          if (!/^https:\/\//i.test(url)) return '';
+          return String(item.mime || '').startsWith('video/')
+            ? `<video controls playsinline preload="metadata" src="${esc(url)}"></video>`
+            : `<img src="${esc(url)}" alt="Ảnh bài viết" loading="lazy" decoding="async">`;
+        }).join('');
+        const stamp = post.created_at ? new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(post.created_at)) : '';
+        return `<article class="vt-profile-post"><small>${esc(stamp)}</small><p>${esc(post.content || '')}</p>${media}</article>`;
+      }).join('') : (window.PZCommunityPostsBy?.(memberId) || '<div class="vt-empty"><span>✦</span><b>Chưa có bài viết</b><small>Chưa có bài viết công khai được tải cho thành viên này.</small></div>');
+      const avatarMarkup = avatarUrl
+        ? `<img src="${esc(avatarUrl)}" alt="Ảnh đại diện ${esc(name)}" loading="lazy" decoding="async">`
+        : `<span>${esc(initials(name))}</span>`;
+      const coverStyle = /^https:\/\//i.test(coverUrl) ? ` style="background-image:linear-gradient(180deg,#07162d11,#07162d88),url('${esc(coverUrl)}')"` : '';
+      dialog.setAttribute('aria-label', `Hồ sơ ${name}`);
+      dialog.innerHTML = `
+        <header class="vt-profile-top"><button type="button" data-close aria-label="Quay lại">‹</button><b>HỒ SƠ THÀNH VIÊN</b><span></span></header>
+        <div class="vt-profile-cover"${coverStyle}><span>${coverUrl ? '' : 'VÂN TRÌ'}</span><small>${coverUrl ? '' : 'PICKLEBALL CLUB'}</small></div>
+        <div class="vt-profile-summary"><div class="vt-profile-avatar">${avatarMarkup}</div><div class="vt-profile-name"><h2>${esc(name)}</h2><span class="vt-online ${isOnline(member) || own ? 'is-online' : ''}"><i></i>${own || isOnline(member) ? 'Đang hoạt động' : 'Thành viên Vân Trì'}</span></div></div>
+        ${own ? `<div class="vt-profile-actions"><button type="button" data-profile-avatar>📷 Đổi ảnh đại diện</button><button type="button" data-profile-cover>🖼️ Đổi ảnh bìa</button></div>
+          <input type="file" accept="image/jpeg,image/png,image/webp" data-profile-avatar-file hidden>
+          <input type="file" accept="image/jpeg,image/png,image/webp" data-profile-cover-file hidden>
+          <section class="vt-profile-edit"><label for="vtProfileBio">Giới thiệu về bạn</label><textarea id="vtProfileBio" maxlength="320" data-profile-bio placeholder="Chia sẻ đôi điều về bạn, phong cách chơi hoặc sở thích…">${esc(bio)}</textarea><div class="vt-profile-edit-foot"><small>Tối đa 320 ký tự</small><button type="button" data-profile-save>LƯU THAY ĐỔI</button></div></section>`
+          : `<div class="vt-profile-actions">${memberById(memberId) ? `<button type="button" class="primary" data-msg="${esc(memberId)}">💬 Nhắn tin</button>` : '<span class="vt-profile-readonly">Hồ sơ công khai</span>'}</div>`}
+        <div class="vt-profile-facts">${slots.length ? `<div><small>KHUNG GIỜ ĐÃ ĐĂNG KÝ</small><b>${esc(slots.join(' · '))}</b></div>` : ''}<div><small>GIỚI THIỆU</small><b>${esc(bio || 'Chưa cập nhật giới thiệu.')}</b></div><div><small>THÀNH VIÊN</small><b>${own ? 'Hồ sơ của bạn' : 'Cộng đồng Vân Trì'}</b></div></div>
+        <section class="vt-profile-posts"><div class="vt-section-heading"><h3>Bài viết</h3><small>${posts.length ? `${posts.length} bài mới nhất` : 'Bài công khai đã tải'}</small></div>${postMarkup}</section>`;
+    };
+    renderProfile(mapped);
+    dialog.addEventListener('click', async event => {
       if (event.target.closest('[data-close]')) return closeProfile();
-      if (event.target.closest('[data-slots]')) { closeProfile(); $('pzlCheckinEdit')?.click(); return; }
-      if (event.target.closest('[data-avatar]')) { closeProfile(); window.PZOpenCommunity?.(); return; }
-      const message = event.target.closest('[data-msg]')?.dataset.msg;
-      if (message) { closeProfile(); openConversation(message); }
+      if (event.target.closest('[data-msg]')) { const message = event.target.closest('[data-msg]').dataset.msg; closeProfile(); openConversation(message); return; }
+      if (event.target.closest('[data-profile-avatar]')) { dialog.querySelector('[data-profile-avatar-file]')?.click(); return; }
+      if (event.target.closest('[data-profile-cover]')) { dialog.querySelector('[data-profile-cover-file]')?.click(); return; }
+      if (event.target.closest('[data-profile-save]')) {
+        const button = event.target.closest('[data-profile-save]');
+        const bioInput = dialog.querySelector('[data-profile-bio]');
+        if (!own || !bioInput || button.disabled) return;
+        button.disabled = true; button.textContent = 'ĐANG LƯU…';
+        try {
+          const updated = await window.PZCommunityUpdateCurrentProfile?.({ bio:bioInput.value.slice(0,320) });
+          if (!updated) throw new Error('API cập nhật hồ sơ chưa sẵn sàng.');
+          Object.assign(mapped, { bio:updated.bio || '', avatar_url:updated.avatar_url || '', cover_url:updated.cover_url || '', display_name:updated.display_name || mapped.display_name, profile_id:updated.id || profileId });
+          renderProfile({ profile:updated, items:[] });
+          if (typeof toast === 'function') toast('Đã lưu phần giới thiệu.', 'success');
+        } catch (error) { if (typeof toast === 'function') toast(error?.message || 'Chưa lưu được hồ sơ.', 'error'); button.disabled = false; button.textContent = 'LƯU THAY ĐỔI'; }
+        return;
+      }
       const person = event.target.closest('[data-user]');
-      if (person && String(person.dataset.user) !== String(member.id)) openProfile(person.dataset.user);
+      if (person && String(person.dataset.user) !== memberId) openProfile(person.dataset.user);
+    });
+    dialog.addEventListener('change', async event => {
+      const input = event.target;
+      const file = input.files?.[0];
+      if (!file || !own || !['image/jpeg','image/png','image/webp'].includes(file.type)) { if (file) toast('Chọn ảnh JPG, PNG hoặc WebP.', 'error'); if (input.type === 'file') input.value=''; return; }
+      if (file.size > 8 * 1024 * 1024) { toast('Ảnh hồ sơ tối đa 8 MB.', 'error'); input.value=''; return; }
+      input.disabled = true;
+      try {
+        const upload = await window.PZCommunityUploadProfileAsset?.(file);
+        if (!upload?.path) throw new Error('Storage chưa trả đường dẫn ảnh.');
+        const field = input.matches('[data-profile-cover-file]') ? 'cover_path' : 'avatar_path';
+        const updated = await window.PZCommunityUpdateCurrentProfile?.({ [field]:upload.path });
+        if (!updated) throw new Error('API cập nhật hồ sơ chưa sẵn sàng.');
+        Object.assign(mapped, { bio:updated.bio || '', avatar_url:updated.avatar_url || '', cover_url:updated.cover_url || '', display_name:updated.display_name || mapped.display_name, profile_id:updated.id || profileId });
+        renderProfile({ profile:updated, items:[] });
+        toast(field === 'cover_path' ? 'Đã cập nhật ảnh bìa.' : 'Đã cập nhật ảnh đại diện.', 'success');
+      } catch (error) { toast(error?.message || 'Chưa cập nhật được ảnh hồ sơ.', 'error'); }
+      finally { input.disabled = false; input.value=''; }
     });
     $('pzl')?.append(dialog);
     dialog.querySelector('[data-close]')?.focus();
+    if (profileId && typeof window.PZCommunityFetchProfileById === 'function') {
+      window.PZCommunityFetchProfileById(profileId).then(data => {
+        if (dialog.isConnected) { renderProfile(data); const live = communityProfile(memberId); if (live) Object.assign(live, { profile_id:profileId, display_name:data.profile?.display_name, bio:data.profile?.bio, avatar_url:data.profile?.avatar_url, cover_url:data.profile?.cover_url }); }
+      }).catch(error => console.warn('[Vân Trì profile]', error));
+    } else if (isUuid(memberId) && typeof window.PZCommunityFetchProfileByMemberId === 'function') {
+      window.PZCommunityFetchProfileByMemberId(memberId).then(data => {
+        if (!dialog.isConnected || !data.profile) return;
+        const live = communityProfile(memberId) || {};
+        Object.assign(live, { profile_id:data.profile.id, display_name:data.profile.display_name, bio:data.profile.bio, avatar_url:data.profile.avatar_url, cover_url:data.profile.cover_url });
+        renderProfile(data);
+      }).catch(error => console.warn('[Vân Trì member profile]', error));
+    }
   }
   function closeProfile() {
     $('vtProfile')?.remove();
@@ -173,8 +252,87 @@
   window.VTCommunityProfile = (person) => {
     if (!person) return;
     const found = getMembers().find(p => String(communityProfile(p.id)?.profile_id || '') === String(person.id || ''));
-    openProfile(found?.id || person.member_id || person.id, found || { id: person.member_id || person.id, name: person.display_name || person.name, avatar_url: person.avatar_url });
+    const memberId = found?.id || person.member_id || person.id;
+    openProfile(memberId, found || { id:memberId, profile_id:person.id, name:person.display_name || person.name, avatar_url:person.avatar_url });
   };
+
+  function notificationTime(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(date);
+  }
+  function updateNotificationBadge() {
+    const bell = document.querySelector('#vtHome [data-vt="bell"]');
+    if (!bell) return;
+    bell.innerHTML = `♧${notificationUnreadCount ? `<span class="vt-notif-badge">${notificationUnreadCount > 99 ? '99+' : notificationUnreadCount}</span>` : ''}`;
+    bell.setAttribute('aria-label', notificationUnreadCount ? `${notificationUnreadCount} thông báo chưa đọc` : 'Thông báo');
+  }
+  async function refreshNotificationCount(force = false) {
+    const openDialog = document.getElementById('vtProfile');
+    const dialogIsOpen = !!openDialog?.classList.contains('vt-notifications-screen');
+    const refreshEvery = dialogIsOpen ? 25000 : 60000;
+    if (notificationFetchBusy || (!force && Date.now() - notificationLastFetchAt < refreshEvery)) return;
+    if (!getMe()) return;
+    notificationFetchBusy = true;
+    try {
+      const result = await window.PZCommunityListNotifications?.(1);
+      if (result) {
+        notificationUnreadCount = Number(result.unread_count || 0);
+        notificationLastFetchAt = Date.now();
+        updateNotificationBadge();
+        // Keep an open notification centre fresh without a realtime policy that
+        // would expose recipient-only notification rows to anon clients.
+        if (dialogIsOpen && openDialog.isConnected) await loadNotificationRows(openDialog);
+      }
+    } catch (error) { console.warn('[Vân Trì notifications]', error); }
+    finally { notificationFetchBusy = false; }
+  }
+  async function openNotifications() {
+    $('vtProfile')?.remove();
+    const dialog = document.createElement('section');
+    dialog.id = 'vtProfile'; dialog.className = 'vt-notifications-screen';
+    dialog.setAttribute('role','dialog'); dialog.setAttribute('aria-modal','true');
+    dialog.innerHTML = `<header class="vt-profile-top"><button type="button" data-close aria-label="Quay lại">‹</button><b>THÔNG BÁO</b><button type="button" data-notif-all class="vt-notif-mark-all">Đọc tất cả</button></header><div class="vt-notif-toolbar"><span>Hoạt động trong cộng đồng Vân Trì</span><button type="button" data-notif-push>🔔 Bật thông báo đẩy</button></div><div class="vt-notif-list"><div class="vt-empty"><b>Đang tải thông báo…</b></div></div>`;
+    dialog.addEventListener('click', async event => {
+      if (event.target.closest('[data-close]')) return closeProfile();
+      if (event.target.closest('[data-notif-push]')) { try { await window.pzEnablePush?.(); } catch (error) { toast(error?.message || 'Chưa bật được thông báo đẩy.', 'error'); } return; }
+      if (event.target.closest('[data-notif-all]')) {
+        const button = event.target.closest('[data-notif-all]'); button.disabled = true;
+        try { const result = await window.PZCommunityMarkNotificationRead?.('', true); notificationUnreadCount = Number(result?.unread_count || 0); await loadNotificationRows(dialog); updateNotificationBadge(); }
+        catch (error) { toast(error?.message || 'Chưa cập nhật được thông báo.', 'error'); }
+        finally { button.disabled = false; }
+        return;
+      }
+      const row = event.target.closest('[data-notif-id]');
+      if (row) {
+        const id = row.dataset.notifId;
+        try { const result = await window.PZCommunityMarkNotificationRead?.(id, false); notificationUnreadCount = Number(result?.unread_count || 0); row.classList.remove('unread'); updateNotificationBadge(); }
+        catch (error) { toast(error?.message || 'Chưa đánh dấu đã đọc.', 'error'); }
+        if (row.dataset.postId) { closeProfile(); window.PZOpenCommunity?.(); }
+      }
+    });
+    $('pzl')?.append(dialog);
+    dialog.querySelector('[data-close]')?.focus();
+    await loadNotificationRows(dialog);
+  }
+  async function loadNotificationRows(dialog) {
+    const list = dialog.querySelector('.vt-notif-list');
+    if (!list) return;
+    list.innerHTML = '<div class="vt-empty"><b>Đang tải thông báo…</b></div>';
+    try {
+      const result = await window.PZCommunityListNotifications?.(40);
+      if (!result) throw new Error('API thông báo chưa được tải.');
+      notificationUnreadCount = Number(result.unread_count || 0); notificationLastFetchAt = Date.now(); updateNotificationBadge();
+      const rows = asArray(result.items);
+      list.innerHTML = rows.length ? rows.map(item => {
+        const actor = item.actor || {}; const name = actor.display_name || 'Thành viên';
+        const face = actor.avatar_url ? `<img src="${esc(actor.avatar_url)}" alt="" loading="lazy">` : `<span>${esc(initials(name))}</span>`;
+        return `<button type="button" class="vt-notif-row ${item.read_at ? '' : 'unread'}" data-notif-id="${esc(item.id)}" data-post-id="${esc(item.post_id || '')}"><span class="vt-notif-avatar">${face}</span><span class="vt-notif-copy"><b>${esc(name)}</b><span>${esc(item.message || 'Có hoạt động mới trong cộng đồng.')}</span><small>${esc(notificationTime(item.created_at))}</small></span><i></i></button>`;
+      }).join('') : '<div class="vt-empty"><span>♧</span><b>Chưa có thông báo</b><small>Khi có người bình luận hoặc tương tác với bài viết của bạn, thông báo sẽ xuất hiện ở đây.</small></div>';
+    } catch (error) {
+      list.innerHTML = `<div class="vt-empty"><b>Chưa tải được thông báo</b><small>${esc(error?.message || 'Kiểm tra migration 75 và Edge Function pz-community.')}</small></div>`;
+    }
+  }
 
   function actionMarkup() {
     const status = actionState();
@@ -246,7 +404,7 @@
       <div class="vt-topbar">
         <div class="vt-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" width="52" height="52"><span><b>VÂN TRÌ</b><small>PICKLEBALL CLUB</small></span></div>
         <div class="vt-top-title"><b>Sảnh Trà Đá</b><small>Kết nối · Giao lưu · Cùng phát triển</small></div>
-        <div class="vt-top-actions"><button type="button" data-vt="members" aria-label="Tìm thành viên">⌕</button><button type="button" data-vt="bell" aria-label="Bật thông báo">♧</button>${avatar(me || {}, 'vt-header-avatar')}</div>
+        <div class="vt-top-actions"><button type="button" data-vt="members" aria-label="Tìm thành viên">⌕</button><button type="button" data-vt="bell" aria-label="Thông báo">♧</button>${avatar(me || {}, 'vt-header-avatar')}</div>
       </div>
       <div class="vt-home-content">
         <section class="vt-checkin-banner">
@@ -311,6 +469,7 @@
     if (markup !== lastMarkup) { root.innerHTML = markup; lastMarkup = markup; }
     updateClocks(root);
     syncBottomNav();
+    updateNotificationBadge();
   }
   function updateClocks(root) {
     const now = Date.now();
@@ -362,10 +521,7 @@
       else if (key === 'wait') { view='wait'; lastMarkup=''; $('pzlTab-list')?.click(); render(); }
       else if (key === 'members') renderMembersSearch();
       else if (key === 'community') window.PZOpenCommunity?.();
-      else if (key === 'bell') {
-        window.pzEnablePush?.();
-        target.setAttribute('aria-label','Yêu cầu bật thông báo đã được gửi');
-      }
+      else if (key === 'bell') openNotifications()
       else if (key === 'chat') $('pzlTab-chat')?.click();
       else if (key === 'video') $('pzlTab-call')?.click();
       else if (key === 'game') $('pzlTab-boardrooms')?.click();
@@ -380,19 +536,16 @@
     if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { (typeof toast === 'function' ? toast('Chọn ảnh JPG, PNG hoặc WebP.', 'error') : null); event.target.value=''; return; }
     if (file.size > 8 * 1024 * 1024) { (typeof toast === 'function' ? toast('Ảnh sân tối đa 8 MB trước khi nén.', 'error') : null); event.target.value=''; return; }
     try {
-      const bitmap = await createImageBitmap(file);
-      const canvas = document.createElement('canvas'); canvas.width=640; canvas.height=360;
-      const scale=Math.max(640/bitmap.width,360/bitmap.height);
-      canvas.getContext('2d',{alpha:false}).drawImage(bitmap,(640-bitmap.width*scale)/2,(360-bitmap.height*scale)/2,bitmap.width*scale,bitmap.height*scale);
-      const dataUrl=canvas.toDataURL('image/jpeg',.68);
-      bitmap.close?.();
+      const upload = await window.PZCommunityUploadCourtImage?.(file);
+      if (!upload?.url || !upload?.path) throw new Error('Storage/API ảnh sân chưa sẵn sàng. Hãy deploy pz-community phiên bản mới và SQL75 trước.');
       const app = appState();
       if (!app?.settings) throw new Error('Trạng thái sân chưa sẵn sàng.');
-      (app.settings.courtImages ||= {})[name]=dataUrl;
+      (app.settings.courtImagePaths ||= {})[name] = upload.url;
+      if (app.settings.courtImages) delete app.settings.courtImages[name];
       if (typeof saveState === 'function') await saveState();
-      (typeof toast === 'function' ? toast('Đã lưu ảnh sân.', 'success') : null);
+      (typeof toast === 'function' ? toast('Đã tải ảnh sân lên Storage và đồng bộ đường dẫn.', 'success') : null);
       lastMarkup=''; render();
-    } catch (error) { console.warn('[Vân Trì court image]',error); (typeof toast === 'function' ? toast('Chưa lưu được ảnh sân.', 'error') : null); }
+    } catch (error) { console.warn('[Vân Trì court image]',error); (typeof toast === 'function' ? toast(error?.message || 'Chưa lưu được ảnh sân.', 'error') : null); }
     finally { event.target.value=''; }
   }
 
@@ -445,7 +598,7 @@
     });
     window.addEventListener('pz-community-profiles-updated',()=>{lastMarkup='';render();});
     window.addEventListener('resize',()=>{ if (window.matchMedia('(min-width:768px)').matches) document.querySelector('#pzl main')?.style.removeProperty('padding-bottom'); },{passive:true});
-    if (getMe()) window.PZCommunityWarmHome?.().then(()=>{lastMarkup='';render();}).catch(()=>{});
+    if (getMe()) { window.PZCommunityWarmHome?.().then(()=>{lastMarkup='';render();}).catch(()=>{}); void refreshNotificationCount(true); }
     window.setInterval(() => {
       if (document.hidden || !$('pzl') || $('pzl').hidden) return;
       const listPane=$('pzlPane-list');
@@ -453,6 +606,7 @@
       // The lobby refreshes data from Supabase. Re-render only if its serialized UI state changed;
       // otherwise update the clock text without replacing DOM nodes or disturbing scroll/input state.
       render();
+      void refreshNotificationCount(false);
     }, 2200);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',start,{once:true});

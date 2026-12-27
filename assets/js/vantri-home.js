@@ -103,6 +103,31 @@
         z-index:12003!important; display:flex!important; visibility:visible!important;
         opacity:1!important; pointer-events:auto!important; transform:translateX(-50%)!important;
       }
+      /* Public member profiles use the same isolated route layer. Their own
+         five-item dock is styled by vantri-mobile.css, matching the normal lounge dock. */
+      html body.vt-profile-open.vt-profile-public #pzl.vt-profile-mode {
+        position:fixed!important; inset:0!important; z-index:12000!important;
+        display:block!important; width:100vw!important; max-width:none!important;
+        height:100dvh!important; min-height:0!important; max-height:100dvh!important;
+        padding:0!important; margin:0!important; overflow:hidden!important;
+        grid-template-columns:none!important; grid-template-rows:none!important;
+        transform:none!important; contain:none!important;
+      }
+      html body.vt-profile-open.vt-profile-public #pzl.vt-profile-mode > :not(#vtProfile) {
+        display:none!important; visibility:hidden!important; pointer-events:none!important;
+      }
+      html body.vt-profile-open.vt-profile-public #pzl.vt-profile-mode > #vtProfile.vt-public-member-profile {
+        display:block!important; position:absolute!important; inset:0!important;
+        width:100%!important; height:100%!important; min-height:0!important;
+        max-width:none!important; max-height:none!important; margin:0!important;
+        overflow-x:hidden!important; overflow-y:auto!important; z-index:12001!important;
+      }
+      html body.vt-profile-open.vt-profile-public #pzl #vtProfile .vt-public-bottom-nav {
+        position:fixed!important; left:50%!important; right:auto!important;
+        bottom:calc(5px + env(safe-area-inset-bottom,0px))!important;
+        z-index:12003!important; display:grid!important; visibility:visible!important;
+        opacity:1!important; pointer-events:auto!important; transform:translateX(-50%)!important;
+      }
     `;
     (document.head || document.documentElement).appendChild(style);
   }
@@ -438,8 +463,9 @@
         'pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus',
         'pzl-chat-floating-shell', 'pzl-chat-floating-list'
       );
-      if (own) profileHost.classList.add('vt-profile-mode');
-      else profileHost.classList.remove('vt-profile-mode');
+      // Both own and other-member profiles are independent full-screen views.
+      // Keep the active profile kind explicit so each view gets its own controls.
+      profileHost.classList.add('vt-profile-mode');
     }
     if (own) document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active');
     $('vtProfile')?.remove();
@@ -448,6 +474,7 @@
     dialog.className = 'vt-profile-screen';
     document.body.classList.add('vt-profile-open');
     document.body.classList.toggle('vt-profile-own', own);
+    document.body.classList.toggle('vt-profile-public', !own);
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-label', `Hồ sơ ${getName(member)}`);
@@ -570,21 +597,126 @@
           <section class="vt-profile-posts vt-personal-posts"><div class="vt-section-heading"><h3>Bài viết cộng đồng</h3><small>${esc(postCountLabel)}</small></div>${postMarkup}</section>
           <nav class="vt-personal-bottom-nav" aria-label="Điều hướng Sảnh Trà Đá">
             <button type="button" data-profile-nav="home"><span>${iconSvg('home')}</span><small>Trang chủ</small></button>
-            <button type="button" data-profile-nav="chat"><span>${iconSvg('chat')}</span><small>Phòng chat</small></button>
-            <button type="button" class="is-plus" data-profile-nav="create" aria-label="Tạo bài viết">＋</button>
+            <button type="button" data-profile-nav="wait"><span>${iconSvg('users')}</span><small>Phòng chờ</small></button>
+            <button type="button" class="is-plus" data-profile-nav="create" aria-label="Tạo mới">＋</button>
             <button type="button" data-profile-nav="game"><span>${iconSvg('gamepad')}</span><small>Trò chơi</small></button>
             <button type="button" class="is-active" data-profile-nav="me" aria-current="page"><span>${iconSvg('user')}</span><small>Cá nhân</small></button>
           </nav>
           <input type="file" accept="image/jpeg,image/png,image/webp" data-profile-avatar-file hidden><input type="file" accept="image/jpeg,image/png,image/webp" data-profile-cover-file hidden>`;
       } else {
-        const coverStylePublic = /^https:\/\//i.test(coverUrl) ? ` style="background-image:linear-gradient(180deg,#07162d11,#07162d88),url('${esc(coverUrl)}')"` : '';
+        const app = appState() || {};
+        const memberPhone = phoneDigits(member.phone || member.mobile || '');
+        const player = asArray(app.players).find(p => String(p.lobbyMemberId || '') === memberId)
+          || (memberPhone ? asArray(app.players).find(p => phoneDigits(p.phone) === memberPhone) : null)
+          || null;
+        let matchHistory = [];
+        if (player?.id) {
+          try {
+            matchHistory = window.PeakZoneProfileDashboard?.buildMatchHistory?.(
+              player.id, asArray(app.logs), asArray(app.players), 'all', asArray(player.duprHistory), player.name || name
+            ) || [];
+          } catch (error) { console.warn('[Vân Trì public profile] match history', error); }
+          if (!matchHistory.length) {
+            matchHistory = asArray(app.logs)
+              .filter(log => log?.kind === 'match' && !log.undone && !log.cancelled && log.status !== 'cancelled'
+                && [...asArray(log.winIds), ...asArray(log.loseIds)].some(value => String(value) === String(player.id)))
+              .map(log => {
+                const won = asArray(log.winIds).some(value => String(value) === String(player.id));
+                const opponent = won ? asArray(log.loseNames) : asArray(log.winNames);
+                return {
+                  isWin:won,
+                  result:won ? 'THẮNG' : 'THUA',
+                  opponentNames:opponent,
+                  score:log.score && Number.isFinite(Number(log.score.a)) && Number.isFinite(Number(log.score.b)) ? `${Number(log.score.a)}–${Number(log.score.b)}` : 'Chưa có tỷ số',
+                  court:log.courtName || 'Sân',
+                  timestamp:Number(log.ts) || Date.parse(`${log.day || ''} ${log.time || ''}`) || 0,
+                  day:log.day || '', time:log.time || ''
+                };
+              }).sort((a,b) => b.timestamp-a.timestamp);
+          }
+        }
+        const played = player ? (matchHistory.length || Number(player.matchesPlayed || player.matches || 0)) : null;
+        const wins = player ? matchHistory.filter(item => item.isWin).length : null;
+        const rawSingles = player?.duprSingles;
+        const rawDoubles = player?.duprDoubles ?? player?.dupr;
+        const formatRating = value => value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 2 && Number(value) <= 8 ? Number(value).toFixed(2) : '—';
+        const singleRating = formatRating(rawSingles);
+        const doubleRating = formatRating(rawDoubles);
+        const formatCount = value => Number.isFinite(Number(value)) ? new Intl.NumberFormat('vi-VN').format(Number(value)) : '—';
+        const verified = data.is_verified === true || data.verified === true || mapped.is_verified === true || mapped.verified === true || member.is_verified === true || member.verified === true;
+        const usernameSource = data.username || data.handle || mapped.username || mapped.handle || member.username || member.handle || '';
+        const handle = usernameSource
+          ? '@' + String(usernameSource).replace(/^@+/, '')
+          : '@' + String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '').slice(0,24);
+        const side = player?.position || player?.playPosition || player?.preferredPosition || member.position || member.playPosition || 'Chưa cập nhật';
+        const court = player?.homeCourt || player?.favoriteCourt || player?.courtName || matchHistory[0]?.court || 'Chưa cập nhật';
+        const activities = matchHistory.slice(0, 2).map(item => {
+          const opponent = asArray(item.opponentNames).filter(Boolean).join(' - ') || 'Đối thủ';
+          const dateValue = item.timestamp ? new Date(item.timestamp) : (item.day ? new Date(`${item.day} ${item.time || ''}`) : null);
+          const dateText = dateValue && !Number.isNaN(dateValue.getTime())
+            ? new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit'}).format(dateValue) : '';
+          return `<article class="vt-public-activity-row"><span class="vt-public-activity-icon">${iconSvg('court')}</span><span class="vt-public-activity-copy"><b>${esc(opponent)}</b><small>${esc(item.mode === 'singles' ? 'Đơn' : item.mode === 'doubles' ? 'Đôi' : 'Pickleball')}${dateText ? ` · ${esc(dateText)}` : ''}</small></span><span class="vt-public-result ${item.isWin ? 'is-win' : 'is-loss'}">${item.isWin ? 'Thắng' : 'Thua'}</span><b class="vt-public-score">${esc(item.score || '—')}</b></article>`;
+        }).join('') || '<div class="vt-public-empty">Chưa có hoạt động thi đấu được đồng bộ.</div>';
+        const coverImage = /^https:\/\//i.test(coverUrl) ? coverUrl : '/assets/images/vantri-games-hero.webp';
+        const postCountLabel = posts.length ? `${posts.length}${posts.length >= 10 ? '+' : ''} bài công khai` : 'Chưa có bài viết công khai';
+        dialog.classList.add('vt-public-member-profile');
         dialog.innerHTML = `
-          <header class="vt-profile-top"><button type="button" data-close aria-label="Quay lại">‹</button><b>HỒ SƠ THÀNH VIÊN</b><span></span></header>
-          <div class="vt-profile-cover"${coverStylePublic}><span>${coverUrl ? '' : 'VÂN TRÌ'}</span><small>${coverUrl ? '' : 'PICKLEBALL CLUB'}</small></div>
-          <div class="vt-profile-summary"><div class="vt-profile-avatar">${avatarMarkup}</div><div class="vt-profile-name"><h2>${esc(name)}</h2><span class="vt-online ${isOnline(member) ? 'is-online' : ''}"><i></i>${isOnline(member) ? 'Đang hoạt động' : 'Thành viên Vân Trì'}</span></div></div>
-          <div class="vt-profile-actions">${memberById(memberId) ? `<button type="button" class="primary" data-msg="${esc(memberId)}">💬 Nhắn tin</button>` : '<span class="vt-profile-readonly">Hồ sơ công khai</span>'}</div>
-          <div class="vt-profile-facts"><div><small>GIỚI THIỆU</small><b>${esc(bio || 'Chưa cập nhật giới thiệu.')}</b></div><div><small>THÀNH VIÊN</small><b>Cộng đồng Vân Trì</b></div></div>
-          <section class="vt-profile-posts"><div class="vt-section-heading"><h3>Bài viết</h3><small>${posts.length ? `${posts.length} bài mới nhất` : 'Bài công khai đã tải'}</small></div>${postMarkup}</section>`;
+          <header class="vt-public-profile-header">
+            <button type="button" data-close aria-label="Quay lại" title="Quay lại">${iconSvg('back')}</button>
+            <img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" loading="eager">
+            <b>Hồ sơ thành viên</b>
+          </header>
+          <section class="vt-public-profile-hero">
+            <div class="vt-public-cover" style="background-image:linear-gradient(90deg,rgba(3,18,47,.14),rgba(3,18,47,.08)),url('${esc(coverImage)}')"></div>
+            <div class="vt-public-identity">
+              <div class="vt-public-avatar">${avatarMarkup}</div>
+              <div class="vt-public-name-wrap">
+                <h2>${esc(name)}${verified ? '<span class="vt-profile-verified" aria-label="Tài khoản đã xác minh">✓</span>' : ''}</h2>
+                <small>${esc(handle)}</small>
+                <span class="vt-online ${isOnline(member) ? 'is-online' : ''}"><i></i>${isOnline(member) ? 'Đang online' : 'Thành viên Vân Trì'}</span>
+              </div>
+            </div>
+          </section>
+          <section class="vt-public-stats" aria-label="Thành tích thi đấu">
+            <div><span>🏆</span><b>${played === null ? '—' : formatCount(played)}</b><small>Trận đấu</small></div>
+            <div><span>⭐</span><b>${wins === null ? '—' : formatCount(wins)}</b><small>Chiến thắng</small></div>
+            <div><span>▥</span><b>${esc(doubleRating)}</b><small>DUPR Đôi</small></div>
+          </section>
+          <section class="vt-public-actions">
+            <button type="button" class="vt-public-follow" disabled aria-disabled="true" title="Tính năng theo dõi chưa được kết nối với hệ thống">♟ Theo dõi</button>
+            <button type="button" class="vt-public-message" data-public-profile-message> ${iconSvg('message')} Nhắn tin</button>
+            <button type="button" class="vt-public-invite" data-public-profile-invite>🤝 Mời giao lưu</button>
+          </section>
+          <section class="vt-public-panel vt-public-highlights">
+            <div class="vt-public-panel-head"><b>⭐ Thành tích nổi bật</b><span>${matchHistory.length ? `${matchHistory.length} trận đã ghi nhận` : 'Dữ liệu thực tế'}</span></div>
+            <div class="vt-public-badges">
+              <div><span>🏅</span><b>Thi đấu</b><small>${played === null ? 'Chưa có dữ liệu' : `${formatCount(played)} trận`}</small></div>
+              <div><span>🏆</span><b>Chiến thắng</b><small>${wins === null ? 'Chưa có dữ liệu' : `${formatCount(wins)} trận thắng`}</small></div>
+              <div><span>🌟</span><b>Thành viên</b><small>Cộng đồng Vân Trì</small></div>
+            </div>
+          </section>
+          <section class="vt-public-panel vt-public-match-info">
+            <div class="vt-public-panel-head"><b>▥ Thông tin thi đấu</b></div>
+            <div class="vt-public-info-row"><span>🏃 DUPR đơn</span><b>${esc(singleRating)}</b></div>
+            <div class="vt-public-info-row"><span>👥 DUPR đôi</span><b>${esc(doubleRating)}</b></div>
+            <div class="vt-public-info-row"><span>♟ Vị trí chơi</span><b>${esc(side)}</b></div>
+            <div class="vt-public-info-row"><span>⌂ Sân thường chơi</span><b>${esc(court)}</b></div>
+          </section>
+          <section class="vt-public-panel vt-public-activity">
+            <div class="vt-public-panel-head"><b>▦ Hoạt động gần đây</b><span>${matchHistory.length ? `${matchHistory.length} trận` : 'Chưa có dữ liệu'}</span></div>
+            ${activities}
+          </section>
+          <section class="vt-profile-posts vt-public-posts">
+            <div class="vt-section-heading"><h3>Bài viết cộng đồng</h3><small>${esc(postCountLabel)}</small></div>
+            ${postMarkup}
+          </section>
+          <nav class="vt-public-bottom-nav" aria-label="Điều hướng Sảnh Trà Đá">
+            <button type="button" data-public-nav="home"><span>${iconSvg('home')}</span><small>Trang chủ</small></button>
+            <button type="button" data-public-nav="wait"><span>${iconSvg('users')}</span><small>Phòng chờ</small></button>
+            <button type="button" class="is-plus" data-public-nav="create" aria-label="Tạo mới">＋</button>
+            <button type="button" data-public-nav="game"><span>${iconSvg('gamepad')}</span><small>Trò chơi</small></button>
+            <button type="button" data-public-nav="me"><span>${iconSvg('user')}</span><small>Cá nhân</small></button>
+          </nav>`;
       }
     };
     try {
@@ -595,7 +727,7 @@
       console.error('[Vân Trì profile] render failed', error);
       dialog.remove();
       profileHost?.classList.remove('vt-profile-mode');
-      document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+      document.body.classList.remove('vt-profile-open', 'vt-profile-own', 'vt-profile-public');
       return false;
     }
     dialog.addEventListener('click', async event => {
@@ -604,11 +736,13 @@
       const profileNav = event.target.closest('[data-profile-nav]');
       if (profileNav) {
         const destination = profileNav.dataset.profileNav;
-        if (destination === 'home') return returnToMainInterface();
-        if (destination === 'chat') {
+        if (destination === 'home') return returnToLoungeHome();
+        if (destination === 'wait') {
           closeProfile();
-          if ($('pzl')) $('pzl').hidden = false;
-          $('pzlTab-chat')?.click();
+          if ($('pzl')) { $('pzl').hidden = false; $('pzl').removeAttribute('aria-hidden'); $('pzl').style.removeProperty('display'); }
+          document.body.classList.remove('vt-chat-screen-active');
+          view = 'wait'; lastMarkup = '';
+          $('pzlTab-list')?.click(); render();
           return;
         }
         if (destination === 'create') {
@@ -628,6 +762,46 @@
         const panel = dialog.querySelector('[data-profile-security-panel]');
         if (panel) { panel.hidden = !panel.hidden; if (!panel.hidden) panel.scrollIntoView({ behavior:'smooth', block:'nearest' }); }
         return;
+      }
+      const publicMessage = event.target.closest('[data-public-profile-message], [data-msg]');
+      if (publicMessage && !own) {
+        closeProfile();
+        openConversation(memberId);
+        return;
+      }
+      const publicInvite = event.target.closest('[data-public-profile-invite]');
+      if (publicInvite && !own) {
+        closeProfile();
+        openConversation(memberId);
+        window.setTimeout(() => {
+          const input = $('pzlText');
+          if (input && !input.value.trim()) {
+            input.value = `Chào ${name}, mình muốn mời bạn giao lưu một trận Pickleball. Bạn có muốn chơi cùng không?`;
+            input.dispatchEvent(new Event('input', { bubbles:true }));
+          }
+          input?.focus();
+        }, 850);
+        return;
+      }
+      const publicNav = event.target.closest('[data-public-nav]');
+      if (publicNav && !own) {
+        const destination = publicNav.dataset.publicNav;
+        if (destination === 'home') return returnToLoungeHome();
+        if (destination === 'wait') {
+          closeProfile();
+          if ($('pzl')) { $('pzl').hidden = false; $('pzl').removeAttribute('aria-hidden'); $('pzl').style.removeProperty('display'); }
+          document.body.classList.remove('vt-chat-screen-active');
+          view = 'wait'; lastMarkup = '';
+          $('pzlTab-list')?.click(); render();
+          return;
+        }
+        if (destination === 'create') {
+          closeProfile(); window.PZOpenCommunity?.();
+          window.setTimeout(() => document.querySelector('#pzCommunityRoot [data-pzc-nav="compose"]')?.click(), 300);
+          return;
+        }
+        if (destination === 'game') { closeProfile(); window.PZOpenGamesHub?.(); return; }
+        if (destination === 'me') { closeProfile(); openMyProfile(); return; }
       }
       if (event.target.closest('[data-profile-settings]') || event.target.closest('[data-profile-notifications]')) return openNotifications();
       if (event.target.closest('[data-profile-edit-open]')) {
@@ -703,7 +877,7 @@
   function closeProfile() {
     $('vtProfile')?.remove();
     $('pzl')?.classList.remove('vt-profile-mode');
-    document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+    document.body.classList.remove('vt-profile-open', 'vt-profile-own', 'vt-profile-public');
     const main = document.querySelector('#pzl main');
     if (main) main.scrollTop = profileReturnScroll;
   }
@@ -854,14 +1028,14 @@
       console.error('[Vân Trì profile] open failed', error);
       $('vtProfile')?.remove();
       profileHost.classList.remove('vt-profile-mode');
-      document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+      document.body.classList.remove('vt-profile-open', 'vt-profile-own', 'vt-profile-public');
       if (typeof window.toast === 'function') window.toast('Hồ sơ chưa mở được. Thanh điều hướng đã được khôi phục.', 'error');
       return false;
     }
     if (!opened) {
       // Last-resort visual recovery: preserve the current dock and report the
       // actual error rather than hiding navigation without changing screens.
-      document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+      document.body.classList.remove('vt-profile-open', 'vt-profile-own', 'vt-profile-public');
       if (typeof window.toast === 'function') window.toast('Chưa mở được hồ sơ cá nhân. Thanh điều hướng vẫn được giữ nguyên.', 'error');
       return false;
     }
@@ -904,7 +1078,7 @@
         console.error('[Vân Trì profile navigation]', error);
         $('vtProfile')?.remove();
         $('pzl')?.classList.remove('vt-profile-mode');
-        document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+        document.body.classList.remove('vt-profile-open', 'vt-profile-own', 'vt-profile-public');
       });
     }, true);
   }
@@ -973,7 +1147,7 @@
     $('vtNotificationsScreen')?.remove();
     $('vtProfile')?.remove();
     $('pzl')?.classList.remove('vt-profile-mode', 'vt-notifications-mode');
-    document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+    document.body.classList.remove('vt-profile-open', 'vt-profile-own', 'vt-profile-public');
     const host = document.body;
     if (!host) { if (typeof toast === 'function') toast('Chưa mở được khu vực thông báo. Hãy tải lại trang.', 'error'); return false; }
     document.body.classList.add('vt-notifications-open');

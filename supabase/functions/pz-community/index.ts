@@ -69,7 +69,7 @@ async function ensureProfile(db: any, auth: any) {
   const identityHash = String(auth.identityHash || auth.guest?.phone_hash || '');
   if (!identityHash) throw new Error('Không xác định được danh tính hồ sơ Cộng đồng.');
   const { data: existing, error: readError } = await db.from('pz_community_profiles')
-    .select('id,court_code,display_name,avatar_path').eq('court_code', auth.courtCode)
+    .select('id,court_code,display_name,avatar_path,cover_path,bio').eq('court_code', auth.courtCode)
     .eq('phone_hash', identityHash).maybeSingle();
   if (readError) throw new Error('Không đọc được hồ sơ cộng đồng: ' + readError.message);
   let data = existing;
@@ -78,17 +78,17 @@ async function ensureProfile(db: any, auth: any) {
   if (!data) {
     const { data: inserted, error } = await db.from('pz_community_profiles').insert({
       court_code: auth.courtCode, phone_hash: identityHash, display_name: displayName,
-    }).select('id,court_code,display_name,avatar_path').single();
+    }).select('id,court_code,display_name,avatar_path,cover_path,bio').single();
     if (error || !inserted) throw new Error('Không tạo được hồ sơ cộng đồng: ' + (error?.message || 'unknown'));
     data = inserted;
   } else if (data.display_name !== displayName) {
     const { data: updated, error } = await db.from('pz_community_profiles').update({
       display_name: displayName, updated_at: new Date().toISOString(),
-    }).eq('id', data.id).select('id,court_code,display_name,avatar_path').single();
+    }).eq('id', data.id).select('id,court_code,display_name,avatar_path,cover_path,bio').single();
     if (error || !updated) throw new Error('Không đồng bộ được tên hồ sơ: ' + (error?.message || 'unknown'));
     data = updated;
   }
-  return { ...data, avatar_url: publicUrl(db, data.avatar_path) };
+  return { ...data, bio: String(data.bio || ''), avatar_url: publicUrl(db, data.avatar_path), cover_url: publicUrl(db, data.cover_path) };
 }
 
 async function isVerifiedCheckin(db: any, auth: any) {
@@ -142,7 +142,7 @@ async function handle(req: Request): Promise<Response> {
         const { error } = await db.from(table).select(column, { head:true, count:'exact' }).limit(1);
         return !error;
       };
-      const [profiles, publicProfiles, posts, reactions, comments, reports, calls, devices, pushDeliveries, feedStats, roomSend, ownerValidator, ownerPing, buckets] = await Promise.all([
+      const [profiles, publicProfiles, posts, reactions, comments, reports, calls, devices, pushDeliveries, feedStats, roomSend, ownerValidator, ownerPing, buckets, profileExtension, publicProfileExtension, notifications, videoAuth, dayControl, dayModeRpc, dayOpenRpc, guardedAttendanceRpc] = await Promise.all([
         probe('pz_community_profiles','id'), probe('pz_community_profile_public','id'),
         probe('pz_community_posts','id'), probe('pz_community_reactions','post_id'),
         probe('pz_community_comments','id'), probe('pz_community_reports','id'),
@@ -153,6 +153,14 @@ async function handle(req: Request): Promise<Response> {
         db.rpc('pz_owner_token_court',{p_owner:''}).then((r:any)=>!r.error && (r.data===null || r.data==='')).catch(()=>false),
         db.rpc('pz_lobby_owner_ping',{p_owner:'',p_token:''}).then((r:any)=>!r.error && r.data?.status==='unauthorized').catch(()=>false),
         db.storage.listBuckets().then((r:any)=>!r.error && (r.data||[]).some((b:any)=>b.id==='pz-community')).catch(()=>false),
+        probe('pz_community_profiles','cover_path,bio'),
+        probe('pz_community_profile_public','cover_path,bio'),
+        probe('pz_community_notifications','id'),
+        db.rpc('pz_lobby_video_auth',{p_token:'health-probe-invalid',p_owner:''}).then((r:any)=>!r.error && r.data?.status==='unauthorized').catch(()=>false),
+        db.from('pz_lobby_day_control').select('court_code',{head:true,count:'exact'}).limit(1).then((r:any)=>!r.error).catch(()=>false),
+        db.rpc('pz_lobby_mode_status',{p_court:''}).then((r:any)=>!r.error && r.data?.status==='invalid_court').catch(()=>false),
+        db.rpc('pz_lobby_set_social_mode',{p_owner:'',p_social:false}).then((r:any)=>!r.error && r.data?.status==='unauthorized').catch(()=>false),
+        db.rpc('pz_lobby_join_daily',{p_court:'',p_room:'',p_phone:'',p_name:'',p_session_id:null,p_time_slots:[],p_attendance_mode:'invalid'}).then((r:any)=>!r.error && r.data?.status==='bad_phone').catch(()=>false),
       ]);
       const checks = {
         migration43_community_tables: [profiles,publicProfiles,posts,reactions,comments,reports,calls,devices].every(Boolean),
@@ -162,9 +170,17 @@ async function handle(req: Request): Promise<Response> {
         migration49_room_send_rpc: !!roomSend,
         owner_token_validator: !!ownerValidator,
         owner_lobby_ping_rpc: !!ownerPing,
+        migration75_profile_cover_bio: !!profileExtension && !!publicProfileExtension,
+        migration75_notifications_table: !!notifications,
+        migration76_lobby_video_auth: !!videoAuth,
+        migration77_persistent_day_control: !!dayControl,
+        migration77_mode_status_rpc: !!dayModeRpc,
+        migration77_owner_open_rpc: !!dayOpenRpc,
+        migration77_guarded_attendance_rpc: !!guardedAttendanceRpc,
       };
-      const ready = Object.values(checks).every(Boolean);
-      return respond({ok:ready,service:'pz-community',version:'2026-12-26-owner-lounge-auth-health-04',ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
+      const ready = Object.entries(checks).filter(([key])=>key!=='migration76_lobby_video_auth').every(([,value])=>Boolean(value));
+      const video_ready = !!videoAuth;
+      return respond({ok:ready,service:'pz-community',version:'2026-12-27-profile-notifications-video-global-06',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
     }
 
     const auth = await authenticate(db, String(input.p_token || ''), String(input.p_owner || ''));
@@ -191,17 +207,96 @@ async function handle(req: Request): Promise<Response> {
         identityRows = data || [];
         const ids = [...new Set(identityRows.map((x: any) => x.id))];
         if (ids.length) {
-          const { data: publicRows, error: publicError } = await db.from('pz_community_profile_public').select('id,display_name,avatar_path').in('id', ids);
+          const { data: publicRows, error: publicError } = await db.from('pz_community_profile_public').select('id,display_name,avatar_path,cover_path,bio').in('id', ids);
           if (publicError) throw publicError;
           profiles = publicRows || [];
         }
       }
       const idByHash = new Map(identityRows.map((x: any) => [x.phone_hash, x.id]));
       const publicById = new Map(profiles.map((p: any) => [p.id, p]));
-      return respond({ ok: true, members: rows.map(x => { const profileId = idByHash.get(x.phone_hash); const p: any = profileId ? publicById.get(profileId) : null; return p ? { member_id: x.member_id, profile_id: profileId, display_name: p.display_name, avatar_url: publicUrl(db, p.avatar_path) } : null; }).filter(Boolean) });
+      return respond({ ok: true, members: rows.map(x => { const profileId = idByHash.get(x.phone_hash); const p: any = profileId ? publicById.get(profileId) : null; return p ? { member_id: x.member_id, profile_id: profileId, display_name: p.display_name, bio: String(p.bio || ''), avatar_url: publicUrl(db, p.avatar_path), cover_url: publicUrl(db, p.cover_path) } : null; }).filter(Boolean) });
     }
 
     if (action === 'profile') return respond({ ok: true, profile });
+
+    if (action === 'profile_view') {
+      const profileId = String(input.profile_id || '');
+      if (!uuidRe.test(profileId)) return respond({ error: 'Mã hồ sơ không hợp lệ.' }, 400);
+      const { data: target, error: targetError } = await db.from('pz_community_profile_public')
+        .select('id,court_code,display_name,avatar_path,cover_path,bio,updated_at')
+        .eq('id', profileId).eq('court_code', courtCode).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return respond({ error: 'Không tìm thấy hồ sơ trong cộng đồng Vân Trì.' }, 404);
+      const { data: targetPosts, error: postsError } = await db.from('pz_community_posts')
+        .select('id,category,content,media,created_at,updated_at')
+        .eq('court_code', courtCode).eq('author_profile_id', profileId).eq('is_deleted', false)
+        .order('created_at', { ascending: false }).limit(10);
+      if (postsError) throw postsError;
+      const publicProfile = {
+        id: target.id, display_name: target.display_name, bio: String(target.bio || ''),
+        avatar_url: publicUrl(db, target.avatar_path), cover_url: publicUrl(db, target.cover_path),
+        updated_at: target.updated_at,
+      };
+      const items = (targetPosts || []).map((post:any) => ({
+        ...post,
+        media: (Array.isArray(post.media) ? post.media : []).map((media:any) => ({ ...media, url: publicUrl(db, media.path) })),
+      }));
+      return respond({ ok: true, profile: publicProfile, items });
+    }
+
+    if (action === 'member_profile') {
+      const memberId = String(input.member_id || '');
+      if (!uuidRe.test(memberId)) return respond({ error:'Mã thành viên không hợp lệ.' },400);
+      // A shared LiveKit room can contain participants from multiple xé vé rooms.
+      // Resolve their public profile by member ID inside the same court, without
+      // exposing phone numbers or hashes to the caller.
+      const { data: targetMember, error: memberLookupError } = await db.from('pz_lobby_members')
+        .select('id,session_id,court_code,room_code,phone,display_name,left_at,last_seen')
+        .eq('id',memberId).eq('court_code',courtCode).is('left_at',null)
+        .gt('last_seen',new Date(Date.now()-3*60*1000).toISOString()).maybeSingle();
+      if (memberLookupError) throw memberLookupError;
+      if (!targetMember) return respond({ error:'Thành viên không còn hoạt động trong Vân Trì.' },404);
+      const { data: guestSession, error: guestLookupError } = targetMember.session_id
+        ? await db.from('guest_sessions').select('phone_hash,status,expires_at,court_code,room_code')
+            .eq('id',targetMember.session_id).maybeSingle()
+        : { data:null, error:null };
+      if (guestLookupError) throw guestLookupError;
+      let identityHash = '';
+      if (guestSession) {
+        // A lobby row by itself is not enough to read a guest profile: its
+        // underlying guest session must still be active and match this venue.
+        const sessionValid = guestSession.status === 'active'
+          && Date.parse(String(guestSession.expires_at || '')) > Date.now()
+          && normalizeCode(guestSession.court_code) === courtCode
+          && normalizeCode(guestSession.room_code) === normalizeCode(targetMember.room_code);
+        if (sessionValid) identityHash = String(guestSession.phone_hash || '');
+      } else if (!targetMember.session_id
+        && String(targetMember.display_name || '').trim().toLocaleLowerCase('vi') === 'chủ sân') {
+        // Owners deliberately have no guest_sessions row. The owner profile is
+        // addressed by a separate per-venue identity hash and stays public-only.
+        identityHash = await sha256('peakzone:community-owner:' + courtCode);
+      }
+      if (!identityHash) return respond({ ok:true, profile:null, items:[], member_id:memberId });
+      const { data: targetIdentity, error: identityError } = await db.from('pz_community_profiles')
+        .select('id').eq('court_code',courtCode).eq('phone_hash',identityHash).maybeSingle();
+      if (identityError) throw identityError;
+      if (!targetIdentity) return respond({ ok:true, profile:null, items:[], member_id:memberId });
+      const { data: target, error: targetError } = await db.from('pz_community_profile_public')
+        .select('id,court_code,display_name,avatar_path,cover_path,bio,updated_at')
+        .eq('id',targetIdentity.id).eq('court_code',courtCode).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return respond({ error:'Không tìm thấy hồ sơ công khai.' },404);
+      const { data: targetPosts, error: postsError } = await db.from('pz_community_posts')
+        .select('id,category,content,media,created_at,updated_at')
+        .eq('court_code',courtCode).eq('author_profile_id',target.id).eq('is_deleted',false)
+        .order('created_at',{ascending:false}).limit(10);
+      if (postsError) throw postsError;
+      const publicProfile = { id:target.id, display_name:target.display_name, bio:String(target.bio||''),
+        avatar_url:publicUrl(db,target.avatar_path), cover_url:publicUrl(db,target.cover_path), updated_at:target.updated_at };
+      const items = (targetPosts||[]).map((post:any)=>({ ...post,
+        media:(Array.isArray(post.media)?post.media:[]).map((media:any)=>({ ...media, url:publicUrl(db,media.path) })) }));
+      return respond({ ok:true, profile:publicProfile, items, member_id:memberId });
+    }
 
     if (action === 'upload_sign') {
       const mime = String(input.mime || '').toLowerCase();
@@ -217,15 +312,82 @@ async function handle(req: Request): Promise<Response> {
       return respond({ ok: true, path, token: data.token, url: publicUrl(db, path), mime, size });
     }
 
+    if (action === 'court_image_upload_sign') {
+      if (!auth.isOwner) return respond({ error:'Chỉ chủ sân đã xác thực mới được đổi ảnh sân.' },403);
+      const mime = String(input.mime || '').toLowerCase();
+      const size = Number(input.size || 0);
+      if (!['image/jpeg','image/png','image/webp'].includes(mime)) return respond({ error:'Ảnh sân chỉ hỗ trợ JPG, PNG hoặc WebP.' },400);
+      if (!Number.isFinite(size) || size <= 0 || size > 8*1024*1024) return respond({ error:'Ảnh sân tối đa 8 MB.' },400);
+      const ext = ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'} as Record<string,string>)[mime];
+      const path = `${courtCode}/_court-images/${crypto.randomUUID()}.${ext}`;
+      const { data, error } = await db.storage.from('pz-community').createSignedUploadUrl(path,{upsert:false});
+      if (error || !data?.token) throw new Error('Không tạo được link tải ảnh sân: '+(error?.message||'unknown'));
+      return respond({ ok:true, path, token:data.token, url:publicUrl(db,path), mime, size });
+    }
+
     if (action === 'profile_update') {
-      const path = String(input.avatar_path || '');
-      if (path && !path.startsWith(`${courtCode}/${profile.id}/`)) return respond({ error: 'Ảnh đại diện không thuộc hồ sơ của bạn.' }, 403);
-      const { error } = await db.from('pz_community_profiles').update({ avatar_path: path || null, updated_at: new Date().toISOString() }).eq('id', profile.id);
-      if (error) throw new Error('Không lưu được ảnh đại diện: ' + error.message);
-      const { data, error: publicError } = await db.from('pz_community_profile_public').select('id,display_name,avatar_path').eq('id', profile.id).single();
-      if (publicError || !data) throw new Error('Không đọc lại được avatar: ' + (publicError?.message || 'unknown'));
-      const updated = { ...data, avatar_url: publicUrl(db, data.avatar_path) };
+      const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      for (const field of ['avatar_path','cover_path'] as const) {
+        if (Object.prototype.hasOwnProperty.call(input, field)) {
+          const path = String(input[field] || '');
+          if (path && !path.startsWith(`${courtCode}/${profile.id}/`)) {
+            return respond({ error: field === 'cover_path' ? 'Ảnh bìa không thuộc hồ sơ của bạn.' : 'Ảnh đại diện không thuộc hồ sơ của bạn.' }, 403);
+          }
+          update[field] = path || null;
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(input, 'bio')) {
+        update.bio = safeText(input.bio, 320);
+      }
+      if (Object.keys(update).length === 1) return respond({ error: 'Không có thông tin hồ sơ cần cập nhật.' }, 400);
+      const { error } = await db.from('pz_community_profiles').update(update).eq('id', profile.id).eq('court_code', courtCode);
+      if (error) throw new Error('Không lưu được hồ sơ: ' + error.message);
+      const { data, error: publicError } = await db.from('pz_community_profile_public')
+        .select('id,display_name,avatar_path,cover_path,bio,updated_at').eq('id', profile.id).eq('court_code', courtCode).single();
+      if (publicError || !data) throw new Error('Không đọc lại được hồ sơ: ' + (publicError?.message || 'unknown'));
+      const updated = { ...data, bio: String(data.bio || ''), avatar_url: publicUrl(db, data.avatar_path), cover_url: publicUrl(db, data.cover_path) };
       return respond({ ok: true, profile: updated });
+    }
+
+    if (action === 'notifications_list') {
+      const limit = Math.max(1, Math.min(50, Number(input.limit) || 30));
+      const [rowsResult, countResult] = await Promise.all([
+        db.from('pz_community_notifications')
+          .select('id,notification_type,post_id,comment_id,message,data,created_at,read_at,actor_profile_id')
+          .eq('court_code', courtCode).eq('recipient_profile_id', profile.id)
+          .order('created_at', { ascending: false }).limit(limit),
+        db.from('pz_community_notifications').select('id', { count: 'exact', head: true })
+          .eq('court_code', courtCode).eq('recipient_profile_id', profile.id).is('read_at', null),
+      ]);
+      if (rowsResult.error) throw rowsResult.error;
+      if (countResult.error) throw countResult.error;
+      const actorIds = [...new Set((rowsResult.data || []).map((row:any) => row.actor_profile_id))];
+      const { data: actors, error: actorsError } = actorIds.length
+        ? await db.from('pz_community_profile_public').select('id,display_name,avatar_path').eq('court_code', courtCode).in('id', actorIds)
+        : { data: [], error: null };
+      if (actorsError) throw actorsError;
+      const actorMap = new Map((actors || []).map((actor:any) => [actor.id, actor]));
+      const items = (rowsResult.data || []).map((row:any) => {
+        const actor:any = actorMap.get(row.actor_profile_id);
+        return { ...row, actor: actor ? { id:actor.id, display_name:actor.display_name, avatar_url:publicUrl(db,actor.avatar_path) } : null };
+      });
+      return respond({ ok:true, items, unread_count:Number(countResult.count || 0) });
+    }
+
+    if (action === 'notification_mark_read') {
+      const notificationId = String(input.notification_id || '');
+      const markAll = input.all === true;
+      if (!markAll && !uuidRe.test(notificationId)) return respond({ error:'Mã thông báo không hợp lệ.' },400);
+      let query = db.from('pz_community_notifications').update({ read_at:new Date().toISOString() })
+        .eq('court_code',courtCode).eq('recipient_profile_id',profile.id).is('read_at',null);
+      if (!markAll) query = query.eq('id',notificationId);
+      const { error } = await query;
+      if (error) throw error;
+      const { count, error:countError } = await db.from('pz_community_notifications')
+        .select('id',{count:'exact',head:true}).eq('court_code',courtCode)
+        .eq('recipient_profile_id',profile.id).is('read_at',null);
+      if (countError) throw countError;
+      return respond({ ok:true, unread_count:Number(count || 0) });
     }
 
     if (action === 'bootstrap') {

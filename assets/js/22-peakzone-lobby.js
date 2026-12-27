@@ -5958,6 +5958,16 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     return false;
   }
   window.PZLobbyOpen = openLobby;
+  // Read-only identity bridge for the personal-profile screen. The lobby's
+  // current member is held in this closure; relying only on window.__vtMe can
+  // fail when the lobby was already connected but its panel was not re-rendered.
+  window.PZGetCurrentLobbyMember = function () {
+    return me && me.id ? Object.assign({}, me) : null;
+  };
+  window.PZGetCurrentLobbyMembers = function () {
+    const rows = me && me.room ? (cache[me.room] || []) : [];
+    return rows.map(row => Object.assign({}, row));
+  };
   const pzCallUrlState = (() => { try { const u=new URL(location.href); return { invite:u.searchParams.get('pz_call')||'', decline:u.searchParams.get('pz_call_decline')||'', caller:u.searchParams.get('pz_caller_member')||'' }; } catch (_) { return {invite:'',decline:'',caller:''}; } })();
   const pzCallDeepLink = pzCallUrlState.invite;
   const pzCallDeclineLink = pzCallUrlState.decline;

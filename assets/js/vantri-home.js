@@ -48,10 +48,31 @@
   let notificationFetchBusy = false;
   const isUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
 
-  const getMe = () => window.__vtMe || null;
+  const phoneDigits = value => String(value || '').replace(/\D/g, '');
+  const getMembers = () => {
+    // Prefer the live lobby closure over the last rendered public cache.
+    const liveRows = window.PZGetCurrentLobbyMembers?.();
+    if (Array.isArray(liveRows) && liveRows.length) return liveRows;
+    return Array.isArray(window.__vtList) ? window.__vtList : [];
+  };
+  const getMe = () => {
+    // The lobby closure owns the authoritative identity. __vtMe can be stale
+    // after switching rooms or restoring a guest session, so it is secondary.
+    const live = window.PZGetCurrentLobbyMember?.();
+    if (live?.id) { window.__vtMe = live; return live; }
+    const currentPhone = phoneDigits(window.session?.phone);
+    if (currentPhone) {
+      const rosterMatch = getMembers().find(person => phoneDigits(person?.phone) === currentPhone && person?.id);
+      if (rosterMatch) return rosterMatch;
+    }
+    const cached = window.__vtMe;
+    if (!cached?.id) return null;
+    const cachedPhone = phoneDigits(cached.phone);
+    if (!currentPhone || !cachedPhone || cachedPhone === currentPhone) return cached;
+    return null;
+  };
   // The main app state is a top-level lexical `let state`, not a window property.
   const appState = () => { try { return typeof state !== 'undefined' && state && typeof state === 'object' ? state : null; } catch (_) { return null; } };
-  const getMembers = () => Array.isArray(window.__vtList) ? window.__vtList : [];
   const communityProfile = id => window.PZCommunityProfileForMember?.(String(id)) || null;
   const memberById = id => getMembers().find(p => String(p.id) === String(id)) || null;
   const getName = p => communityProfile(p?.id)?.display_name || p?.display_name || p?.name || 'Thành viên';
@@ -155,23 +176,30 @@
     return '<div class="vt-empty"><span>✦</span><b>Khoảnh khắc Vân Trì</b><small>Bảng tin sẽ hiển thị khi tải được bài viết cộng đồng.</small><button type="button" data-vt="community">Mở Cộng đồng</button></div>';
   };
 
-  function openProfile(id, fallback = null) {
+  function openProfile(id, fallback = null, forceOwn = false) {
     const rawId = cleanId(id);
     const member = memberById(rawId) || (String(getMe()?.id) === rawId ? getMe() : null) || fallback;
     if (!member) return false;
     const me = getMe();
     const memberId = cleanId(member.id || rawId);
-    const own = String(me?.id) === memberId;
+    const own = forceOwn === true || String(me?.id) === memberId;
     const mapped = communityProfile(memberId) || {};
     const profileId = cleanId(mapped.profile_id || fallback?.profile_id || (isUuid(rawId) ? rawId : ''));
     const slots = asArray(member.time_slots || member.timeSlots);
     const before = document.querySelector('#pzl main')?.scrollTop || 0;
     profileReturnScroll = before;
+    const profileHost = $('pzl');
+    if (profileHost) {
+      profileHost.hidden = false;
+      profileHost.removeAttribute('aria-hidden');
+      profileHost.style.removeProperty('display');
+    }
     $('vtProfile')?.remove();
     const dialog = document.createElement('section');
     dialog.id = 'vtProfile';
     dialog.className = 'vt-profile-screen';
     document.body.classList.add('vt-profile-open');
+    document.body.classList.toggle('vt-profile-own', own);
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-label', `Hồ sơ ${getName(member)}`);
@@ -310,7 +338,7 @@
     };
     renderProfile(mapped);
     dialog.addEventListener('click', async event => {
-      if (event.target.closest('[data-profile-back-lounge]')) return returnToLoungeHome();
+      if (event.target.closest('[data-profile-back-lounge]')) return returnToMainInterface();
       if (event.target.closest('[data-close]')) return closeProfile();
       const profileNav = event.target.closest('[data-profile-nav]');
       if (profileNav) {
@@ -413,7 +441,7 @@
   }
   function closeProfile() {
     $('vtProfile')?.remove();
-    document.body.classList.remove('vt-profile-open');
+    document.body.classList.remove('vt-profile-open', 'vt-profile-own');
     const main = document.querySelector('#pzl main');
     if (main) main.scrollTop = profileReturnScroll;
   }
@@ -430,31 +458,79 @@
     });
   }
   function returnToMainInterface() {
+    // This action always leaves the Vân Trì lounge/chat shell and returns to
+    // PeakZone's actual main application. It must never route back to the
+    // lounge list (#pzlTab-list) because the user explicitly chose Trang chủ.
     closeProfile();
-    document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+    document.body.classList.remove(
+      'pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active',
+      'vt-profile-open', 'vt-profile-own'
+    );
+
     const shell = $('pzl');
-    shell?.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus', 'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode');
-    const guestLive = $('gSecLive');
-    // gSecLive is present in the shared HTML even for owner/admin accounts.
-    // Only a real guest session should leave Sảnh Trà Đá for the guest dashboard.
-    const isGuestMain = document.body.classList.contains('pz-guest-mode') || window.session?.role === 'guest';
-    if (guestLive && isGuestMain) {
-      $('mainApp')?.classList.remove('hidden');
-      if (shell) shell.hidden = true;
-      window.requestAnimationFrame?.(() => {
-        if (typeof window.scrollGuestSection === 'function') window.scrollGuestSection('gSecLive');
-        else guestLive.scrollIntoView({ behavior:'smooth', block:'start' });
-      });
-      return;
+    if (shell) {
+      shell.classList.remove(
+        'pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus',
+        'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode',
+        'pzl-call-mode', 'pzl-direct-call-mode'
+      );
+      shell.hidden = true;
+      shell.setAttribute('aria-hidden', 'true');
     }
-    // Owner/member fallback: return to the existing Vân Trì lounge home.
-    if (shell) shell.hidden = false;
-    view = 'home'; lastMarkup = '';
-    $('pzlTab-list')?.click();
-    render();
+
+    // Re-open the real PeakZone application instead of only scrolling the
+    // background page. #tab-rooms is the main home container for guest users;
+    // its guest tabs contain Trực tiếp, Đăng ký and Giải đấu.
+    const mainApp = $('mainApp');
+    if (mainApp) {
+      mainApp.hidden = false;
+      mainApp.removeAttribute('aria-hidden');
+      mainApp.style.removeProperty('display');
+      mainApp.classList.remove('hidden');
+    }
+    $('loginGate')?.classList.add('hidden');
+
+    const isGuestMain = document.body.classList.contains('pz-guest-mode')
+      || window.session?.role === 'guest'
+      || !!$('guestHomeCard');
+    const targetTab = isGuestMain ? 'rooms' : 'dashboard';
+    let switched = false;
+    try {
+      if (typeof window.PZSwitchMainTab === 'function') switched = window.PZSwitchMainTab(targetTab) === true;
+    } catch (error) { console.warn('[PeakZone main navigation] switch tab failed', error); }
+    if (!switched) {
+      // Use the real main-app navigation button when the bridge is not present;
+      // its existing inline handler calls switchTab() and re-renders the page.
+      const mainNavButton = $(isGuestMain ? 'nav-rooms' : 'nav-dashboard');
+      if (mainNavButton) {
+        try { mainNavButton.click(); switched = true; } catch (error) { console.warn('[PeakZone main navigation] nav click failed', error); }
+      }
+    }
+    // A final visibility guard covers older builds without the bridge.
+    if (!switched) {
+      $('tab-rooms')?.classList.toggle('hidden', !isGuestMain);
+      $('tab-dashboard')?.classList.toggle('hidden', isGuestMain);
+    }
+
+    // Wait for renderGuestHomeCard / guest tabs to finish, then explicitly
+    // select the main-page "Trực tiếp" tab and its bottom-nav item.
+    const finishMainNavigation = () => {
+      if (mainApp) mainApp.classList.remove('hidden');
+      if (isGuestMain) {
+        window.pzApplyGuestTabs?.();
+        const liveTab = document.querySelector('#guestHomeCard .pz-guest-bottom-nav button[onclick*="gSecLive"]');
+        if (liveTab) liveTab.click();
+        else if (typeof window.scrollGuestSection === 'function') window.scrollGuestSection('gSecLive');
+        else $('gSecLive')?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      } else {
+        window.scrollTo?.({ top: 0, behavior: 'auto' });
+      }
+    };
+    if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(finishMainNavigation);
+    else window.setTimeout(finishMainNavigation, 0);
   }
-  // Explicit navigation target: legacy main homepage (Trực tiếp / Đăng ký /
-  // Giải đấu / Hồ sơ cá nhân), kept separate from Sảnh Trà Đá.
+  // Explicit navigation target: the actual PeakZone main application, not
+  // the Sảnh Trà Đá list or the Phòng Chat shell.
   window.PZReturnToMainInterface = returnToMainInterface;
 
   function openConversation(id) {
@@ -467,20 +543,86 @@
     setTimeout(tryOpen, 700);
   }
   window.VTProfile = openProfile;
-  async function openMyProfile() {
+  window.VTCloseMyProfile = closeProfile;
+  function openMyProfile() {
+    const session = window.session || {};
     let me = getMe();
-    if (!me?.id && window.session?.role === 'guest' && typeof window.PZLobbyOpen === 'function') {
-      try { await window.PZLobbyOpen(); } catch (error) { console.warn('[Vân Trì profile] restore current member', error); }
-      me = getMe();
+    const phone = phoneDigits(session.phone);
+
+    if (!me?.id && phone) {
+      const match = getMembers().find(person => phoneDigits(person?.phone) === phone && person?.id);
+      if (match) me = match;
     }
-    if (!me?.id) {
-      if (typeof window.toast === 'function') window.toast('Chưa tải được thông tin thành viên. Vui lòng thử lại sau khi kết nối sảnh.', 'info');
+
+    // Open the profile immediately. Do not await PZLobbyOpen(): on slow or
+    // interrupted connections that promise can remain pending, leaving the
+    // user with a vanished navigation dock and no visible profile screen.
+    const displayName = String(session.name || session.displayName || me?.name || me?.display_name || 'Khách').trim() || 'Khách';
+    const profileMember = me?.id ? me : {
+      id: `self-${phone || 'guest'}`,
+      name: displayName,
+      display_name: displayName,
+      phone: String(session.phone || ''),
+      avatar_url: String(session.avatar_url || '')
+    };
+
+    const profileHost = $('pzl');
+    if (!profileHost) {
+      if (typeof window.toast === 'function') window.toast('Chưa tải được khung Sảnh Trà Đá. Vui lòng mở lại sảnh rồi thử Hồ sơ cá nhân.', 'info');
       return false;
     }
-    openProfile(me.id, me);
-    return !!$('vtProfile');
+    profileHost.hidden = false;
+    profileHost.removeAttribute('aria-hidden');
+    profileHost.style.removeProperty('display');
+    profileHost.classList.add('chat-mobile-mode');
+
+    if (me?.id) window.__vtMe = me;
+    const opened = openProfile(profileMember.id, profileMember, true);
+    if (!opened) {
+      // Last-resort visual recovery: preserve the current dock and report the
+      // actual error rather than hiding navigation without changing screens.
+      document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+      if (typeof window.toast === 'function') window.toast('Chưa mở được hồ sơ cá nhân. Thanh điều hướng vẫn được giữ nguyên.', 'error');
+      return false;
+    }
+
+    // Restore the live lobby identity in the background. When it becomes
+    // available, replace the temporary session-backed shell with real member
+    // data without blocking the first paint or the bottom navigation.
+    if (!me?.id && session.role === 'guest' && typeof window.PZLobbyOpen === 'function') {
+      Promise.resolve().then(() => window.PZLobbyOpen()).then(() => {
+        const live = window.PZGetCurrentLobbyMember?.() || getMe();
+        if (!live?.id) return;
+        window.__vtMe = live;
+        const currentProfile = $('vtProfile');
+        if (currentProfile?.isConnected && document.body.classList.contains('vt-profile-open')) {
+          openProfile(live.id, live, true);
+        }
+      }).catch(error => console.warn('[Vân Trì profile] background member restore', error));
+    }
+    return true;
   }
   window.VTOpenMyProfile = openMyProfile;
+
+  // Capture these high-level destinations before legacy lounge listeners can
+  // route them back to the Sảnh list or an unrelated guest statistics section.
+  if (!window.__PZ_MAIN_HOME_PROFILE_CAPTURE_BOUND__) {
+    window.__PZ_MAIN_HOME_PROFILE_CAPTURE_BOUND__ = true;
+    document.addEventListener('click', event => {
+      const target = event.target?.closest?.('[data-vt-chat-nav="home"], [data-home-main], #pzHomeBottomNav [data-home-tab="home"]');
+      if (!target) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      returnToMainInterface();
+    }, true);
+    document.addEventListener('click', event => {
+      const target = event.target?.closest?.('[data-vt-chat-nav="profile"], #pzHomeBottomNav [data-home-tab="me"], [data-home-profile]');
+      if (!target) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      Promise.resolve(openMyProfile()).catch(error => console.warn('[Vân Trì profile navigation]', error));
+    }, true);
+  }
   window.VTCommunityProfile = (person) => {
     if (!person) return;
     const found = getMembers().find(p => String(communityProfile(p.id)?.profile_id || '') === String(person.id || ''));

@@ -519,9 +519,27 @@
       return;
     }
     if (tab === 'home') {
-      if (pzl) pzl.hidden = true;
-      document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
-      showSection('home');
+      setActiveNav('home');
+      if (typeof window.PZReturnToMainInterface === 'function') {
+        window.PZReturnToMainInterface();
+        return;
+      }
+      // Fail-safe: never route the explicit Home action back into the lounge.
+      document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active');
+      if (pzl) { pzl.hidden = true; pzl.setAttribute('aria-hidden', 'true'); }
+      const main = $('mainApp');
+      if (main) main.classList.remove('hidden');
+      const guestMain = document.body.classList.contains('pz-guest-mode') || window.session?.role === 'guest' || !!$('guestHomeCard');
+      const target = guestMain ? 'rooms' : 'dashboard';
+      if (typeof window.PZSwitchMainTab === 'function') window.PZSwitchMainTab(target);
+      else $(guestMain ? 'nav-rooms' : 'nav-dashboard')?.click();
+      window.requestAnimationFrame?.(() => {
+        if (guestMain) {
+          window.pzApplyGuestTabs?.();
+          window.scrollGuestSection?.('gSecLive');
+          $('gSecLive')?.scrollIntoView?.({ behavior:'auto', block:'start' });
+        } else window.scrollTo?.({ top:0, behavior:'auto' });
+      });
       return;
     }
     if (tab === 'community') { if (pzl) pzl.hidden = true; document.body.classList.remove('pz-board-ui'); openCommunity(); return; }

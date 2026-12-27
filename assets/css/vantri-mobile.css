@@ -1411,3 +1411,41 @@ body.vt-profile-open #vtNav{display:none!important;visibility:hidden!important;p
   #pzl #vtProfile .vt-personal-bottom-nav>button>small{font-size:7px!important}
   #pzl #vtProfile .vt-personal-bottom-nav>button.is-plus{flex-basis:45px!important;width:45px!important;height:45px!important;min-width:45px!important;min-height:45px!important}
 }
+
+
+/* 2026-12-28 navigation recovery: the profile dock must win over older
+   temporary rules that hid it; profile screen remains visible over the lobby. */
+body.vt-profile-open #pzl #vtProfile.vt-personal-profile-screen{
+  display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;
+}
+body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{
+  position:fixed!important;left:50%!important;right:auto!important;
+  bottom:calc(5px + env(safe-area-inset-bottom,0px))!important;
+  display:flex!important;visibility:visible!important;opacity:1!important;
+  pointer-events:auto!important;z-index:10090!important;
+}
+body.vt-profile-open.vt-profile-own #pzl>.vt-chat-bottom-nav{
+  display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+body.vt-profile-open:not(.vt-profile-own) #pzl>.vt-chat-bottom-nav{
+  display:grid!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:10090!important;
+}
+
+
+/* 2026-12-28 final recovery: current user's profile must render as a full
+   screen and keep its own bottom navigation visible over previous hide rules. */
+html body.vt-profile-open.vt-profile-own #pzl #vtProfile.vt-personal-profile-screen{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  pointer-events:auto!important;position:fixed!important;inset:0!important;
+  z-index:10080!important;overflow-x:hidden!important;overflow-y:auto!important;
+}
+html body.vt-profile-open.vt-profile-own #pzl #vtProfile.vt-personal-profile-screen .vt-personal-bottom-nav{
+  display:flex!important;visibility:visible!important;opacity:1!important;
+  pointer-events:auto!important;position:fixed!important;left:50%!important;
+  right:auto!important;bottom:calc(5px + env(safe-area-inset-bottom,0px))!important;
+  z-index:10100!important;transform:translateX(-50%)!important;
+}
+html body.vt-profile-open.vt-profile-own #pzl>.vt-chat-bottom-nav{
+  display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+html body.vt-profile-open.vt-profile-own #pzl{visibility:visible!important;opacity:1!important;}

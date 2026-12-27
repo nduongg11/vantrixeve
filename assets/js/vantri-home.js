@@ -66,6 +66,31 @@
         transform:translateX(-50%)!important;
       }
       html body.vt-profile-open.vt-profile-own #pzl>.vt-chat-bottom-nav { display:none!important; visibility:hidden!important; pointer-events:none!important; }
+      /* The Vân Trì member profile is a separate full-screen route. Do not let
+         the lobby's game/chat split panes remain visible behind or beside it. */
+      html body.vt-profile-open.vt-profile-own #pzl.vt-profile-mode {
+        position:fixed!important; inset:0!important; z-index:12000!important;
+        display:block!important; width:100vw!important; max-width:none!important;
+        height:100dvh!important; min-height:0!important; max-height:100dvh!important;
+        padding:0!important; margin:0!important; overflow:hidden!important;
+        grid-template-columns:none!important; grid-template-rows:none!important;
+        transform:none!important; contain:none!important;
+      }
+      html body.vt-profile-open.vt-profile-own #pzl.vt-profile-mode > :not(#vtProfile) {
+        display:none!important; visibility:hidden!important; pointer-events:none!important;
+      }
+      html body.vt-profile-open.vt-profile-own #pzl.vt-profile-mode > #vtProfile.vt-personal-profile-screen {
+        display:block!important; position:absolute!important; inset:0!important;
+        width:100%!important; height:100%!important; min-height:0!important;
+        max-width:none!important; max-height:none!important; margin:0!important;
+        overflow-x:hidden!important; overflow-y:auto!important; z-index:12001!important;
+      }
+      html body.vt-profile-open.vt-profile-own #pzl.vt-profile-mode #vtProfile .vt-personal-bottom-nav {
+        position:fixed!important; left:50%!important; right:auto!important;
+        bottom:calc(5px + env(safe-area-inset-bottom,0px))!important;
+        z-index:12003!important; display:flex!important; visibility:visible!important;
+        opacity:1!important; pointer-events:auto!important; transform:translateX(-50%)!important;
+      }
     `;
     (document.head || document.documentElement).appendChild(style);
   }
@@ -88,7 +113,7 @@
     // Select the live section first (which also updates the original 5-tab nav),
     // then return the viewport to the top of the true PeakZone home.
     window.scrollGuestSection?.('gSecLive');
-    const personalTab = document.querySelector('#guestHomeCard .pz-guest-bottom-nav [data-tab="me"] small');
+    const personalTab = document.querySelector('#guestHomeCard .pz-guest-bottom-nav button[onclick*="gSecProfile"] small');
     if (personalTab) personalTab.textContent = 'Cá nhân';
     window.scrollTo?.({ top: 0, behavior: 'auto' });
   }
@@ -97,15 +122,19 @@
   }
   installPeakZoneMainHomeStyles();
 
-  // The legacy guest tab labelled "Cá nhân" should open the full profile screen,
-  // not merely the small match-statistics section. Capture it before the old
-  // tab handler so its five-item profile dock remains in control.
+  // PeakZone's own profile remains the native guest profile section (#gSecProfile).
+  // It must never be redirected into the separate Vân Trì/Sảnh Trà Đá member profile.
   document.addEventListener('click', event => {
-    const button = event.target?.closest?.('#guestHomeCard .pz-guest-bottom-nav [data-tab="me"]');
+    const button = event.target?.closest?.('#mainApp #guestHomeCard .pz-guest-bottom-nav button[onclick*="gSecProfile"]');
     if (!button) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    Promise.resolve(window.VTOpenMyProfile?.()).catch(error => console.warn('[PeakZone profile navigation]', error));
+    const shell = $('pzl');
+    if (shell) { shell.hidden = true; shell.setAttribute('aria-hidden', 'true'); }
+    document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active', 'vt-profile-open', 'vt-profile-own');
+    $('mainApp')?.classList.remove('hidden');
+    window.pzApplyGuestTabs?.();
+    window.requestAnimationFrame?.(() => window.scrollGuestSection?.('gSecProfile', button));
   }, true);
 
   // If a lounge/chat overlay is opened again from the main home, restore the
@@ -299,7 +328,16 @@
       profileHost.hidden = false;
       profileHost.removeAttribute('aria-hidden');
       profileHost.style.removeProperty('display');
+      // A personal Vân Trì profile is a standalone screen, not a pane inside
+      // the split games/chat layout. Reset all previous overlay/floating modes.
+      profileHost.classList.remove(
+        'pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus',
+        'pzl-chat-floating-shell', 'pzl-chat-floating-list'
+      );
+      if (own) profileHost.classList.add('vt-profile-mode');
+      else profileHost.classList.remove('vt-profile-mode');
     }
+    if (own) document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active');
     $('vtProfile')?.remove();
     const dialog = document.createElement('section');
     dialog.id = 'vtProfile';
@@ -444,7 +482,7 @@
     };
     renderProfile(mapped);
     dialog.addEventListener('click', async event => {
-      if (event.target.closest('[data-profile-back-lounge]')) return returnToMainInterface();
+      if (event.target.closest('[data-profile-back-lounge]')) return returnToLoungeHome();
       if (event.target.closest('[data-close]')) return closeProfile();
       const profileNav = event.target.closest('[data-profile-nav]');
       if (profileNav) {
@@ -547,13 +585,19 @@
   }
   function closeProfile() {
     $('vtProfile')?.remove();
+    $('pzl')?.classList.remove('vt-profile-mode');
     document.body.classList.remove('vt-profile-open', 'vt-profile-own');
     const main = document.querySelector('#pzl main');
     if (main) main.scrollTop = profileReturnScroll;
   }
   function returnToLoungeHome() {
     closeProfile();
-    if ($('pzl')) $('pzl').hidden = false;
+    if ($('pzl')) {
+      $('pzl').hidden = false;
+      $('pzl').removeAttribute('aria-hidden');
+      $('pzl').classList.remove('pzl-game-page-focus', 'pzl-private-game-focus', 'pzl-board-home-focus');
+    }
+    document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active');
     view = 'home';
     lastMarkup = '';
     $('pzlTab-list')?.click();
@@ -678,7 +722,12 @@
     profileHost.hidden = false;
     profileHost.removeAttribute('aria-hidden');
     profileHost.style.removeProperty('display');
-    profileHost.classList.add('chat-mobile-mode');
+    // Profile mode has its own full-screen layout. Do not force the chat
+    // mobile layout here: on tablet/desktop that layout leaves the game pane
+    // beside the chat pane and can make the profile appear to be missing.
+    profileHost.classList.remove('chat-mobile-mode', 'pzl-chat-floating-shell', 'pzl-chat-floating-list');
+    profileHost.classList.add('vt-profile-mode');
+    document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active');
 
     if (me?.id) window.__vtMe = me;
     const opened = openProfile(profileMember.id, profileMember, true);

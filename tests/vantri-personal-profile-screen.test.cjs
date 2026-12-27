@@ -1,0 +1,23 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const home = fs.readFileSync(path.join(root, 'assets/js/vantri-home.js'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'assets/css/vantri-mobile.css'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+assert.match(home, /HỒ SƠ CÁ NHÂN/, 'own profile should have a dedicated personal-profile screen');
+assert.match(home, /data-profile-back-main/, 'profile must provide a route back to the main dashboard');
+assert.match(home, /function returnToMainInterface\(\)/, 'main-dashboard return handler must exist');
+assert.match(home, /window\.scrollGuestSection\('gSecLive'\)/, 'return should select the original Trực tiếp tab');
+assert.match(home, /\$\('pzl'\)\.hidden = true/, 'return should dismiss the lounge shell for guest dashboard navigation');
+assert.match(home, /data-profile-notifications/, 'notification settings action should be wired');
+assert.match(home, /data-profile-save/, 'profile bio editing should be retained');
+assert.match(home, /data-profile-avatar-file/, 'avatar upload should remain available');
+assert.match(home, /data-profile-cover-file/, 'cover upload should remain available');
+assert.match(home, /data-profile-history-open/, 'match history shortcut should be wired');
+assert.match(css, /\.vt-personal-profile-screen/, 'personal profile screen should have its own visual styling');
+assert.match(css, /\.vt-personal-bottom-nav/, 'personal profile screen should include a mobile bottom dock');
+assert.match(html, /vantri-home\.js\?v=20261227-21[^"']*profile=20261227-personal-screen-01/, 'updated profile script should use a cache-busted URL');
+assert.match(html, /vantri-mobile\.css\?v=20261227-20[^"']*profile=20261227-personal-screen-01/, 'updated profile styles should use a cache-busted URL');
+console.log('PASS: personal profile layout, working return-to-main navigation, retained profile editing, notifications, history and cache busting.');

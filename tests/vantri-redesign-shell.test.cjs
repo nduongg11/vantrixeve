@@ -36,7 +36,7 @@ test('Ticket action delegates to the existing backend-confirmed lobby operation'
 test('The home feed preview is based only on the existing community bootstrap data', () => {
   assert.match(community, /async function warmHome\(force = false\)/);
   assert.match(community, /api\('bootstrap', \{ limit: 6 \}\)/);
-  assert.match(community, /function homePreview\(\)[\s\S]*state\.posts\.slice\(0, 1\)/);
+  assert.match(community, /function homePreview\(\)[\s\S]*state\.posts\.slice\(0, 2\)/);
   assert.match(community, /window\.PZCommunityHomePreview = homePreview/);
   assert.doesNotMatch(community, /mockPosts|fakePosts|demoPosts/i);
   assert.match(community, /const face = `\<button[\s\S]*?author\.avatar_url \? `<img/);
@@ -59,7 +59,7 @@ test('Profile and member-search overlay styles target the actual sibling overlay
 });
 
 test('Primary navigation has five required slots and no dedicated Community tab', () => {
-  assert.match(home, /\['home','home','Trang chủ'\],\['wait','users','Phòng chờ'\],\['new','plus','Tạo mới'\],\['game','gamepad','Trò chơi'\],\['me','user','Cá nhân'\]/);
+  assert.match(home, /\['home','⌂','Trang chủ'\],\['wait','♧','Phòng chờ'\],\['new','＋','Tạo mới'\],\['game','♟','Trò chơi'\],\['me','◉','Cá nhân'\]/);
   assert.match(home, /key==='new'.*PZOpenCommunity/s);
   assert.doesNotMatch(home, /\['community'\s*,/);
 });

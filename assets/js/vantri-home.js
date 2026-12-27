@@ -55,6 +55,18 @@
       body.pz-guest-mode.pz-peakzone-main-home #mainApp main { padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important; }
       body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard { display:block!important; max-width:760px!important; padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important; }
       body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #gSecLive #gGuestLobbyQueue.pz-home-legacy-queue { display:block!important; }
+      #guestHomeCard #gSecLive #pzMainHomeLogoutBar {
+        display:none; align-items:center; justify-content:space-between; gap:12px;
+        margin:0 0 12px!important; padding:10px 12px;
+        border:1px solid rgba(248,113,113,.32); border-radius:15px;
+        background:linear-gradient(110deg,rgba(86,24,43,.72),rgba(18,37,68,.96));
+      }
+      body.pz-peakzone-main-home #guestHomeCard #gSecLive #pzMainHomeLogoutBar { display:flex!important; }
+      #guestHomeCard #gSecLive #pzMainHomeLogoutBar .pz-main-home-exit-copy { display:flex; flex-direction:column; gap:3px; min-width:0; }
+      #guestHomeCard #gSecLive #pzMainHomeLogoutBar .pz-main-home-exit-copy b { color:#fff; font-size:12px; font-weight:900; }
+      #guestHomeCard #gSecLive #pzMainHomeLogoutBar .pz-main-home-exit-copy small { color:#cbd5e1; font-size:10px; line-height:1.3; }
+      #guestHomeCard #gSecLive #pzMainHomeLogout { flex:0 0 auto; min-height:40px; padding:8px 15px; border:1px solid rgba(254,205,211,.35); border-radius:999px; background:linear-gradient(120deg,#be123c,#e11d48); color:#fff; font-size:12px; font-weight:900; box-shadow:0 5px 14px rgba(190,18,60,.22); }
+      #guestHomeCard #gSecLive #pzMainHomeLogout:disabled { opacity:.65; cursor:wait; }
       html body.vt-profile-open.vt-profile-own #pzl #vtProfile.vt-personal-profile-screen {
         display:block!important; visibility:visible!important; opacity:1!important; pointer-events:auto!important;
         position:fixed!important; inset:0!important; z-index:10080!important; overflow-x:hidden!important; overflow-y:auto!important;
@@ -104,6 +116,66 @@
     const lounge = $('pzLounge');
     if (lounge && utilities?.contains(lounge)) box.insertBefore(lounge, live);
   }
+
+  // The Sảnh Trà Đá redesign removes the original guest topbar (including its
+  // logout control). Re-create a dedicated exit control only inside PeakZone's
+  // own Live section; it stays hidden while the user is in the lounge/chat UI.
+  function ensurePeakZoneMainHomeLogout() {
+    const box = $('guestHomeCard');
+    const live = box?.querySelector('#gSecLive');
+    if (!box || !live) return false;
+    let bar = live.querySelector('#pzMainHomeLogoutBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'pzMainHomeLogoutBar';
+      bar.setAttribute('aria-label', 'Thoát tài khoản PeakZone');
+      bar.innerHTML = `
+        <span class="pz-main-home-exit-copy"><b>PEAKZONE · TRỰC TIẾP</b><small>Thoát tài khoản và xem ảnh tổng kết phiên</small></span>
+        <button type="button" id="pzMainHomeLogout" class="pz-guest-logout" aria-label="Thoát tài khoản PeakZone">Thoát</button>`;
+      live.prepend(bar);
+    }
+    const button = bar.querySelector('#pzMainHomeLogout');
+    if (button && !button.dataset.pzBound) {
+      button.dataset.pzBound = '1';
+      button.addEventListener('click', async () => {
+        if (button.disabled) return;
+        if (typeof window.pzGuestLogoutWithSummary !== 'function') {
+          if (typeof window.toast === 'function') window.toast('Chức năng tổng kết phiên chưa tải xong. Vui lòng tải lại trang.', 'error');
+          return;
+        }
+        try { await window.pzGuestLogoutWithSummary(); }
+        catch (error) { console.error('[PeakZone main-home logout]', error); }
+      });
+    }
+    return true;
+  }
+
+  function refreshPeakZoneMainHomeLogout() {
+    if (!document.body.classList.contains(PEAKZONE_MAIN_HOME_CLASS)) return;
+    ensurePeakZoneMainHomeLogout();
+  }
+
+  function isElementActuallyVisible(element) {
+    if (!element || element.hidden || element.getAttribute('aria-hidden') === 'true') return false;
+    const style = window.getComputedStyle ? window.getComputedStyle(element) : null;
+    return !style || (style.display !== 'none' && style.visibility !== 'hidden');
+  }
+
+  // Also initialize on a direct post-login visit to PeakZone. Previously the
+  // exit control was only created after returning from the Vân Trì lounge, so
+  // guests who opened the main Live tab first never received the button.
+  function syncPeakZoneMainHomeMode() {
+    const guest = window.session?.role === 'guest' || document.body.classList.contains('pz-guest-mode');
+    const mainVisible = isElementActuallyVisible($('mainApp'));
+    const loungeVisible = isElementActuallyVisible($('pzl'));
+    if (guest && mainVisible && !loungeVisible) {
+      document.body.classList.add(PEAKZONE_MAIN_HOME_CLASS);
+      ensurePeakZoneMainHomeLogout();
+    } else if (!guest || loungeVisible || !mainVisible) {
+      document.body.classList.remove(PEAKZONE_MAIN_HOME_CLASS);
+    }
+  }
+
   function activatePeakZoneMainHome() {
     if (!(window.session?.role === 'guest' || document.body.classList.contains('pz-guest-mode'))) return;
     installPeakZoneMainHomeStyles();
@@ -115,6 +187,7 @@
     window.scrollGuestSection?.('gSecLive');
     const personalTab = document.querySelector('#guestHomeCard .pz-guest-bottom-nav button[onclick*="gSecProfile"] small');
     if (personalTab) personalTab.textContent = 'Cá nhân';
+    ensurePeakZoneMainHomeLogout();
     window.scrollTo?.({ top: 0, behavior: 'auto' });
   }
   function leavePeakZoneMainHome() {
@@ -136,6 +209,36 @@
     window.pzApplyGuestTabs?.();
     window.requestAnimationFrame?.(() => window.scrollGuestSection?.('gSecProfile', button));
   }, true);
+
+  // renderGuestHomeCard replaces the contents of the Live section. Keep the
+  // PeakZone-only logout control attached after subsequent data refreshes too.
+  const basePeakZoneGuestRender = window.renderGuestHomeCard;
+  if (typeof basePeakZoneGuestRender === 'function' && !basePeakZoneGuestRender.__pzMainHomeLogoutWrapped) {
+    const renderWithPeakZoneLogout = function (...args) {
+      const result = basePeakZoneGuestRender.apply(this, args);
+      const attach = () => {
+        syncPeakZoneMainHomeMode();
+        refreshPeakZoneMainHomeLogout();
+      };
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(attach);
+      else window.setTimeout(attach, 0);
+      return result;
+    };
+    renderWithPeakZoneLogout.__pzMainHomeLogoutWrapped = true;
+    window.renderGuestHomeCard = renderWithPeakZoneLogout;
+  }
+  if (typeof window.pzAfter === 'function') {
+    window.pzAfter('renderAll', refreshPeakZoneMainHomeLogout);
+    window.pzAfter('renderAll', syncPeakZoneMainHomeMode);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncPeakZoneMainHomeMode, { once: true });
+  } else {
+    window.setTimeout(syncPeakZoneMainHomeMode, 0);
+  }
+  window.addEventListener('pz-lobby-ready', () => window.setTimeout(syncPeakZoneMainHomeMode, 0));
+  window.addEventListener('pageshow', syncPeakZoneMainHomeMode);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncPeakZoneMainHomeMode(); });
 
   // If a lounge/chat overlay is opened again from the main home, restore the
   // Sảnh mode. The Home action will re-enter this mode on the next return.

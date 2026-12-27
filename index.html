@@ -870,7 +870,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
 <link rel="stylesheet" href="/assets/css/vantri-skin.css?v=20261227-10&redesign=20261227-shell-02">
 <link rel="stylesheet" href="/assets/css/vantri-mobile.css?v=20261228-28-universal-avatar-bell-notifications-03&notif=body-overlay-03&profile=20261228-profile-ref-02">
 <script defer src="/assets/js/vantri-call.js?v=20261227-10"></script>
-<script defer src="/assets/js/vantri-home.js?v=20261228-notifications-body-overlay-03&profile=separate-main-lounge-02"></script>
+<script defer src="/assets/js/vantri-home.js?v=20261228-peakzone-live-exit-button-01&profile=separate-main-lounge-02&logout=live-only-01"></script>
 </head>
 <body class="min-h-screen flex flex-col">
     <div id="pzPoweredByMark" aria-hidden="true" class="fixed top-3 right-4 z-[60] pointer-events-none select-none flex items-center gap-1.5 text-[9px] sm:text-[10px] tracking-[0.12em] text-slate-500/70"><span class="font-medium">POWERED BY</span><span class="font-semibold tracking-[0.16em] text-slate-500/90">THÙY DƯƠNG</span></div>
@@ -11591,7 +11591,7 @@ window.pzGuestLogoutWithSummary = async function(){
  if(window.session?.role!=='guest') { if(typeof logout==='function') logout(); return true; }
  if(typeof window.vtLeave!=='function') { toast('Chưa tải được chức năng tổng kết phiên. Vui lòng tải lại trang.','error'); return false; }
  window.__pzGuestExitBusy=true;
- const button=document.querySelector('.pz-guest-logout');
+ const button=document.getElementById('pzMainHomeLogout')||document.querySelector('.pz-guest-logout');
  if(button){button.disabled=true;button.textContent='ĐANG TẠO TỔNG KẾT…';}
  try {
    const result=await window.vtLeave();

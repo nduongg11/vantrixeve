@@ -1,0 +1,319 @@
+/* PEAKZONE / Vân Trì — mobile typography + separate group/direct video call UI.
+   Presentation layer only; call transport, permissions, and signaling stay in 22-peakzone-lobby.js. */
+(() => {
+  'use strict';
+  if (window.__PZ_VANTRI_CALL_UI_V2__) return;
+  window.__PZ_VANTRI_CALL_UI_V2__ = true;
+
+  const style = document.createElement('style');
+  style.id = 'pz-vantri-call-ui-v2-style';
+  style.textContent = String.raw`
+/* Larger and more consistent text on the Vân Trì / PeakZone mobile surfaces. */
+@media (max-width: 767px) {
+  html body #pzl {font-size:16px!important;}
+  html body #pzl #vtHome {font-size:16px!important;}
+  html body #pzl #vtHome .vt-panel-heading h2,
+  html body #pzl #vtHome h2 {font-size:18px!important;line-height:1.25!important;}
+  html body #pzl #vtHome p,
+  html body #pzl #vtHome .vt-panel p,
+  html body #pzl #vtHome .vt-quick-links button span {font-size:15px!important;line-height:1.45!important;}
+  html body #pzl #vtHome small,
+  html body #pzl #vtHome .vt-panel small,
+  html body #pzl #vtHome .vt-panel .muted {font-size:14px!important;line-height:1.4!important;}
+  html body #pzl #vtProfile {font-size:16px!important;}
+  html body #pzl #vtProfile p,
+  html body #pzl #vtProfile .vt-profile-info,
+  html body #pzl #vtProfile .vt-member-row span {font-size:15px!important;line-height:1.45!important;}
+  html body #pzl #vtProfile small,
+  html body #pzl #vtProfile .vt-member-row small {font-size:14px!important;line-height:1.4!important;}
+  html body #pzl #pzCommunityRoot {font-size:16px!important;}
+  html body #pzCommunityRoot .pzc-post-author b {font-size:17px!important;line-height:1.3!important;}
+  html body #pzCommunityRoot .pzc-post-author small,
+  html body #pzCommunityRoot .pzc-post-meta,
+  html body #pzCommunityRoot .pzc-comment-meta {font-size:14px!important;line-height:1.4!important;}
+  html body #pzCommunityRoot .pzc-post p,
+  html body #pzCommunityRoot .pzc-comment-content {font-size:16px!important;line-height:1.55!important;}
+  html body #pzCommunityRoot .pzc-post-actions button,
+  html body #pzCommunityRoot .pzc-filter button {font-size:15px!important;min-height:42px!important;}
+  html body #pzCommunityRoot .pzc-top h2 {font-size:21px!important;line-height:1.25!important;}
+  html body #pzCommunityRoot .pzc-top small {font-size:14px!important;}
+  html body #pzl #pzlPane-game .pz-game-brand b {font-size:21px!important;}
+  html body #pzl #pzlPane-game .pz-game-brand small {font-size:14px!important;}
+  html body #pzl #pzlPane-game .pz-game-brand em {font-size:15px!important;}
+  html body #pzl #pzlPane-game .pz-game-exit {font-size:14px!important;min-height:40px!important;}
+  html body #pzl #pzlPane-game .pz-opponent-heading b {font-size:19px!important;}
+  html body #pzl #pzlPane-game .pz-opponent-heading small,
+  html body #pzl #pzlPane-game .pz-opponent-meta small,
+  html body #pzl #pzlPane-game .pz-opponent-empty small,
+  html body #pzl #pzlPane-game .pz-game-select-note small {font-size:14px!important;line-height:1.45!important;}
+  html body #pzl #pzlPane-game .pz-opponent-meta b,
+  html body #pzl #pzlPane-game .pz-game-select-note b {font-size:16px!important;}
+  html body #pzl #pzlPane-game .pz-opponent-empty b {font-size:18px!important;}
+  html body #pzl #pzlPane-chat .pzl-chat-header-title b {font-size:18px!important;}
+  html body #pzl #pzlPane-chat .pzl-chat-header-title small,
+  html body #pzl #pzlPane-chat .pzl-conv-copy small,
+  html body #pzl #pzlPane-chat .pzl-conv-meta {font-size:14px!important;line-height:1.4!important;}
+  html body #pzl #pzlPane-chat .pzl-conv-copy b {font-size:16px!important;}
+  html body #pzl #pzlLog .pzl-chat-text,
+  html body #pzl #pzlForm input#pzlText {font-size:16px!important;line-height:1.5!important;}
+  html body #pzl #pzlLog .pzl-chat-sender {font-size:14px!important;}
+  html body #pzl #pzlLog .pzl-chat-time,
+  html body #pzl #pzlLog .pzl-chat-day span {font-size:14px!important;}
+  html body #pzl>#vtNav button span {font-size:12px!important;}
+  html body #pzl #pzlPane-call .pzl-meet-prejoin b {font-size:18px!important;}
+  html body #pzl #pzlPane-call .pzl-meet-prejoin p {font-size:15px!important;line-height:1.45!important;}
+  html body #pzl #pzlPane-call .pzl-meet-join {font-size:15px!important;min-height:48px!important;}
+}
+
+/* Replace the generic header only for active video layouts; keep audio/prejoin UI intact. */
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-head,
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-head {display:none!important;}
+#pzl .pz-call-group-head,
+#pzl .pz-call-direct-head {display:none;box-sizing:border-box;}
+#pzl.pzl-call-mode.pzl-group-video-mode .pz-call-group-head {
+  position:relative;z-index:12;display:flex;align-items:center;gap:10px;flex:0 0 auto;
+  min-height:76px;padding:calc(7px + env(safe-area-inset-top,0px)) 13px 8px;
+  border-bottom:1px solid #27527d;background:linear-gradient(105deg,#061a36,#0a2e57 72%,#061a36);color:#fff;
+}
+#pzl .pz-call-back {
+  display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;min-width:42px!important;min-height:42px!important;
+  padding:0!important;border:1px solid #4277a7!important;border-radius:50%!important;background:#12375f!important;
+  color:#fff!important;font-size:31px!important;line-height:1!important;
+}
+#pzl .pz-call-club-logo {display:grid;place-items:center;flex:0 0 47px;width:47px;height:51px;overflow:hidden;}
+#pzl .pz-call-club-logo img {display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 5px #0007);}
+#pzl .pz-call-group-title {display:grid;gap:4px;flex:1;min-width:0;}
+#pzl .pz-call-group-title b {color:#fff;font-size:18px;line-height:1.15;font-weight:950;white-space:normal;}
+#pzl .pz-call-group-title small {color:#c5ddf5;font-size:13px;line-height:1.25;}
+#pzl .pz-call-group-count {display:flex;align-items:center;gap:5px;flex:0 0 auto;color:#e7f3ff;font-size:14px;font-weight:850;white-space:nowrap;}
+#pzl .pz-call-group-count svg {width:24px;height:24px;fill:none;stroke:#9dd5ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+#pzl .pz-call-settings {
+  display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;min-width:40px!important;min-height:40px!important;
+  padding:0!important;border:1px solid #386b9b!important;border-radius:50%!important;background:#0f3158!important;color:#fff!important;
+}
+#pzl .pz-call-settings svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+/* Group video: three-column member tiles, invite tile, controls, and the five-tab lounge navigation. */
+#pzl.pzl-call-mode.pzl-group-video-mode {background:#06162d!important;color:#f3f8ff!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode>main {
+  display:flex!important;flex:1 1 auto!important;min-height:0!important;height:100%!important;
+  padding:0 0 calc(68px + env(safe-area-inset-bottom,0px))!important;overflow:hidden!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlPane-call {
+  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important;height:100%!important;
+  padding:0!important;border:0!important;border-radius:0!important;background:#06162d!important;overflow:hidden!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-stage {
+  display:block!important;flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+  padding:9px 10px 12px!important;overflow-y:auto!important;overflow-x:hidden!important;background:#06162d!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos,
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos.pzl-meet-one-to-one,
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos.pzl-meet-group-call {
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-content:start!important;align-items:stretch!important;
+  gap:7px!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos figure.pzl-meet-tile {
+  position:relative!important;inset:auto!important;grid-column:auto!important;width:100%!important;min-width:0!important;
+  min-height:clamp(104px,17vh,148px)!important;max-height:none!important;height:auto!important;aspect-ratio:4/5!important;
+  margin:0!important;overflow:hidden!important;border:1px solid #3b6e9e!important;border-radius:12px!important;
+  background:linear-gradient(145deg,#123c69,#061a35)!important;box-shadow:0 4px 12px #0004!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos figure.pzl-meet-tile video {
+  display:block!important;width:100%!important;height:100%!important;min-height:inherit!important;aspect-ratio:auto!important;object-fit:cover!important;background:#071a32!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos figure.pzl-meet-tile .pzl-meet-avatar {inset:7% 12% 25%!important;border:2px solid #8ac8f5!important;border-radius:50%!important;overflow:hidden!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos figure.pzl-meet-tile .pzl-meet-avatar img {width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos figure.pzl-meet-tile .pzl-meet-overlay {
+  position:absolute!important;left:0!important;right:0!important;bottom:0!important;display:flex!important;align-items:flex-end!important;
+  min-height:35px!important;padding:17px 6px 6px!important;background:linear-gradient(transparent,#001020eF)!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos figure.pzl-meet-tile .pzl-meet-name {font-size:14px!important;line-height:1.2!important;font-weight:850!important;color:#fff!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos figure.pzl-meet-tile .pzl-meet-badges {font-size:12px!important;line-height:1.15!important;color:#e6f4ff!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlVideos .pzl-meet-screen-tile {grid-column:1/-1!important;aspect-ratio:16/9!important;min-height:180px!important;}
+#pzl .pz-group-call-invite-tile {
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+  width:100%!important;min-width:0!important;min-height:clamp(104px,17vh,148px)!important;height:auto!important;aspect-ratio:4/5!important;
+  padding:8px 4px!important;border:1px solid #315d89!important;border-radius:12px!important;background:linear-gradient(145deg,#102f55,#0a203e)!important;
+  color:#eaf5ff!important;white-space:normal!important;text-align:center!important;
+}
+#pzl .pz-group-call-invite-plus {display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#0b4b8c;color:#fff;font-size:32px;line-height:1;}
+#pzl .pz-group-call-invite-tile b {font-size:14px!important;line-height:1.15!important;}
+#pzl .pz-group-call-invite-tile small {font-size:13px!important;color:#d5e8fa!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlCallBar {
+  position:relative!important;inset:auto!important;z-index:9;flex:0 0 auto!important;margin:0!important;padding:10px 8px calc(10px + env(safe-area-inset-bottom,0px))!important;
+  border-top:1px solid #21466d!important;background:linear-gradient(180deg,#0b2546,#07172f)!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-controls {display:flex!important;align-items:center!important;justify-content:space-around!important;gap:6px!important;flex-wrap:nowrap!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-control,
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-end {
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+  flex:0 1 61px!important;width:61px!important;min-width:0!important;height:67px!important;min-height:67px!important;padding:5px 2px!important;
+  border:1px solid #365f8b!important;border-radius:50%!important;background:linear-gradient(145deg,#183b62,#102948)!important;color:#fff!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-control span,
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-end span {font-size:23px!important;line-height:1!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-control small,
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-end small {font-size:13px!important;line-height:1.1!important;color:#edf6ff!important;font-weight:850!important;white-space:nowrap!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-control.active {background:linear-gradient(145deg,#166b61,#104a4b)!important;border-color:#31c0a4!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-control.off {background:linear-gradient(145deg,#573a4c,#322b43)!important;border-color:#a15f78!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-end {flex:0 1 63px!important;width:63px!important;background:linear-gradient(145deg,#f04444,#c91f39)!important;border-color:#ff7278!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode>#vtNav {display:grid!important;visibility:visible!important;pointer-events:auto!important;}
+#pzl.pzl-call-mode.pzl-group-video-mode>#vtNav button span {font-size:11px!important;}
+
+/* One-to-one video: portrait remote video fills the screen, local preview floats in the top-right. */
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode>#vtNav {display:none!important;visibility:hidden!important;pointer-events:none!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode>main {
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlPane-call {
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:#07182b!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-stage {
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;background:#07182b!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos,
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos.pzl-meet-one-to-one {
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos figure.pzl-meet-tile:not(#pzlVid-me) {
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;aspect-ratio:auto!important;border:0!important;border-radius:0!important;background:#07182b!important;box-shadow:none!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos figure.pzl-meet-tile:not(#pzlVid-me) video {
+  display:block!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;object-fit:cover!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos figure.pzl-meet-tile:not(#pzlVid-me) .pzl-meet-overlay {display:none!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos #pzlVid-me {
+  position:absolute!important;z-index:20!important;top:clamp(126px,15vh,176px)!important;right:14px!important;left:auto!important;bottom:auto!important;
+  display:block!important;width:clamp(94px,25vw,126px)!important;height:auto!important;min-height:0!important;max-height:24vh!important;
+  aspect-ratio:3/4!important;margin:0!important;border:2px solid #eaf5ff!important;border-radius:15px!important;background:#123a61!important;
+  box-shadow:0 7px 22px #0008!important;overflow:hidden!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos #pzlVid-me video {width:100%!important;height:100%!important;aspect-ratio:auto!important;object-fit:cover!important;border-radius:13px!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos #pzlVid-me .pzl-meet-overlay {padding:18px 5px 5px!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pz-call-direct-head {
+  position:absolute;z-index:25;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;gap:9px;max-width:80vw;padding:7px 13px;border-radius:999px;
+  background:rgba(7,23,43,.44);backdrop-filter:blur(12px);color:#fff;text-align:left;pointer-events:none;
+}
+#pzl .pz-call-direct-icon {display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid #b9d8f4;border-radius:50%;background:#dcecff22;font-size:20px;}
+#pzl .pz-call-direct-copy {display:grid;gap:2px;min-width:0;}
+#pzl .pz-call-direct-copy b {font-size:18px;line-height:1.15;color:#fff;white-space:nowrap;}
+#pzl .pz-call-direct-copy small {font-size:15px;line-height:1.2;color:#e5f2ff;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlCallBar {
+  position:absolute!important;z-index:30!important;left:0!important;right:0!important;bottom:calc(72px + env(safe-area-inset-bottom,0px))!important;
+  display:block!important;margin:0!important;padding:8px 12px!important;border:0!important;background:transparent!important;pointer-events:none!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-controls {display:flex!important;align-items:center!important;justify-content:center!important;gap:clamp(12px,5vw,24px)!important;flex-wrap:nowrap!important;pointer-events:auto!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control,
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end {
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+  flex:0 0 58px!important;width:58px!important;height:66px!important;min-width:58px!important;min-height:66px!important;padding:5px 2px!important;
+  border:1px solid #6c8dac!important;border-radius:50%!important;background:rgba(8,29,52,.79)!important;color:#fff!important;backdrop-filter:blur(10px)!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control span,
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end span {font-size:24px!important;line-height:1!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control small,
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end small {font-size:13px!important;line-height:1.1!important;color:#fff!important;font-weight:850!important;white-space:nowrap!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control.active {background:rgba(13,86,86,.84)!important;border-color:#5ac8b5!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control.off {background:rgba(85,43,54,.86)!important;border-color:#d07884!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end {background:linear-gradient(145deg,#f44747,#c91e36)!important;border-color:#ff7777!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-call-more-menu {pointer-events:auto!important;bottom:calc(100% + 12px)!important;}
+
+/* Group invitation picker launched from the + tile. */
+#pzl .pz-group-call-invite-picker {position:fixed;z-index:100500;inset:0;display:grid;place-items:center;padding:20px;background:#020b18b8;backdrop-filter:blur(8px);}
+#pzl .pz-group-call-invite-card {width:min(420px,100%);max-height:min(76vh,680px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #3974a7;border-radius:20px;background:linear-gradient(150deg,#12365e,#071a33);box-shadow:0 22px 60px #0009;color:#fff;}
+#pzl .pz-group-call-invite-head {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px;border-bottom:1px solid #2a527a;}
+#pzl .pz-group-call-invite-head b {font-size:17px;}
+#pzl .pz-group-call-invite-head button {width:36px;height:36px;min-width:36px!important;min-height:36px!important;padding:0!important;border:1px solid #507ca3!important;border-radius:50%!important;background:#153c64!important;color:#fff!important;font-size:24px!important;}
+#pzl .pz-group-call-invite-list {overflow:auto;padding:8px 12px 12px;}
+#pzl .pz-group-call-invite-row {display:flex!important;align-items:center!important;gap:11px!important;width:100%!important;min-height:62px!important;margin:0!important;padding:8px!important;border:0!important;border-bottom:1px solid #244b73!important;border-radius:0!important;background:transparent!important;color:#fff!important;text-align:left!important;}
+#pzl .pz-group-call-invite-avatar {display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;overflow:hidden;border:2px solid #72b9eb;border-radius:50%;background:#17436d;color:#fff;font-weight:900;}
+#pzl .pz-group-call-invite-avatar img {width:100%;height:100%;object-fit:cover;border-radius:50%;}
+#pzl .pz-group-call-invite-row>span:nth-child(2) {display:grid;gap:3px;flex:1;min-width:0;}
+#pzl .pz-group-call-invite-row b {font-size:15px;}
+#pzl .pz-group-call-invite-row small {font-size:13px;color:#9fc4e6;}
+#pzl .pz-group-call-invite-row strong {font-size:14px;color:#8fd1ff;}
+#pzl .pz-group-call-invite-empty {padding:18px 8px;text-align:center;color:#c3d9ef;font-size:14px;}
+
+@media(max-width:390px) {
+  #pzl.pzl-call-mode.pzl-group-video-mode .pz-call-group-title b {font-size:16px;}
+  #pzl.pzl-call-mode.pzl-group-video-mode .pz-call-group-count {font-size:13px;}
+  #pzl.pzl-call-mode.pzl-group-video-mode .pz-call-settings {flex-basis:36px;width:36px;height:36px;min-width:36px!important;min-height:36px!important;}
+  #pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-control,
+  #pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-end {flex-basis:54px!important;width:54px!important;height:62px!important;min-height:62px!important;}
+  #pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-control small,
+  #pzl.pzl-call-mode.pzl-group-video-mode .pzl-meet-end small {font-size:12px!important;}
+}
+@media(prefers-reduced-motion:reduce) {#pzl .pz-group-call-invite-picker *{animation:none!important;transition:none!important;}}
+`;
+  (document.body || document.documentElement).appendChild(style);
+
+  function ensureHeaders() {
+    const root = document.getElementById('pzl');
+    const pane = document.getElementById('pzlPane-call');
+    if (!root || !pane) return;
+
+    if (!pane.querySelector('.pz-call-group-head')) {
+      const groupHead = document.createElement('div');
+      groupHead.className = 'pz-call-group-head';
+      groupHead.innerHTML = `
+        <button type="button" class="pz-call-back" data-call-lobby="1" aria-label="Quay về sảnh">‹</button>
+        <span class="pz-call-club-logo"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club"></span>
+        <span class="pz-call-group-title"><b>Phòng Video Vân Trì</b><small data-pz-group-call-count>Đang kết nối thành viên</small></span>
+        <span class="pz-call-group-count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-1.8a4.2 4.2 0 0 0-4.2-4.2H6.2A4.2 4.2 0 0 0 2 19.2V21M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1.8a4.2 4.2 0 0 0-3.2-4.1M16 3.2a4 4 0 0 1 0 7.6"/></svg><span data-pz-group-call-number>0</span></span>
+        <button type="button" class="pz-call-settings" data-call="more-toggle" aria-label="Cài đặt cuộc gọi" title="Tùy chọn cuộc gọi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.8 1.1.9-1.2 2.1-1.4-.4a7.7 7.7 0 0 1-1.6.9l-.3 1.5h-2.4l-.4-1.5a7.7 7.7 0 0 1-1.7-.9l-1.4.4-1.2-2.1 1.1-.9a7 7 0 0 1 0-1.8l-1.1-.9 1.2-2.1 1.4.4a7.7 7.7 0 0 1 1.7-.9l.4-1.5h2.4l.3 1.5a7.7 7.7 0 0 1 1.6.9l1.4-.4 1.2 2.1-1.1.9a7 7 0 0 1 0 1.8Z"/></svg></button>`;
+      const stage = pane.querySelector('.pzl-meet-stage');
+      pane.insertBefore(groupHead, stage || pane.firstChild);
+    }
+
+    if (!pane.querySelector('.pz-call-direct-head')) {
+      const directHead = document.createElement('div');
+      directHead.className = 'pz-call-direct-head';
+      directHead.innerHTML = `<span class="pz-call-direct-icon" aria-hidden="true">👥</span><span class="pz-call-direct-copy"><b data-pz-direct-call-title>Cuộc gọi riêng</b><small data-pz-direct-call-time>Đang kết nối…</small></span>`;
+      pane.appendChild(directHead);
+    }
+    syncHeaders();
+  }
+
+  function syncHeaders() {
+    const root = document.getElementById('pzl');
+    const pane = document.getElementById('pzlPane-call');
+    if (!root || !pane) return;
+    const countSource = document.getElementById('pzlMeetCount');
+    const countText = countSource?.textContent || '';
+    const match = countText.match(/\d+/);
+    const count = match ? match[0] : '0';
+    const groupNumber = pane.querySelector('[data-pz-group-call-number]');
+    if (groupNumber && groupNumber.textContent !== count) groupNumber.textContent = count;
+    const groupCaption = pane.querySelector('[data-pz-group-call-count]');
+    if (groupCaption) groupCaption.textContent = Number(count) > 0 ? 'Kết nối · Giao lưu · Cùng chơi vui' : 'Đang chờ thành viên tham gia';
+    const sourceTitle = document.getElementById('pzlCallTitle');
+    const sourceTimer = document.getElementById('pzlCallElapsed');
+    const title = pane.querySelector('[data-pz-direct-call-title]');
+    const timer = pane.querySelector('[data-pz-direct-call-time]');
+    if (title && sourceTitle && title.textContent !== sourceTitle.textContent) title.textContent = sourceTitle.textContent;
+    if (timer && sourceTimer && timer.textContent !== sourceTimer.textContent) timer.textContent = sourceTimer.textContent;
+    else if (timer && !sourceTimer && timer.textContent !== 'Đang kết nối…') timer.textContent = 'Đang kết nối…';
+  }
+
+  function init() {
+    ensureHeaders();
+    const root = document.getElementById('pzl');
+    if (root && !root.__pzCallUiObserver) {
+      const observer = new MutationObserver(() => { ensureHeaders(); syncHeaders(); });
+      observer.observe(root, {subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden']});
+      root.__pzCallUiObserver = observer;
+    }
+  }
+
+  if (document.body) {
+    const observer = new MutationObserver(() => init());
+    observer.observe(document.body, {childList:true,subtree:true});
+  }
+  init();
+})();

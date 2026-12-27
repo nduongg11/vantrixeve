@@ -3080,6 +3080,61 @@
     catch (_) { toast('Thiết bị chưa hỗ trợ toàn màn hình.', 'info'); }
   }
 
+  function openGroupCallInvitePicker() {
+    if (!liveKitRoom || liveKitMode === 'direct') return toast('Chỉ có thể mời thêm người trong cuộc gọi nhóm.', 'info');
+    $('pzlGroupCallInvitePicker')?.remove();
+    const rows = (cache[me?.room] || []).filter(entry => {
+      if (!entry?.id || String(entry.id) === String(me?.id)) return false;
+      const online = entry.online === true || entry.online === 1 || entry.online === 'true' || entry.online === 't';
+      if (!online) return false;
+      return !liveKitRoom.remoteParticipants.has(String(entry.id));
+    });
+    const dialog = document.createElement('div');
+    dialog.id = 'pzlGroupCallInvitePicker';
+    dialog.className = 'pz-group-call-invite-picker';
+    const rowsHtml = rows.map(entry => {
+      const profile = member(entry.id) || entry;
+      const name = String(profile.name || 'Thành viên');
+      const avatar = profile.avatar_url || profile.avatarUrl || '';
+      const initial = name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || 'P';
+      return `<button type="button" class="pz-group-call-invite-row" data-call-invite-member="${h(entry.id)}"><span class="pz-group-call-invite-avatar">${avatar ? `<img src="${h(avatar)}" alt="" loading="lazy">` : h(initial)}</span><span><b>${h(name)}</b><small>Đang online</small></span><strong>Mời</strong></button>`;
+    }).join('');
+    dialog.innerHTML = `<div class="pz-group-call-invite-card" role="dialog" aria-modal="true" aria-labelledby="pzGroupCallInviteTitle"><div class="pz-group-call-invite-head"><b id="pzGroupCallInviteTitle">Mời thành viên vào cuộc gọi</b><button type="button" data-call-invite-close aria-label="Đóng">×</button></div><div class="pz-group-call-invite-list">${rowsHtml || '<p class="pz-group-call-invite-empty">Hiện chưa có thành viên online nào có thể mời.</p>'}</div></div>`;
+    dialog.addEventListener('click', async event => {
+      if (event.target === dialog || event.target.closest('[data-call-invite-close]')) { dialog.remove(); return; }
+      const button = event.target.closest('[data-call-invite-member]');
+      if (!button) return;
+      const targetId = String(button.dataset.callInviteMember || '');
+      if (!targetId || button.disabled) return;
+      button.disabled = true;
+      button.querySelector('strong').textContent = 'Đang gửi…';
+      try {
+        await signal({ type: 'hello', to: targetId, video: true, camera: true });
+        dialog.remove();
+        toast('Đã gửi lời mời tham gia cuộc gọi video nhóm.', 'success');
+      } catch (error) {
+        button.disabled = false;
+        button.querySelector('strong').textContent = 'Thử lại';
+        toast(error?.message || 'Chưa gửi được lời mời. Hãy thử lại.', 'error');
+      }
+    });
+    $('pzlPane-call')?.appendChild(dialog);
+  }
+
+  function syncGroupCallInviteTile(videoGrid) {
+    const existing = $('pzlCallInviteTile');
+    const visible = !!liveKitRoom && liveKitMode !== 'direct' && activeCallVideo;
+    if (!visible || !videoGrid) { existing?.remove(); return; }
+    if (existing) return;
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.id = 'pzlCallInviteTile';
+    tile.className = 'pz-group-call-invite-tile';
+    tile.dataset.call = 'invite-member';
+    tile.innerHTML = '<span class="pz-group-call-invite-plus" aria-hidden="true">+</span><b>Mời thêm</b><small>thành viên</small>';
+    videoGrid.appendChild(tile);
+  }
+
   function updateMeetHeader() {
     const count = $('pzlMeetCount');
     const videoGrid=$('pzlVideos');
@@ -4266,13 +4321,14 @@
     root?.classList.toggle('pzl-group-video-mode', !!liveKitRoom && liveKitMode !== 'direct' && activeCallVideo);
     if (root) root.dataset.vtSpeaker = callSpeakerEnabled ? 'on' : 'off';
     if (count) count.hidden = direct;
-    const lobbyButton = document.querySelector('#pzlPane-call [data-call-lobby]');
+    const lobbyButton = document.querySelector('#pzlPane-call .pzl-meet-minimize');
     if (lobbyButton) { lobbyButton.textContent = direct ? '⌄ Thu nhỏ' : '⌄ Sảnh chờ'; lobbyButton.setAttribute('aria-label', direct ? 'Thu nhỏ cuộc gọi riêng' : 'Về sảnh chờ'); }
     const tileCount = videoGrid?.querySelectorAll('figure:not(.pzl-meet-screen-tile)').length || 0;
     if (count) count.textContent = `${tileCount} người trong cuộc gọi`;
     if (videoGrid) {
       videoGrid.classList.toggle('pzl-meet-one-to-one', tileCount === 2);
       videoGrid.classList.toggle('pzl-meet-group-call', tileCount > 2);
+      syncGroupCallInviteTile(videoGrid);
     }
     const status = $('pzlMeetStatus');
     if (status) {
@@ -4304,13 +4360,13 @@
     const screenOn = participant.isScreenShareEnabled === true;
     const direct = liveKitMode === 'direct' && !!directCallPeerId;
     const micButton = `<button type="button" data-call="mic-toggle" class="pzl-meet-control ${micOn ? '' : 'off'}" aria-label="${micOn ? 'Tắt mic' : 'Bật mic'}"><span>${micOn ? '🎙️' : '🔇'}</span><small>${micOn ? 'Mic' : 'Bật mic'}</small></button>`;
-    const endButton = `<button type="button" data-call="end" class="pzl-meet-end" aria-label="Kết thúc cuộc gọi"><span>☎</span><small>Kết thúc</small></button>`;
+    const endButton = `<button type="button" data-call="end" class="pzl-meet-end" aria-label="Kết thúc cuộc gọi"><span>☎</span><small>${direct ? 'Kết thúc' : 'Rời phòng'}</small></button>`;
     const speakerButton = `<button type="button" data-call="speaker-toggle" class="pzl-meet-control ${callSpeakerEnabled ? 'active' : 'off'}" aria-label="${callSpeakerEnabled ? 'Tắt loa' : 'Bật loa'}"><span>${callSpeakerEnabled ? '🔊' : '🔈'}</span><small>Loa</small></button>`;
-    const cameraButton = `<button type="button" data-call="camera-toggle" class="pzl-meet-control ${cameraOn ? '' : 'off'}" aria-label="${cameraOn ? 'Tắt camera' : 'Bật camera'}"><span>${cameraOn ? '📹' : '📷'}</span><small>Camera</small></button>`;
+    const cameraButton = `<button type="button" data-call="camera-toggle" class="pzl-meet-control ${cameraOn ? '' : 'off'}" aria-label="${cameraOn ? 'Tắt camera' : 'Bật camera'}"><span>${cameraOn ? '📹' : '📷'}</span><small>${cameraOn ? (direct ? 'Camera' : 'Cam') : 'Bật cam'}</small></button>`;
     const moreButton = `<button type="button" data-call="more-toggle" class="pzl-meet-control"><span>•••</span><small>Thêm</small></button>`;
     const moreMenu = `<div id="pzlCallMoreMenu" class="pzl-call-more-menu" hidden><button type="button" data-call="screen">▣ ${screenOn ? 'Dừng chia sẻ màn hình' : 'Chia sẻ màn hình'}</button></div>`;
     const fullscreenButton = `<button type="button" data-call="fullscreen" class="pzl-meet-control"><span>⛶</span><small>Toàn màn</small></button>`;
-    bar.innerHTML = `<div class="pzl-meet-controls">${micButton}${activeCallVideo ? cameraButton : speakerButton}${activeCallVideo && direct ? moreButton : (activeCallVideo ? speakerButton : '')}${activeCallVideo && !direct ? fullscreenButton : ''}${endButton}</div>${activeCallVideo && direct ? moreMenu : ''}`;
+    bar.innerHTML = `<div class="pzl-meet-controls">${micButton}${activeCallVideo ? cameraButton : speakerButton}${activeCallVideo && direct ? moreButton : (activeCallVideo ? speakerButton : '')}${activeCallVideo && !direct ? fullscreenButton : ''}${endButton}</div>${activeCallVideo ? moreMenu : ''}`;
     updateMeetHeader();
   }
 
@@ -5683,6 +5739,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       else if (d.do === 'start') setReady(!me.ready);
       else if (d.callLobby !== undefined) show('list');
       else if (d.call === 'end') hangUp();
+      else if (d.call === 'invite-member') openGroupCallInvitePicker();
       else if (d.call === 'mic') callUp(false);
       else if (d.call === 'video') callUp(true);
       else if (d.call === 'mic-toggle') toggleMic();

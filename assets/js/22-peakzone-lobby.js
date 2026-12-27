@@ -5474,7 +5474,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
   <div class="pz-board-page-header">
     <button type="button" class="pz-board-page-back" data-do="hide" aria-label="Quay lại">‹</button>
     <div class="pz-board-page-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball"><span><b>Trò chơi</b><small>Giải trí · Giao lưu · Kết nối</small></span></div>
-    <div class="pz-board-page-actions"><button type="button" class="pz-board-bell" aria-label="Thông báo">🔔</button><span id="pzBoardPageAvatar" class="pz-board-page-avatar">VT</span></div>
+    <div class="pz-board-page-actions"><button type="button" class="pz-board-bell" aria-label="Thông báo"><svg class="pz-bell-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></button><span id="pzBoardPageAvatar" class="pz-board-page-avatar">VT</span></div>
   </div>
   <div id="pzlBoardHub">
     <img class="pz-board-hero" src="/assets/images/vantri-games-hero.webp" alt="Vân Trì – Chơi là vui, kết nối là bạn" loading="eager">

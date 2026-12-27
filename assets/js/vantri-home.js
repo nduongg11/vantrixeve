@@ -145,7 +145,7 @@
     }
   }, true);
   const ICONS = Object.freeze({
-    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"',
     chat: '<path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.7-.8L4 20l1.2-3.7A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.4 8 7.5Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
     ticket: '<path d="M4 7.5A2.5 2.5 0 0 0 6.5 5h11A2.5 2.5 0 0 0 20 7.5v1a2.5 2.5 0 0 0 0 5v1a2.5 2.5 0 0 0-2.5 2.5h-11A2.5 2.5 0 0 0 4 14.5v-1a2.5 2.5 0 0 0 0-5Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/><path d="M8 8.5v.01M8 16v.01"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
@@ -179,6 +179,7 @@
   let previousScrollTop = 0;
   let profileReturnScroll = 0;
   let notificationUnreadCount = 0;
+  let notificationReturnView = 'home';
   let notificationLastFetchAt = 0;
   let notificationFetchBusy = false;
   const isUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
@@ -451,7 +452,7 @@
             <button type="button" data-profile-edit-open><span class="vt-personal-menu-icon">♙</span><span><b>Thông tin cá nhân</b><small>Ảnh đại diện, ảnh bìa và giới thiệu</small></span><i>›</i></button>
             <button type="button" data-profile-slots-open><span class="vt-personal-menu-icon">▦</span><span><b>Khung giờ chơi</b><small>${esc(slotsText)}</small></span><i>›</i></button>
             <button type="button" data-profile-history-open><span class="vt-personal-menu-icon">▤</span><span><b>Lịch sử tham gia</b><small>${history.length ? `${history.length} trận đã ghi nhận` : 'Xem các trận đã đồng bộ'}</small></span><i>›</i></button>
-            <button type="button" data-profile-notifications><span class="vt-personal-menu-icon">♧</span><span><b>Cài đặt thông báo</b><small>Thông báo hoạt động trong cộng đồng</small></span><i>›</i></button>
+            <button type="button" data-profile-notifications><span class="vt-personal-menu-icon">${iconSvg('bell')}</span><span><b>Cài đặt thông báo</b><small>Thông báo hoạt động trong cộng đồng</small></span><i>›</i></button>
             <button type="button" data-profile-security><span class="vt-personal-menu-icon">♙</span><span><b>Bảo mật tài khoản</b><small>Thông tin đăng nhập và bảo vệ tài khoản</small></span><i>›</i></button>
             <button type="button" data-profile-chat><span class="vt-personal-menu-icon">ⓘ</span><span><b>Trợ giúp &amp; Hỗ trợ</b><small>Mở phòng chat Vân Trì</small></span><i>›</i></button>
           </section>
@@ -823,7 +824,7 @@
     bell.setAttribute('aria-label', notificationUnreadCount ? `${notificationUnreadCount} thông báo chưa đọc` : 'Thông báo');
   }
   async function refreshNotificationCount(force = false) {
-    const openDialog = document.getElementById('vtProfile');
+    const openDialog = document.getElementById('vtNotificationsScreen');
     const dialogIsOpen = !!openDialog?.classList.contains('vt-notifications-screen');
     const refreshEvery = dialogIsOpen ? 25000 : 60000;
     if (notificationFetchBusy || (!force && Date.now() - notificationLastFetchAt < refreshEvery)) return;
@@ -842,15 +843,49 @@
     } catch (error) { console.warn('[Vân Trì notifications]', error); }
     finally { notificationFetchBusy = false; }
   }
+  function closeNotifications() {
+    const dialog = $('vtNotificationsScreen');
+    if (!dialog?.classList.contains('vt-notifications-screen')) return false;
+    dialog.remove();
+    document.body.classList.remove('vt-notifications-open');
+    view = notificationReturnView || view;
+    lastMarkup = '';
+    render();
+    syncBottomNav();
+    return true;
+  }
+  async function syncNotificationPushAction(dialog) {
+    const button = dialog?.querySelector('[data-notif-push]');
+    if (!button) return;
+    let enabled = false;
+    try { enabled = !!(await window.pzIsPushEnabled?.('guest')); } catch (_) {}
+    if (!dialog.isConnected) return;
+    button.hidden = enabled;
+    button.setAttribute('aria-hidden', enabled ? 'true' : 'false');
+    const toolbar = button.closest('.vt-notif-toolbar');
+    if (toolbar) toolbar.classList.toggle('is-push-enabled', enabled);
+  }
   async function openNotifications() {
+    notificationReturnView = view;
+    $('vtNotificationsScreen')?.remove();
     $('vtProfile')?.remove();
+    $('pzl')?.classList.remove('vt-profile-mode', 'vt-notifications-mode');
+    document.body.classList.remove('vt-profile-open', 'vt-profile-own');
+    const host = document.body;
+    if (!host) { if (typeof toast === 'function') toast('Chưa mở được khu vực thông báo. Hãy tải lại trang.', 'error'); return false; }
+    document.body.classList.add('vt-notifications-open');
     const dialog = document.createElement('section');
-    dialog.id = 'vtProfile'; dialog.className = 'vt-notifications-screen';
+    dialog.id = 'vtNotificationsScreen'; dialog.className = 'vt-notifications-screen';
     dialog.setAttribute('role','dialog'); dialog.setAttribute('aria-modal','true');
-    dialog.innerHTML = `<header class="vt-profile-top"><button type="button" data-close aria-label="Quay lại">‹</button><b>THÔNG BÁO</b><button type="button" data-notif-all class="vt-notif-mark-all">Đọc tất cả</button></header><div class="vt-notif-toolbar"><span>Hoạt động trong cộng đồng Vân Trì</span><button type="button" data-notif-push>🔔 Bật thông báo đẩy</button></div><div class="vt-notif-list"><div class="vt-empty"><b>Đang tải thông báo…</b></div></div>`;
+    dialog.setAttribute('aria-label', 'Thông báo Vân Trì');
+    dialog.innerHTML = `<header class="vt-profile-top"><button type="button" data-close aria-label="Quay lại">‹</button><b>THÔNG BÁO</b><button type="button" data-notif-all class="vt-notif-mark-all">Đọc tất cả</button></header><div class="vt-notif-toolbar"><span>Hoạt động trong cộng đồng Vân Trì</span><button type="button" data-notif-push>${iconSvg('bell')}<span>Bật thông báo đẩy</span></button></div><div class="vt-notif-list"><div class="vt-empty"><b>Đang tải thông báo…</b></div></div>`;
     dialog.addEventListener('click', async event => {
-      if (event.target.closest('[data-close]')) return closeProfile();
-      if (event.target.closest('[data-notif-push]')) { try { await window.pzEnablePush?.(); } catch (error) { toast(error?.message || 'Chưa bật được thông báo đẩy.', 'error'); } return; }
+      if (event.target.closest('[data-close]')) return closeNotifications();
+      if (event.target.closest('[data-notif-push]')) {
+        try { await window.pzEnablePush?.(); await syncNotificationPushAction(dialog); }
+        catch (error) { toast(error?.message || 'Chưa bật được thông báo đẩy.', 'error'); }
+        return;
+      }
       if (event.target.closest('[data-notif-all]')) {
         const button = event.target.closest('[data-notif-all]'); button.disabled = true;
         try { const result = await window.PZCommunityMarkNotificationRead?.('', true); notificationUnreadCount = Number(result?.unread_count || 0); await loadNotificationRows(dialog); updateNotificationBadge(); }
@@ -863,12 +898,17 @@
         const id = row.dataset.notifId;
         try { const result = await window.PZCommunityMarkNotificationRead?.(id, false); notificationUnreadCount = Number(result?.unread_count || 0); row.classList.remove('unread'); updateNotificationBadge(); }
         catch (error) { toast(error?.message || 'Chưa đánh dấu đã đọc.', 'error'); }
-        if (row.dataset.postId) { closeProfile(); window.PZOpenCommunity?.(); }
+        if (row.dataset.postId) { closeNotifications(); window.PZOpenCommunity?.(); }
       }
     });
-    $('pzl')?.append(dialog);
-    dialog.querySelector('[data-close]')?.focus();
+    host.append(dialog);
+    dialog.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeNotifications(); } });
+    dialog.scrollTop = 0;
+    dialog.querySelector('[data-close]')?.focus({ preventScroll:true });
     await loadNotificationRows(dialog);
+    await syncNotificationPushAction(dialog);
+    dialog.scrollTop = 0;
+    return true;
   }
   async function loadNotificationRows(dialog) {
     const list = dialog.querySelector('.vt-notif-list');
@@ -1132,6 +1172,8 @@
     }
   }
   function onHomeClick(event) {
+    const boardBell = event.target.closest('#pzl .pz-board-bell');
+    if (boardBell) { event.preventDefault(); openNotifications(); return; }
     const profileButton = event.target.closest('[data-user]');
     if (profileButton) { event.preventDefault(); openProfile(profileButton.dataset.user); return; }
     const action = event.target.closest('[data-vt-action]');
@@ -1193,6 +1235,13 @@
     });
     $('pzl').append(nav);
   }
+
+  document.addEventListener('click', event => {
+    const bell = event.target.closest('#pzl .pz-board-bell');
+    if (!bell) return;
+    event.preventDefault();
+    openNotifications();
+  }, true);
 
   // Profiles are accessible from names and avatars in the conversation list, message thread and call tiles.
   document.addEventListener('click', event => {

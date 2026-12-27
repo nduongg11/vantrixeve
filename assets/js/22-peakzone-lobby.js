@@ -4401,12 +4401,23 @@
     if (t === 'call') ensureLiveKitStyles();
     const isGame = t === 'chess' || t === 'xiangqi';
     const isBoardUi = t === 'boardrooms' || isGame;
+    if (isBoardUi) window.PZSetLoungeNavActive?.('game');
     const activeBoardGame = !!(isGame && game && game.kind === t);
     $('pzl')?.classList.toggle('pzl-private-game-focus', activeBoardGame);
     $('pzl')?.classList.toggle('pzl-board-home-focus', t === 'boardrooms');
     $('pzl')?.classList.toggle('pzl-game-page-focus', isGame);
     document.body.classList.toggle('pz-board-ui', isBoardUi);
     document.body.classList.toggle('pz-games-overlay-open', isBoardUi);
+    if (isBoardUi) {
+      window.PZSetLoungeNavActive?.('game');
+      const dock = document.getElementById('vtNav');
+      if (dock) dock.querySelectorAll('[data-nav]').forEach(button => {
+        const active = button.dataset.nav === 'game';
+        button.classList.toggle('sel', active);
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+    }
     const pane = isGame ? 'game' : t;
     const navTab = isGame ? 'boardrooms' : t;
     ['list', 'game', 'chat', 'call', 'boardrooms'].forEach(p => { const el=$('pzlPane-' + p); if(el) el.hidden = p !== pane; });
@@ -4463,6 +4474,7 @@
   }
 
   window.PZOpenGamesHub = function () {
+    window.PZSetLoungeNavActive?.('game');
     try { build(); }
     catch (error) { console.warn('[PeakZone games hub] build failed', error); return false; }
     const root = $('pzl');
@@ -4476,6 +4488,16 @@
     root.style.removeProperty('display');
     document.body.classList.add('pz-board-ui', 'pz-games-overlay-open');
     show('boardrooms');
+    window.PZSetLoungeNavActive?.('game');
+    const gameDockButton = document.querySelector('#vtNav [data-nav="game"]');
+    if (gameDockButton) {
+      document.querySelectorAll('#vtNav [data-nav]').forEach(button => {
+        const active = button === gameDockButton;
+        button.classList.toggle('sel', active);
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+    }
     const boardPane = $('pzlPane-boardrooms');
     if (boardPane) boardPane.hidden = false;
     syncChatFabVisibility();

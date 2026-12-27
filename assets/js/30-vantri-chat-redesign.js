@@ -342,6 +342,35 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
  #pzl.chat-mobile-mode>.vt-chat-bottom-nav button[data-vt-chat-nav="chat"] .vt-chat-nav-icon{width:53px;height:53px;}
  #pzl.chat-mobile-mode .vt-chat-compose{right:15px;bottom:calc(97px + env(safe-area-inset-bottom,0px));width:54px;height:54px;min-width:54px!important;min-height:54px!important;}
 }
+/* Final mobile chat-header correction: safe-area is applied by the header only,
+   not again by the outer shell. This removes the doubled blank band above it. */
+@media(max-width:1024px){
+ #pzl.chat-mobile-mode{padding-top:0!important;}
+ #pzl.chat-mobile-mode .vt-chat-list-header{
+   min-height:0!important;height:auto!important;box-sizing:border-box!important;
+   padding:calc(4px + env(safe-area-inset-top,0px)) 10px 7px!important;
+   gap:8px!important;align-items:center!important;
+ }
+ #pzl.chat-mobile-mode .vt-chat-list-logo{
+   display:grid!important;place-items:center!important;box-sizing:border-box!important;
+   width:52px!important;height:52px!important;flex:0 0 52px!important;
+   padding-right:7px!important;border-right:1px solid #4c86c0!important;
+ }
+ #pzl.chat-mobile-mode .vt-chat-list-logo img{
+   display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;
+ }
+ #pzl.chat-mobile-mode .vt-chat-list-brand{flex:1 1 auto!important;min-width:0!important;gap:3px!important;}
+ #pzl.chat-mobile-mode .vt-chat-list-brand b{font-size:clamp(15px,4.2vw,18px)!important;line-height:1.15!important;}
+ #pzl.chat-mobile-mode .vt-chat-list-brand small{font-size:10px!important;line-height:1.25!important;}
+ #pzl.chat-mobile-mode .vt-chat-online{font-size:10px!important;}
+ #pzl.chat-mobile-mode .vt-chat-list-actions{flex:0 0 auto!important;gap:4px!important;}
+ #pzl.chat-mobile-mode .vt-chat-list-actions button{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;}
+}
+#pzl #vtNav [data-nav="game"].sel{
+ color:#ffbd42!important;background:rgba(255,189,66,.12)!important;
+ border-color:rgba(255,189,66,.22)!important;box-shadow:inset 0 0 0 1px rgba(255,189,66,.08)!important;
+}
+#pzl #vtNav [data-nav="game"].sel i{filter:drop-shadow(0 0 5px rgba(255,189,66,.32));}
 `;
   document.head.appendChild(style);
   const headOrderObserver = new MutationObserver(() => {
@@ -370,12 +399,7 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
       const header = document.createElement('div');
       header.className = 'vt-chat-list-header';
       header.innerHTML = `
-        <div class="vt-chat-list-logo" role="img" aria-label="Vân Trì Pickleball Club"><svg viewBox="0 0 82 88" aria-hidden="true">
-          <path d="M15 9 29 3c4-2 9 0 11 4l12 20c2 4 1 9-3 12L34 48c-4 2-9 1-11-3L11 25C8 19 10 12 15 9Z" fill="#07518f" stroke="#36c9ff" stroke-width="3"/>
-          <path d="m30 43 10 13-8 7-10-13" fill="#145c9d" stroke="#48caff" stroke-width="2.5" stroke-linejoin="round"/>
-          <circle cx="60" cy="17" r="12" fill="#ffd329" stroke="#f6a900" stroke-width="1.5"/><g fill="#b77a00"><circle cx="56" cy="12" r="1.6"/><circle cx="64" cy="12" r="1.5"/><circle cx="59" cy="20" r="1.5"/><circle cx="67" cy="19" r="1.4"/><circle cx="53" cy="21" r="1.4"/></g>
-          <text x="41" y="73" text-anchor="middle" fill="#fff" font-size="13" font-weight="900" letter-spacing=".3">VÂN TRÌ</text><text x="41" y="83" text-anchor="middle" fill="#d9edff" font-size="5.2" font-weight="800" letter-spacing=".35">PICKLEBALL CLUB</text>
-        </svg></div>
+        <div class="vt-chat-list-logo"><img src="/assets/icons/peakzone-v3-transparent-192.png?v=20261226-vantri-brand-01" alt="Vân Trì Pickleball Club" width="64" height="64" decoding="async" fetchpriority="high"></div>
         <div class="vt-chat-list-brand"><b>Phòng Chat Vân Trì</b><small>Kết nối · Giao lưu · Cùng chơi vui</small><small class="vt-chat-online"><i></i><span data-vt-online-count>Đang hoạt động</span></small></div>
         <div class="vt-chat-list-actions">
           <button type="button" data-chat-call="mic" aria-label="Gọi thoại" title="Gọi thoại"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8 3l3 4-2 2c1.1 2.2 2.8 3.9 5 5l2-2 4 3-1.5 3c-.4.8-1.3 1.2-2.2 1-6.6-1.5-11.3-6.2-12.8-12.8-.2-.9.2-1.8 1-2.2Z"/></svg></button>

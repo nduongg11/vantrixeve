@@ -198,7 +198,7 @@
 #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pz-call-direct-head {
   position:absolute;z-index:25;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
   display:flex;align-items:center;justify-content:center;gap:9px;max-width:80vw;padding:7px 13px;border-radius:999px;
-  background:rgba(7,23,43,.44);backdrop-filter:blur(12px);color:#fff;text-align:left;pointer-events:none;
+  background:rgba(7,23,43,.82);backdrop-filter:none;-webkit-backdrop-filter:none;color:#fff;text-align:left;pointer-events:none;
 }
 #pzl .pz-call-direct-icon {display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid #b9d8f4;border-radius:50%;background:#dcecff22;font-size:20px;}
 #pzl .pz-call-direct-copy {display:grid;gap:2px;min-width:0;}
@@ -213,7 +213,7 @@
 #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end {
   display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;
   flex:0 0 58px!important;width:58px!important;height:66px!important;min-width:58px!important;min-height:66px!important;padding:5px 2px!important;
-  border:1px solid #6c8dac!important;border-radius:50%!important;background:rgba(8,29,52,.79)!important;color:#fff!important;backdrop-filter:blur(10px)!important;
+  border:1px solid #6c8dac!important;border-radius:50%!important;background:rgba(8,29,52,.94)!important;color:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
 }
 #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control span,
 #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end span {font-size:24px!important;line-height:1!important;}
@@ -225,7 +225,7 @@
 #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-call-more-menu {pointer-events:auto!important;bottom:calc(100% + 12px)!important;}
 
 /* Group invitation picker launched from the + tile. */
-#pzl .pz-group-call-invite-picker {position:fixed;z-index:100500;inset:0;display:grid;place-items:center;padding:20px;background:#020b18b8;backdrop-filter:blur(8px);}
+#pzl .pz-group-call-invite-picker {position:fixed;z-index:100500;inset:0;display:grid;place-items:center;padding:20px;background:#020b18e8;backdrop-filter:none;-webkit-backdrop-filter:none;}
 #pzl .pz-group-call-invite-card {width:min(420px,100%);max-height:min(76vh,680px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #3974a7;border-radius:20px;background:linear-gradient(150deg,#12365e,#071a33);box-shadow:0 22px 60px #0009;color:#fff;}
 #pzl .pz-group-call-invite-head {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px;border-bottom:1px solid #2a527a;}
 #pzl .pz-group-call-invite-head b {font-size:17px;}
@@ -291,7 +291,10 @@
     const groupNumber = pane.querySelector('[data-pz-group-call-number]');
     if (groupNumber && groupNumber.textContent !== count) groupNumber.textContent = count;
     const groupCaption = pane.querySelector('[data-pz-group-call-count]');
-    if (groupCaption) groupCaption.textContent = Number(count) > 0 ? 'Kết nối · Giao lưu · Cùng chơi vui' : 'Đang chờ thành viên tham gia';
+    const nextCaption = Number(count) > 0 ? 'Kết nối · Giao lưu · Cùng chơi vui' : 'Đang chờ thành viên tham gia';
+    // Only write when the value actually changes. This header is deliberately
+    // excluded from the source observers below, preventing self-trigger loops.
+    if (groupCaption && groupCaption.textContent !== nextCaption) groupCaption.textContent = nextCaption;
     const sourceTitle = document.getElementById('pzlCallTitle');
     const sourceTimer = document.getElementById('pzlCallElapsed');
     const title = pane.querySelector('[data-pz-direct-call-title]');
@@ -301,19 +304,68 @@
     else if (timer && !sourceTimer && timer.textContent !== 'Đang kết nối…') timer.textContent = 'Đang kết nối…';
   }
 
-  function init() {
-    ensureHeaders();
-    const root = document.getElementById('pzl');
-    if (root && !root.__pzCallUiObserver) {
-      const observer = new MutationObserver(() => { ensureHeaders(); syncHeaders(); });
-      observer.observe(root, {subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden']});
-      root.__pzCallUiObserver = observer;
+  let boundRoot = null;
+  let sourceObserver = null;
+  let headerParentObserver = null;
+  const observedSourceNodes = new WeakSet();
+
+  function observeHeaderSource(node) {
+    if (!node || !sourceObserver || observedSourceNodes.has(node)) return;
+    observedSourceNodes.add(node);
+    sourceObserver.observe(node, {subtree:true, childList:true, characterData:true});
+  }
+
+  function bindHeaderSources(root, pane) {
+    if (root.__pzCallUiSourcesBound) return;
+    root.__pzCallUiSourcesBound = true;
+    sourceObserver = new MutationObserver(() => {
+      // These are the only changing source fields needed by the added headers.
+      observeHeaderSource(document.getElementById('pzlMeetCount'));
+      observeHeaderSource(document.getElementById('pzlCallTitle'));
+      observeHeaderSource(document.getElementById('pzlCallElapsed'));
+      syncHeaders();
+    });
+    observeHeaderSource(document.getElementById('pzlMeetCount'));
+    observeHeaderSource(document.getElementById('pzlCallTitle'));
+    observeHeaderSource(document.getElementById('pzlCallElapsed'));
+
+    // The elapsed element is created only after a call connects. Watch only
+    // its immediate parent for that one insertion, never the full call DOM.
+    const headerInfo = pane.querySelector('.pzl-meet-head > div');
+    if (headerInfo) {
+      headerParentObserver = new MutationObserver(() => {
+        const elapsed = document.getElementById('pzlCallElapsed');
+        if (elapsed) {
+          observeHeaderSource(elapsed);
+          syncHeaders();
+          headerParentObserver.disconnect();
+          headerParentObserver = null;
+        }
+      });
+      headerParentObserver.observe(headerInfo, {childList:true});
     }
   }
 
-  if (document.body) {
-    const observer = new MutationObserver(() => init());
-    observer.observe(document.body, {childList:true,subtree:true});
+  function init() {
+    const root = document.getElementById('pzl');
+    const pane = document.getElementById('pzlPane-call');
+    if (!root || !pane) return false;
+    if (boundRoot === root) return true;
+    boundRoot = root;
+    ensureHeaders();
+    bindHeaderSources(root, pane);
+    syncHeaders();
+    return true;
   }
-  init();
+
+  // #pzl is appended directly to body by the lobby module. Wait only for that
+  // one insertion; do not observe every nested chat/video mutation on the page.
+  if (!init() && document.body) {
+    const bootObserver = new MutationObserver(() => {
+      if (init()) bootObserver.disconnect();
+    });
+    bootObserver.observe(document.body, {childList:true});
+    // Covers the small race where #pzl was appended just before observation.
+    if (init()) bootObserver.disconnect();
+  }
 })();

@@ -1770,6 +1770,13 @@ html body.vt-profile-open #pzl #vtProfile.vt-public-member-profile .vt-public-ac
 }
 html body.vt-profile-open #pzl #vtProfile.vt-public-member-profile .vt-public-actions>.vt-public-invite{grid-column:1/-1;}
 html body.vt-profile-open #pzl #vtProfile.vt-public-member-profile .vt-public-actions>button:disabled{opacity:.62!important;}
+/* Follow CTA stays bright yellow and legible even while its backend action is disabled. */
+html body.vt-profile-open #pzl #vtProfile.vt-public-member-profile .vt-public-actions>.vt-public-follow,
+html body.vt-profile-open #pzl #vtProfile.vt-public-member-profile .vt-public-actions>.vt-public-follow:disabled{
+  opacity:1!important;filter:none!important;border:1px solid #fff078!important;
+  background:linear-gradient(115deg,#fff12b 0%,#ffdc00 52%,#ffc000 100%)!important;
+  color:#10213a!important;box-shadow:0 5px 16px #ffd40055,inset 0 1px 0 #ffffffaa!important;
+}
 html body.vt-profile-open #pzl #vtProfile.vt-public-member-profile .vt-public-actions .vt-icon{width:20px!important;height:20px!important;flex:0 0 20px!important;}
 html body.vt-profile-open #pzl #vtProfile.vt-public-member-profile .vt-public-panel{
   margin:13px 0!important;padding:13px!important;border:1px solid #2d65a0!important;border-radius:17px!important;

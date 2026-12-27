@@ -305,6 +305,26 @@
       #${ROOT_ID} .pzc-player-result-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
       #${ROOT_ID} .pzc-player-result-copy small{color:#a9c7e7;font-size:12px}
       #${ROOT_ID} .pzc-player-search-hint{padding:12px 10px;color:#a9c5e3;font-size:13px;line-height:1.45}
+      /* Compact community identity: keep the title readable without crowding search/bell/avatar. */
+      #${ROOT_ID} .pzc-top{min-height:76px;gap:6px;padding:8px 11px 8px}
+      #${ROOT_ID} .pzc-brand-mark{width:54px;height:52px;flex:0 0 54px}
+      #${ROOT_ID} .pzc-top-copy{flex:1 1 0;min-width:0;overflow:hidden}
+      #${ROOT_ID} .pzc-top h2{font-size:clamp(14px,3.8vw,17px);line-height:1.16;letter-spacing:-.02em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #${ROOT_ID} .pzc-top small{font-size:10px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      #${ROOT_ID} .pzc-top-actions{gap:3px;flex:0 0 auto}
+      #${ROOT_ID} .pzc-top-action{width:32px;min-width:32px;height:36px;flex:0 0 32px}
+      #${ROOT_ID} .pzc-top-action svg{width:20px;height:20px}
+      #${ROOT_ID} .pzc-top-avatar{width:35px;height:35px;min-width:35px;flex:0 0 35px}
+      @media(max-width:560px){
+        #${ROOT_ID} .pzc-top{min-height:70px;gap:5px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px}
+        #${ROOT_ID} .pzc-back{width:25px;flex:0 0 25px;font-size:27px}
+        #${ROOT_ID} .pzc-brand-mark{width:47px;height:46px;flex:0 0 47px}
+        #${ROOT_ID} .pzc-top h2{font-size:clamp(14px,3.7vw,16px)}
+        #${ROOT_ID} .pzc-top small{font-size:9px}
+        #${ROOT_ID} .pzc-top-action{width:30px;min-width:30px;flex-basis:30px;height:34px}
+        #${ROOT_ID} .pzc-top-avatar{width:33px;height:33px;min-width:33px;flex-basis:33px}
+      }
+      @media(max-width:350px){#${ROOT_ID} .pzc-top small{display:none}}
     `;
     document.head.appendChild(style);
   }

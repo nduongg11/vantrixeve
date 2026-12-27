@@ -23,6 +23,7 @@
   const ownerCacheLoaded = new Set(); // các phòng đã tải danh sách bằng token chủ sân
   let ownerHubOpen = false;
   let me = null;                    // { court, room, phone, sessionId, token, id, ready }
+  let readyActionBusy = false;       // UI guard for the existing start/pause RPC
   let channel = null, dmChannel = null, tab = 'list', joining = false, blockedSession = '';
   let pendingLobbyLeaveToken = '', pendingLobbyLeave = Promise.resolve({ status: 'ok' });
   let memberView = 'all', ownerView = 'all';
@@ -216,6 +217,7 @@
       throw new Error('RPC pz_lobby_list trả về ' + serverStatus + '. Kiểm tra đúng migration SQL và chữ ký RPC.');
     }
     cache[String(code).toUpperCase()] = rows;
+    try { window.dispatchEvent(new CustomEvent('pz-lobby-list-updated', { detail: { roomCode: String(code).toUpperCase() } })); } catch (_) {}
     if (auth?.kind === 'owner') ownerCacheLoaded.add(String(code).toUpperCase());
     const mine = cache[String(code).toUpperCase()].find(e => e.id === me?.id);
     if (mine) {
@@ -223,6 +225,7 @@
       me.dailyResetRequired = !!mine.daily_reset_required;
       me.attendanceDate = mine.attendance_date || null;
       me.ticketStartedAt = mine.ticket_started_at || null;
+      me.queueStartedAt = mine.queue_started_at || null;
       me.ready = !!mine.ready && !me.socialOnly && !me.dailyResetRequired;
       if (Array.isArray(mine.time_slots)) me.timeSlots = mine.time_slots;
       if (mine.queue_session_id) me.queueSessionId = mine.queue_session_id;
@@ -991,9 +994,12 @@
   // máy chủ điều phối (hoặc máy chủ sân) tạo hồ sơ người chơi từ đó.
   function ensurePlayer() { renderAll(); }
   async function setReady(on) {
+    if (!me || readyActionBusy) return;
     if (me?.isOwnerLounge) { toast('Chủ sân tham gia sảnh với quyền giao lưu, không tham gia hàng chờ xé vé.', 'info'); return; }
     if (me?.socialOnly || me?.dailyResetRequired) { toast('Bạn chưa điểm danh thi đấu hôm nay. Hãy chọn ĐIỂM DANH HÔM NAY hoặc tiếp tục xem và giao lưu trong sảnh.', 'info'); return; }
     if (pzSocialOnlySession()) { me.ready = false; me.social = true; keep(); await refresh().catch(fail); toast('Chủ sân đi ngủ rồi. Sảnh Trà đá Vân Trì vẫn mở để giao lưu; xé vé sẽ mở lại khi chủ sân bắt đầu ngày mới.', 'info'); return; }
+    readyActionBusy = true;
+    try { renderPanel(); } catch (renderError) { console.warn('[PeakZone lobby] ready action loading render', renderError); }
     try {
       const r = await rpc('pz_lobby_ready', { p_token: me.token, p_ready: on });
       if (r.status === 'closed' || r.social) { me.ready = false; me.social = true; keep(); await refresh(); toast('Sảnh đã chuyển sang chế độ giao lưu.', 'info'); }
@@ -1002,8 +1008,8 @@
         me.queueStatus = r.queue_status || (on ? 'active' : 'paused');
         if (r.queue_session_id) me.queueSessionId = r.queue_session_id;
         keep();
-        // Update the button immediately; the display must not depend on the
-        // subsequent list RPC completing successfully.
+        // Render only the server-confirmed state; the action remains disabled
+        // until the request lifecycle finishes to prevent duplicate submissions.
         try { renderPanel(); } catch (renderError) { console.warn('[PeakZone lobby] ready state render', renderError); }
         if (on) ensurePlayer();
         try { await refresh(); }
@@ -1022,12 +1028,41 @@
         logout(true);
       } else await guestTick();
     } catch (e) { fail(e); }
+    finally {
+      readyActionBusy = false;
+      try { renderPanel(); } catch (renderError) { console.warn('[PeakZone lobby] ready action final render', renderError); }
+    }
   }
   // Guest-page control: pause/resume only this member in the existing Lobby queue.
   // It deliberately does not change room.autoDispatch or other members' ready state.
   window.PZLobbyGuestStatus = function () {
-    if (!me || session?.role !== 'guest') return { active: false, ready: false, roomCode: '' };
-    return { active: true, ready: pzSocialMode() ? false : !!me.ready, queueStatus: me.queueStatus || (me.ready ? 'active' : 'checked_in'), social: pzSocialOnlySession(), roomCode: String(me.room || '').toUpperCase(), queueSessionId: String(me.queueSessionId || ''), connected: true };
+    if (!me || session?.role !== 'guest') return { active: false, ready: false, roomCode: '', timeSlots: [] };
+    return {
+      active: true,
+      ready: pzSocialMode() ? false : !!me.ready,
+      queueStatus: me.queueStatus || (me.ready ? 'active' : 'checked_in'),
+      social: pzSocialOnlySession(),
+      roomCode: String(me.room || '').toUpperCase(),
+      queueSessionId: String(me.queueSessionId || ''),
+      attendanceDate: me.attendanceDate || null,
+      ticketStartedAt: me.ticketStartedAt || null,
+      queueStartedAt: me.queueStartedAt || null,
+      timeSlots: Array.isArray(me.timeSlots) ? me.timeSlots.slice() : [],
+      dailyResetRequired: !!me.dailyResetRequired,
+      connected: true
+    };
+  };
+  // Read-only public online roster used by the guest homepage; never exposes phone, token or session secrets.
+  window.PZLobbyDisplayOnlineMembers = function (roomCode) {
+    const code = String(roomCode || '').toUpperCase();
+    return (cache[code] || []).filter(entry => entry && entry.id).map(entry => ({
+      lobbyMemberId: String(entry.id),
+      name: String(entry.name || 'Thành viên').slice(0, 80),
+      online: entry.online == null ? true : truthy(entry.online),
+      ready: truthy(entry.ready),
+      socialOnly: truthy(entry.is_social_only),
+      avatar_url: typeof entry.avatar_url === 'string' ? entry.avatar_url : ''
+    }));
   };
   window.PZLobbySetReady = async function (on) {
     if (me?.socialOnly || me?.dailyResetRequired) { toast('Bạn chưa điểm danh thi đấu hôm nay. Vẫn có thể xem và giao lưu trong sảnh.', 'info'); return false; }
@@ -4260,6 +4295,7 @@
   function show(t) {
     tab = t; pick = -1;
     $('pzl')?.classList.toggle('pzl-call-mode', t === 'call');
+    $('pzl')?.classList.toggle('pzl-list-mode', t === 'list');
     if (t === 'call') ensureLiveKitStyles();
     const isGame = t === 'chess' || t === 'xiangqi';
     const activeBoardGame = !!(isGame && game && game.kind === t);
@@ -4305,6 +4341,10 @@
       }
       if (checkinState) { checkinState.textContent = 'CHƯA KẾT NỐI SẢNH'; checkinState.className = 'pzl-checkin-state'; }
       if (checkinSlots) checkinSlots.textContent = 'Đang giữ thông tin đăng nhập. Kết nối lại để khôi phục lượt điểm danh.';
+      const actionDock = $('pzlActionDock'), actionHint = $('pzlStartHint');
+      if (actionDock) actionDock.hidden = false;
+      if (actionHint) actionHint.textContent = 'Kết nối lại để khôi phục trạng thái sảnh chờ.';
+      if (start) { start.disabled = false; start.setAttribute('aria-busy', 'false'); }
       return false;
     }
     const rooms = Array.isArray(state?.rooms) ? state.rooms : [];
@@ -4323,14 +4363,23 @@
     // Always paint the primary action before secondary list rendering.
     if (start) {
       start.hidden = ownerLounge || attendanceBlocked;
-      start.disabled = ownerLounge || socialMode || attendanceBlocked;
+      start.disabled = readyActionBusy || ownerLounge || socialMode || attendanceBlocked;
       start.dataset.do = 'start';
-      start.setAttribute('aria-disabled', (socialMode || attendanceBlocked || ownerLounge) ? 'true' : 'false');
-      start.style.opacity = (socialMode || attendanceBlocked) ? '.62' : '';
-      start.style.cursor = (socialMode || attendanceBlocked) ? 'not-allowed' : '';
-      start.textContent = socialMode ? '🎟️ XÉ VÉ TẠM KHÓA' : (me.ready ? '⏸ TẠM DỪNG XÉ VÉ' : (me.queueStatus === 'paused' ? '🎾 TIẾP TỤC XÉ VÉ' : '🎾 BẮT ĐẦU XÉ VÉ'));
+      start.setAttribute('aria-disabled', (readyActionBusy || socialMode || attendanceBlocked || ownerLounge) ? 'true' : 'false');
+      start.setAttribute('aria-busy', readyActionBusy ? 'true' : 'false');
+      start.style.opacity = (socialMode || attendanceBlocked) ? '.72' : '';
+      start.style.cursor = (readyActionBusy || socialMode || attendanceBlocked) ? 'not-allowed' : '';
+      start.textContent = readyActionBusy ? 'ĐANG CẬP NHẬT…' : (socialMode ? '🎟️ XÉ VÉ TẠM KHÓA' : (me.ready ? '⏸ TẠM DỪNG XÉ VÉ' : (me.queueStatus === 'paused' ? '🎾 TIẾP TỤC XÉ VÉ' : '🎾 BẮT ĐẦU XÉ VÉ')));
       start.className = me.ready && !socialMode && !attendanceBlocked ? 'start on' : ((socialMode || attendanceBlocked) ? 'start locked' : 'start');
     }
+    const actionDock = $('pzlActionDock'), actionHint = $('pzlStartHint');
+    if (actionDock) actionDock.hidden = ownerLounge || attendanceBlocked;
+    if (actionHint) actionHint.textContent = readyActionBusy
+      ? 'Đang xác nhận trạng thái với máy chủ…'
+      : (socialMode ? 'Sảnh đang ở chế độ giao lưu. Xé vé tạm khóa.'
+        : (me.queueStatus === 'in_match' ? 'Bạn đang ở trong trận; yêu cầu tiếp theo vẫn theo trạng thái hiện tại.'
+          : (me.ready ? 'Bạn đang ở danh sách chờ ghép trận.'
+            : (me.queueStatus === 'paused' ? 'Bạn đang tạm dừng ghép trận.' : 'Nhấn để bắt đầu chờ ghép trận.'))));
     const checkinCard = $('pzlCheckinCard');
     if (checkinCard) checkinCard.hidden = ownerLounge;
     const hint = $('pzlHint');
@@ -5001,11 +5050,110 @@
 #pzl.pzl-direct-call-mode .pzl-meet-end{background:#d6384b!important;}
 #pzl.pzl-direct-call-mode .pzl-meet-empty{background:transparent!important;color:#dbeafe!important;}
 `;
+    css.textContent += `
+/* VÂN TRÌ LOUNGE REDESIGN · mobile-first visual layer. Business logic and data calls remain in the existing module. */
+#pzl{background:radial-gradient(ellipse at 78% -10%,#123e70 0%,transparent 38%),linear-gradient(160deg,#06152d 0%,#091d3b 52%,#06152d 100%)!important;color:#f4f8ff!important;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif!important;overflow:hidden;}
+#pzl.pzl-list-mode{padding-top:0!important;padding-bottom:0!important;}
+#pzl>*{width:100%;max-width:1240px;padding-inline:clamp(12px,2.4vw,28px);}
+#pzl header.pzl-header{min-height:70px;padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px;border-bottom:1px solid #25466c;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+#pzl .pzl-header-brand{display:flex;align-items:center;gap:12px;min-width:0;}
+#pzl .pzl-header-brand img{width:54px;height:54px;object-fit:contain;flex:0 0 54px;filter:drop-shadow(0 4px 10px #0005);}
+#pzl .pzl-header-copy{display:grid;gap:2px;min-width:0;}
+#pzl .pzl-header-copy small{color:#8cb6df;font-size:9px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;}
+#pzl header #pzlTitle{display:block;color:#fff;font-size:clamp(18px,2vw,24px);font-weight:950;line-height:1.15;overflow-wrap:anywhere;}
+#pzl .pzl-header-subtitle{color:#bed0e5;font-size:11px;line-height:1.3;}
+#pzl header button{min-height:42px;padding:9px 13px;background:#142e50;color:#e8f2ff;border:1px solid #31577e;border-radius:12px;white-space:nowrap;}
+#pzl #pzlLobbyStatus{padding-top:7px;padding-bottom:0;}
+#pzl #pzlHint{margin:4px 0 7px;padding:9px 12px;border:1px solid #274a72;border-radius:12px;background:#102748;color:#c7d9ed;font-size:12px;line-height:1.45;}
+#pzl #pzlConnectionStatus{background:#352714!important;color:#ffe5a6!important;border-color:#a86d17!important;}
+#pzl main{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px clamp(12px,2.4vw,28px) 18px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#31577e transparent;}
+#pzl main>section{width:100%;max-width:1184px;margin-inline:auto;min-width:0;}
+#pzl .pzl-rules{background:#152e4c!important;color:#d9e8f7!important;border:1px solid #35597d!important;box-shadow:none!important;}
+#pzl .pzl-rules b{color:#ffd17b!important;}
+#pzl .pzl-checkin-card{margin:7px 0 14px;padding:clamp(14px,2vw,20px);background:linear-gradient(112deg,#f28a08 0%,#ed6800 58%,#d94b08 100%)!important;border:1px solid #ffb54c!important;border-radius:20px!important;color:#fff!important;box-shadow:0 10px 24px #0003!important;}
+#pzl .pzl-checkin-top{align-items:center;gap:8px;}
+#pzl .pzl-checkin-top>b{color:#fff!important;font-size:clamp(14px,1.8vw,17px)!important;font-weight:950!important;letter-spacing:.02em;}
+#pzl .pzl-checkin-state{background:#fff!important;color:#135238!important;border:1px solid #ffe3bd;font-size:10px;font-weight:950;}
+#pzl .pzl-checkin-state.social{background:#17385e!important;color:#dcecff!important;border-color:#6d9ac5!important;}
+#pzl .pzl-checkin-guide,#pzl .pzl-checkin-slots{color:#fff!important;}
+#pzl .pzl-checkin-guide{font-size:12px;line-height:1.5;opacity:.92;}
+#pzl .pzl-checkin-slots{font-size:13px;font-weight:750;line-height:1.5;}
+#pzl .pzl-checkin-edit{width:auto!important;min-width:min(100%,220px);min-height:46px!important;margin-top:12px!important;padding:10px 15px!important;background:#102d52!important;color:#fff!important;border:1px solid #ffd08b!important;border-radius:13px!important;box-shadow:0 4px 12px #6c2b0038!important;font-size:13px!important;}
+#pzl .pzl-checkin-edit:disabled{background:#53667d!important;border-color:#99aec4!important;}
+#pzl #pzlMembers{padding:12px 14px 14px;background:#0d2342;border:1px solid #294c71;border-radius:18px;}
+#pzl #pzlMembers>.pzl-view{align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 9px;color:#cfe2f7;}
+#pzl #pzlMembers>.pzl-view>b{color:#d9eaff;font-size:13px;}
+#pzl #pzlMembers>.pzl-view button{min-height:38px;background:#18385f;color:#dcecff;border:1px solid #315b85;border-radius:999px;padding:7px 12px;font-size:11px;}
+#pzl #pzlMembers>.pzl-view button.on{background:#1b5c91;color:#fff;border-color:#57a8e8;}
+#pzl #pzlMembers>.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 10px;margin:5px 0;background:#142f51;color:#edf6ff;border:1px solid #284b70;border-radius:12px;box-shadow:none;}
+#pzl #pzlMembers>.row:last-child{border-bottom:1px solid #284b70;}
+#pzl .pzl-time-group{background:#102846;border:1px solid #2b5076;border-radius:14px;padding:12px;margin:9px 0;box-shadow:none;}
+#pzl .pzl-time-group h4{color:#8bd2ff;}
+#pzl .pzl-time-group h4 small{color:#a9c1d9;}
+#pzl #pzlActionDock{flex:0 0 auto;display:block;padding-top:9px;padding-bottom:9px;background:rgba(5,19,40,.97);border-top:1px solid #24466b;box-shadow:0 -8px 24px #0003;z-index:12;}
+#pzl #pzlActionDock[hidden]{display:none!important;}
+#pzl .pzl-action-inner{width:100%;max-width:1184px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,340px);align-items:center;gap:14px;}
+#pzl .pzl-action-copy{display:grid;gap:3px;min-width:0;}
+#pzl .pzl-action-copy b{color:#ffbd58;font-size:11px;font-weight:950;letter-spacing:.12em;}
+#pzl .pzl-action-copy span{color:#c2d5e9;font-size:12px;line-height:1.35;}
+#pzl #pzlStart{margin:0!important;min-height:58px!important;padding:12px 14px!important;border:1px solid #ffbf5c!important;border-radius:16px!important;background:linear-gradient(110deg,#ff9b0b,#ed6900)!important;color:#fff!important;box-shadow:0 6px 18px #d45b0045!important;font-size:clamp(14px,2vw,17px)!important;font-weight:950!important;letter-spacing:.02em;}
+#pzl #pzlStart.on{background:linear-gradient(110deg,#174c80,#123762)!important;border-color:#64b5f5!important;color:#f0f8ff!important;box-shadow:0 5px 16px #0003!important;}
+#pzl #pzlStart.locked,#pzl #pzlStart:disabled{background:#415875!important;border-color:#718ba8!important;color:#dbe6f2!important;box-shadow:none!important;opacity:.88!important;}
+#pzl #pzlStart[aria-busy="true"]{cursor:progress!important;}
+#pzl nav{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:8px clamp(12px,2.4vw,28px) calc(8px + env(safe-area-inset-bottom,0px));background:#071a34;border-top:1px solid #25476c;}
+#pzl nav button{min-width:0;min-height:48px;padding:8px 5px;background:transparent;color:#a9c2dc;border:1px solid transparent;border-radius:12px;font-size:12px;font-weight:850;line-height:1.25;}
+#pzl nav button.on{background:#15385e;color:#ffbf51;border-color:#2a5784;}
+#pzl nav button:active,#pzl button:active{transform:translateY(1px);}
+#pzl button:focus-visible,#pzl input:focus-visible{outline:3px solid #70bdff;outline-offset:2px;}
+#pzl:not(.pzl-list-mode) #pzlActionDock{display:none!important;}
+#pzl.chat-mobile-mode>#pzlActionDock{display:none!important;}
+@media(min-width:900px){
+ #pzl #pzlPane-list{max-width:960px;}
+ #pzl #pzlMembers{display:block;}
+}
+@media(max-width:640px){
+ #pzl>*{padding-inline:13px;}
+ #pzl header.pzl-header{min-height:61px;padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:7px;gap:8px;}
+ #pzl .pzl-header-brand{gap:8px;}
+ #pzl .pzl-header-brand img{width:43px;height:43px;flex-basis:43px;}
+ #pzl .pzl-header-copy small{font-size:8px;}
+ #pzl header #pzlTitle{font-size:18px;}
+ #pzl .pzl-header-subtitle{font-size:10px;}
+ #pzl header button{min-height:40px;padding:8px 10px;font-size:11px;}
+ #pzl #pzlLobbyStatus{padding-top:4px;}
+ #pzl #pzlHint{margin:3px 0 5px;padding:7px 9px;font-size:11px;}
+ #pzl .pzl-rules{margin:5px 0 8px!important;padding:8px 10px!important;font-size:10px!important;line-height:1.4!important;border-radius:10px!important;}
+ #pzl .pzl-rules b{display:block;margin-bottom:2px!important;}
+ #pzl main{padding:6px 13px 12px;}
+ #pzl .pzl-checkin-card{margin:6px 0 11px;padding:13px;border-radius:16px!important;}
+ #pzl .pzl-checkin-top>b{font-size:13px!important;}
+ #pzl .pzl-checkin-state{font-size:9px;padding:4px 7px;}
+ #pzl .pzl-checkin-guide{font-size:11px;}
+ #pzl .pzl-checkin-slots{font-size:12px;}
+ #pzl .pzl-checkin-edit{width:100%!important;min-height:44px!important;margin-top:9px!important;}
+ #pzl #pzlMembers{padding:10px;border-radius:15px;}
+ #pzl #pzlMembers>.row{padding:10px 8px;font-size:12px;}
+ #pzl #pzlActionDock{padding:7px 13px 8px;}
+ #pzl .pzl-action-inner{grid-template-columns:minmax(0,1fr);gap:5px;}
+ #pzl .pzl-action-copy{gap:1px;text-align:center;}
+ #pzl .pzl-action-copy b{font-size:9px;}
+ #pzl .pzl-action-copy span{font-size:10px;}
+ #pzl #pzlStart{min-height:49px!important;border-radius:13px!important;font-size:14px!important;padding:9px 12px!important;}
+ #pzl nav{gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));}
+ #pzl nav button{min-height:44px;padding:6px 2px;font-size:10px;}
+}
+@media(max-width:380px){
+ #pzl .pzl-header-brand img{width:38px;height:38px;flex-basis:38px;}
+ #pzl header #pzlTitle{font-size:16px;}
+ #pzl header button{padding:7px 8px;font-size:10px;}
+ #pzl nav button{font-size:9px;}
+}
+@media(prefers-reduced-motion:reduce){#pzl *{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;}}
+`;
     document.head.appendChild(css);
     const el = document.createElement('div'); el.id = 'pzl';
-    el.innerHTML = `<header class="row" style="padding-top:calc(8px + env(safe-area-inset-top,0px))"><b id="pzlTitle"></b><span><button type="button" data-do="hide">Thu nhỏ</button></span></header>
-<div id="pzlLobbyStatus"><p id="pzlHint">Đang khôi phục trạng thái sảnh chờ…</p><button type="button" id="pzlStart" data-do="start" class="start">🎾 BẮT ĐẦU XÉ VÉ</button><div id="pzlInvite"></div><div id="pzlConnectionStatus" hidden role="status" aria-live="polite" style="margin-top:8px;padding:10px 12px;border:1px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700"><span data-connection-message></span><button type="button" data-do="retry" style="margin-left:8px;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 10px">Thử kết nối lại</button></div></div>
-<nav>${[['list', '🎟️ Điểm danh'], ['boardrooms', '♟ Phòng cờ'], ['chat', '💬 Chat'], ['call', '📹 Mic/Video']].map(([k, l]) => `<button type="button" id="pzlTab-${k}" data-tab="${k}">${l}</button>`).join('')}</nav>
+    el.innerHTML = `<header class="pzl-header"><div class="pzl-header-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" width="54" height="54" decoding="async"><div class="pzl-header-copy"><small>VÂN TRÌ PICKLEBALL CLUB</small><b id="pzlTitle"></b><span class="pzl-header-subtitle">Sảnh chờ ghép trận & giao lưu</span></div></div><button type="button" data-do="hide">Thu nhỏ</button></header>
+<div id="pzlLobbyStatus"><p id="pzlHint">Đang khôi phục trạng thái sảnh chờ…</p><div id="pzlInvite"></div><div id="pzlConnectionStatus" hidden role="status" aria-live="polite" style="margin-top:8px;padding:10px 12px;border:1px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700"><span data-connection-message></span><button type="button" data-do="retry" style="margin-left:8px;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 10px">Thử kết nối lại</button></div></div>
 <main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần để vào sảnh chờ. Nếu cần thay đổi giờ chơi, chọn “Sửa khung giờ của tôi” bên dưới.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>
 <div id="pzlBoardHub" class="pzl-board-hub">
 <button type="button" class="pzl-board-option primary" data-board-open="chess"><strong>♟ Cờ vua</strong><small>Chơi cờ vua với thành viên trong sảnh</small></button>
@@ -5044,7 +5192,9 @@
   </div>
   <button id="pzlSend" class="pzl-chat-send" type="submit" aria-label="Gửi tin nhắn" title="Gửi tin nhắn"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21 3-7.2 18-3.8-7-7-3.8L21 3Z"/><path d="M10 14 21 3"/></svg></button>
 </form></div></div></section>
-<section id="pzlPane-call" hidden><div class="pzl-meet-head"><div><b id="pzlCallTitle">📹 Trà đá Vân Trì · Phòng gọi chung</b><small id="pzlMeetStatus">Chưa tham gia cuộc gọi</small></div><span class="pzl-meet-count" id="pzlMeetCount">0 người trong cuộc gọi</span><button type="button" class="pzl-meet-minimize" data-call-lobby="1" aria-label="Về sảnh chờ" title="Về sảnh chờ">⌄ Sảnh chờ</button></div><div class="pzl-meet-stage"><div id="pzlMeetEmpty" class="pzl-meet-empty"><span class="symbol">🎥</span><b>Cuộc gọi video và micro</b><small>Tham gia bằng micro hoặc camera. Thành viên và chủ sân cùng sử dụng một giao diện.</small></div><div id="pzlVideos"></div></div><div id="pzlMeetPrejoin" class="pzl-meet-prejoin"><b>Sẵn sàng tham gia?</b><p>Chọn cách vào phòng họp. Bạn có thể bật hoặc tắt micro và camera trong cuộc gọi.</p><div class="pzl-meet-join-actions"><button type="button" class="pzl-meet-join secondary" data-call="mic">🎙 Tham gia bằng mic</button><button type="button" class="pzl-meet-join" data-call="video">📹 Tham gia bằng video</button></div></div><div id="pzlCallBar"></div></section></main>`;
+<section id="pzlPane-call" hidden><div class="pzl-meet-head"><div><b id="pzlCallTitle">📹 Trà đá Vân Trì · Phòng gọi chung</b><small id="pzlMeetStatus">Chưa tham gia cuộc gọi</small></div><span class="pzl-meet-count" id="pzlMeetCount">0 người trong cuộc gọi</span><button type="button" class="pzl-meet-minimize" data-call-lobby="1" aria-label="Về sảnh chờ" title="Về sảnh chờ">⌄ Sảnh chờ</button></div><div class="pzl-meet-stage"><div id="pzlMeetEmpty" class="pzl-meet-empty"><span class="symbol">🎥</span><b>Cuộc gọi video và micro</b><small>Tham gia bằng micro hoặc camera. Thành viên và chủ sân cùng sử dụng một giao diện.</small></div><div id="pzlVideos"></div></div><div id="pzlMeetPrejoin" class="pzl-meet-prejoin"><b>Sẵn sàng tham gia?</b><p>Chọn cách vào phòng họp. Bạn có thể bật hoặc tắt micro và camera trong cuộc gọi.</p><div class="pzl-meet-join-actions"><button type="button" class="pzl-meet-join secondary" data-call="mic">🎙 Tham gia bằng mic</button><button type="button" class="pzl-meet-join" data-call="video">📹 Tham gia bằng video</button></div></div><div id="pzlCallBar"></div></section></main>
+<div id="pzlActionDock" class="pzl-action-dock"><div class="pzl-action-inner"><div class="pzl-action-copy"><b>XÉ VÉ & GHÉP TRẬN</b><span id="pzlStartHint">Nhấn để bắt đầu chờ ghép trận.</span></div><button type="button" id="pzlStart" data-do="start" class="start">🎾 BẮT ĐẦU XÉ VÉ</button></div></div>
+<nav aria-label="Điều hướng Sảnh Trà Đá">${[['list', '🎟️ Điểm danh'], ['boardrooms', '♟ Phòng cờ'], ['chat', '💬 Chat'], ['call', '📹 Mic/Video']].map(([k, l]) => `<button type="button" id="pzlTab-${k}" data-tab="${k}">${l}</button>`).join('')}</nav>`;
     document.body.appendChild(el);
     const floatingClose = document.createElement('button');
     floatingClose.id = 'pzlChatFloatingClose';

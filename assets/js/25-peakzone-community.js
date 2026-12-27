@@ -175,6 +175,7 @@
       <div id="pzcPosts">${filtered.map(renderPost).join('') || '<div class="pzc-empty">Chưa có bài viết. Hãy là người đầu tiên chia sẻ khoảnh khắc tại Vân Trì! 🎾</div>'}</div>
       ${state.hasMore?'<button type="button" class="pzc-more" data-pzc-more>TẢI THÊM BÀI CŨ</button>':''}
     `;
+    try { window.dispatchEvent(new CustomEvent('pz-community-home-updated')); } catch (_) {}
   }
   function renderPost(p) {
     const author = p.author || {};
@@ -383,6 +384,18 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
   window.addEventListener('pz-lobby-ready',()=>{loadRoomProfiles();subscribeProfileRealtime();injectEntryButtons();});
   window.PZCommunityProfileForMember = id => state.profiles.get(String(id)) || null;
+  // Read-only, minimal snapshot for the guest homepage. Uses posts already
+  // fetched by the Community module; it never starts an extra network request.
+  window.PZCommunityHomePreview = () => state.posts.slice(0, 1).map(post => ({
+    authorName: String(post.author?.display_name || 'Thành viên').slice(0, 80),
+    authorAvatar: String(post.author?.avatar_url || ''),
+    content: String(post.content || '').slice(0, 320),
+    createdAt: post.created_at || null,
+    mediaUrl: String(post.media?.[0]?.url || ''),
+    mediaMime: String(post.media?.[0]?.mime || ''),
+    reactionCount: Object.values(post.reaction_counts || {}).reduce((sum, value) => sum + Number(value || 0), 0),
+    commentCount: Number(post.comment_count) || 0
+  }));
   window.PZOpenCommunity = open;
   window.PZCloseCommunity = close;
 })();

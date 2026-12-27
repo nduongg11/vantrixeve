@@ -82,15 +82,30 @@ Deno.serve(async (req: Request) => {
     });
     if (authError) {
       const message = String(authError.message || '');
-      if (/pz_lobby_video_auth|does not exist|schema cache/i.test(message)) return json({ code:'MIGRATION_REQUIRED', error:'Cần áp dụng database/76_vantri_livekit_community_video_auth.sql trước khi triển khai Function này.' }, 503, cors);
-      return json({ error:'Session expired or not authorized for video' },401,cors);
+      if (/pz_lobby_video_auth|does not exist|schema cache/i.test(message)) {
+        return json({ code:'MIGRATION_REQUIRED', error:'Cần áp dụng database/76_vantri_livekit_community_video_auth.sql trước khi triển khai Function này.' }, 503, cors);
+      }
+      // A database/RPC failure is not a bad member token. Do not misreport all
+      // backend failures as 401; that hid SQL/permission issues during call setup.
+      console.error('[pz-lobby-livekit-token] video auth RPC failed', authError);
+      return json({ code:'VIDEO_AUTH_RPC_ERROR', error:'Không kiểm tra được phiên gọi trên cơ sở dữ liệu.' }, 503, cors);
     }
-    if (actor?.status !== 'ok' || !actor?.member_id) return json({ error:'Session expired or not authorized for video' },401,cors);
+    if (actor?.status !== 'ok' || !actor?.member_id) {
+      const ownerAttempt = ownerToken.length > 0;
+      return json({
+        code: ownerAttempt ? 'OWNER_SESSION_INVALID' : 'MEMBER_NOT_ACTIVE',
+        error: ownerAttempt ? 'Owner/lobby session is not authorized for video.' : 'Lobby member session is not active for video.',
+      }, 401, cors);
+    }
 
     const { data: me, error: memberError } = await db.from('pz_lobby_members')
       .select('id,court_code,room_code,display_name')
       .eq('id', actor.member_id).is('left_at', null).maybeSingle();
-    if (memberError || !me) return json({ error: 'Member not found' }, 401, cors);
+    if (memberError) {
+      console.error('[pz-lobby-livekit-token] member lookup failed', memberError);
+      return json({ code:'VIDEO_MEMBER_LOOKUP_ERROR', error:'Không đọc được hồ sơ thành viên cho cuộc gọi.' }, 503, cors);
+    }
+    if (!me) return json({ code:'MEMBER_NOT_ACTIVE', error:'Member is no longer active in the lounge.' }, 401, cors);
 
     const service = new RoomServiceClient(url.replace(/^wss:/, 'https:'), key, secret);
     const courtKey = cleanRoomPart(me.court_code);

@@ -182,6 +182,55 @@ html body #pzl .vt-chat-list-actions button svg{width:18px!important;height:18px
   html body #pzl .vt-chat-list-brand{min-width:60px!important;}
   html body #pzl .vt-chat-list-actions button{width:31px!important;height:31px!important;min-width:31px!important;min-height:31px!important;}
 }
+
+/* Media messages have no colored chat-bubble card behind the image/video.
+   Text messages keep their existing incoming-grey / outgoing-blue bubbles. */
+html body #pzl #pzlLog .pzl-chat-row .pzl-chat-bubble.pzl-chat-bubble-media,
+html body #pzl #pzlLog .pzl-chat-row.mine .pzl-chat-bubble.pzl-chat-bubble-media{
+  display:block!important;padding:0!important;max-width:100%!important;
+  background:transparent!important;border:0!important;border-color:transparent!important;
+  border-radius:0!important;box-shadow:none!important;color:inherit!important;overflow:visible!important;
+}
+html body #pzl #pzlLog .pzl-chat-bubble-media .pzl-chat-image,
+html body #pzl #pzlLog .pzl-chat-bubble-media .pzl-chat-video,
+html body #pzl #pzlLog .pzl-chat-bubble-media .pzl-chat-sticker-image img{
+  display:block!important;border:0!important;box-shadow:none!important;
+  background:transparent!important;outline:0!important;
+}
+html body #pzl #pzlLog .pzl-chat-bubble-media .pzl-chat-image,
+html body #pzl #pzlLog .pzl-chat-bubble-media .pzl-chat-sticker-image img{
+  border-radius:12px!important;object-fit:contain!important;
+}
+html body #pzl #pzlLog .pzl-chat-bubble-media .pzl-chat-video{
+  border-radius:12px!important;object-fit:contain!important;background:#050b14!important;
+}
+html body #pzl #pzlLog .pzl-chat-bubble-media .pzl-chat-time{padding:3px 2px 0!important;background:transparent!important;}
+/* New media messages are rendered outside .pzl-chat-bubble entirely. */
+html body #pzl #pzlLog .pzl-chat-row .pzl-chat-media-message{
+  display:flex!important;flex-direction:column!important;align-items:inherit!important;gap:4px!important;
+  width:fit-content!important;max-width:100%!important;min-width:0!important;
+  padding:0!important;margin:0!important;background:transparent!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;
+  color:inherit!important;
+}
+html body #pzl #pzlLog .pzl-chat-media-message .pzl-chat-image,
+html body #pzl #pzlLog .pzl-chat-media-message .pzl-chat-video,
+html body #pzl #pzlLog .pzl-chat-media-message .pzl-chat-sticker-image img{
+  display:block!important;max-width:100%!important;border:0!important;outline:0!important;
+  box-shadow:none!important;background:transparent!important;
+}
+html body #pzl #pzlLog .pzl-chat-media-message .pzl-chat-image,
+html body #pzl #pzlLog .pzl-chat-media-message .pzl-chat-sticker-image img{
+  width:auto!important;max-height:360px!important;object-fit:contain!important;border-radius:12px!important;
+}
+html body #pzl #pzlLog .pzl-chat-media-message .pzl-chat-video{
+  width:min(100%,360px)!important;max-height:360px!important;aspect-ratio:16/9!important;
+  object-fit:contain!important;background:#050b14!important;border-radius:12px!important;
+}
+html body #pzl #pzlLog .pzl-chat-media-message .pzl-chat-time{
+  padding:2px 2px 0!important;margin:0!important;background:transparent!important;
+  border:0!important;box-shadow:none!important;text-align:inherit!important;
+}
 `;
   // Body-level style is deliberately after the app's dynamically appended head styles.
   (document.body || document.documentElement).appendChild(style);

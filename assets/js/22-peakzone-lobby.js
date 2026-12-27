@@ -2199,7 +2199,12 @@
     const markers = `${m.edited ? '<small class="pzl-chat-edited">· đã sửa</small>' : ''}${m.pinned ? '<small class="pzl-chat-pinned">📌 Đã ghim</small>' : ''}${favorite ? '<small class="pzl-chat-favorite">⭐ Quan trọng</small>' : ''}`;
     const sendState = m.pending ? '<span class="pzl-chat-pending">· Đang gửi…</span>' : '';
     const senderAvatar = !mine ? window.PZCommunityProfileForMember?.(m.from)?.avatar_url : '';
-    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(m.videoUrl ? 'video' : (m.kind || (m.audioUrl || m.audio || m.voice ? 'voice' : m.imageData ? 'image' : 'text')))}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
+    const mediaMessage = !!(stickerImage || m.imageData || m.videoUrl);
+    const messageKind = m.kind || (m.videoUrl ? 'video' : m.audioUrl || m.audio || m.voice ? 'voice' : m.imageData || stickerImage ? 'image' : 'text');
+    const messageContent = mediaMessage
+      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`
+      : `<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`;
+    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${messageContent}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
   }
   function chatMessageInActiveThread(m) {
     if (activeChatPeer === 'group') return !m.directTo;
@@ -3695,8 +3700,57 @@
     return liveKitSdkPromise;
   }
 
+  async function refreshLiveKitLobbyPresence() {
+    if (!me?.token) throw new Error('Phiên phòng chat chưa sẵn sàng. Hãy vào lại Sảnh Trà Đá trước khi gọi.');
+    const tokenLength = String(me.token).length;
+    if (tokenLength < 40 || tokenLength > 200) throw new Error('Token thành viên không hợp lệ. Hãy tải lại Sảnh Trà Đá để đồng bộ phiên.');
+
+    // pz_lobby_video_auth accepts only a member whose last_seen is recent.
+    // Refresh the correct heartbeat immediately before requesting a LiveKit JWT.
+    if (me.isOwnerLounge) {
+      const ownerToken = String(window.PZOwner?.token?.() || '');
+      if (ownerToken.length < 40 || ownerToken.length > 200) {
+        throw new Error('Phiên chủ sân chưa sẵn sàng để gọi. Hãy đăng nhập lại chủ sân rồi mở Sảnh Trà Đá.');
+      }
+      const heartbeat = await rpcWithTimeout('pz_lobby_owner_ping', { p_owner: ownerToken, p_token: me.token }, 10000);
+      if (heartbeat?.status !== 'ok') {
+        throw new Error(heartbeat?.status === 'gone'
+          ? 'Phiên giao lưu của chủ sân không còn trong sảnh. Hãy vào lại Sảnh Trà Đá rồi gọi lại.'
+          : 'Không xác thực được phiên chủ sân trước cuộc gọi. Hãy đăng nhập lại chủ sân.');
+      }
+      return ownerToken;
+    }
+
+    let heartbeat = await rpcWithTimeout('pz_lobby_ping', { p_token: me.token }, 10000);
+    if (heartbeat?.status === 'gone' && me.sessionId && session?.sessionId === me.sessionId) {
+      // A stale local lobby token can be rotated without creating a new attendance.
+      const previousId = String(me.id || '');
+      const resumed = await rpcWithTimeout('pz_lobby_resume', { p_session_id: me.sessionId }, 12000);
+      if (resumed?.status === 'ok' && resumed.token) {
+        me = Object.assign({}, me, {
+          token: String(resumed.token), id: String(resumed.id || me.id),
+          ready: !!resumed.ready,
+          queueStatus: resumed.queue_status || me.queueStatus,
+          queueSessionId: resumed.queue_session_id || me.queueSessionId,
+          timeSlots: Array.isArray(resumed.time_slots) ? resumed.time_slots : (me.timeSlots || []),
+          social: !!(resumed.social || me.social),
+          socialOnly: !!(resumed.is_social_only || resumed.daily_reset_required || me.socialOnly),
+          attendanceDate: resumed.attendance_date || me.attendanceDate || null,
+          ticketStartedAt: resumed.ticket_started_at || me.ticketStartedAt || null
+        });
+        keep();
+        if (previousId && previousId !== String(me.id)) connect();
+        heartbeat = await rpcWithTimeout('pz_lobby_ping', { p_token: me.token }, 10000);
+      }
+    }
+    if (heartbeat?.status === 'session_expired') throw new Error('Phiên đăng nhập PeakZone đã hết hạn. Hãy đăng nhập lại rồi vào Sảnh Trà Đá để gọi.');
+    if (heartbeat?.status !== 'ok') throw new Error('Phiên thành viên không còn hợp lệ (' + String(heartbeat?.status || 'không rõ') + '). Hãy vào lại Sảnh Trà Đá rồi thử gọi lại.');
+    return '';
+  }
+
   async function requestLiveKitAccess(targetMemberId = '') {
     if (!me?.token) throw new Error('Phiên phòng chat chưa sẵn sàng. Hãy thoát phòng và vào lại.');
+    const ownerToken = await refreshLiveKitLobbyPresence();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12000);
     try {
@@ -3704,12 +3758,11 @@
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`
+          apikey: SUPABASE_KEY
         },
         body: JSON.stringify({
           p_token: me.token,
-          ...(me?.isOwnerLounge && window.PZOwner?.token?.() ? { p_owner: window.PZOwner.token() } : {}),
+          ...(ownerToken ? { p_owner: ownerToken } : {}),
           ...(targetMemberId ? { p_target_member_id: String(targetMemberId) } : {})
         }),
         cache: 'no-store',
@@ -3718,9 +3771,14 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         const message = String(data.error || `LiveKit token HTTP ${response.status}`);
-        if (response.status === 401) throw new Error('Phiên phòng đã hết hạn. Hãy thoát sảnh rồi vào lại trước khi gọi.');
+        if (response.status === 401) {
+          if (data.code === 'OWNER_SESSION_INVALID') throw new Error('Phiên chủ sân không được xác thực bởi Supabase. Hãy đăng nhập lại chủ sân rồi mở lại Sảnh Trà Đá.');
+          if (data.code === 'MEMBER_NOT_ACTIVE') throw new Error('Phiên thành viên không còn hoạt động trong Sảnh Trà Đá. Hãy vào lại sảnh rồi gọi lại.');
+          throw new Error('Supabase từ chối xác thực phiên gọi (401). Hãy kiểm tra SQL76 và triển khai pz-lobby-livekit-token với verify_jwt=false.');
+        }
         if (response.status === 403) throw new Error('Người nhận không còn ở phòng hoặc không cùng phòng chat.');
         if (response.status === 503 && data.code === 'MIGRATION_REQUIRED') throw new Error(message);
+        if (response.status === 503 && data.code === 'VIDEO_AUTH_RPC_ERROR') throw new Error('RPC xác thực cuộc gọi chưa chạy đúng. Hãy kiểm tra migration SQL76 và quyền service_role.');
         if (response.status === 503) throw new Error('LiveKit chưa được cấu hình đủ LIVEKIT_URL, LIVEKIT_API_KEY và LIVEKIT_API_SECRET trong Supabase Secrets.');
         throw new Error(message);
       }
@@ -3972,6 +4030,9 @@
     directCallPeerName = mode === 'direct' ? (member(target)?.name || chatPeerName(target) || 'Cuộc gọi riêng') : '';
     renderCall(); updateMeetHeader(); ensureLiveKitStyles();
     try {
+      // Validate/refresh the caller's lobby session before creating a call invite.
+      // This prevents sending a push invitation that can only fail later at LiveKit auth.
+      await refreshLiveKitLobbyPresence();
       if (targetId) {
         // Ring/push first. A former member re-enters with their existing guest session
         // from the notification before the LiveKit token is requested.

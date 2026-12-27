@@ -5514,6 +5514,18 @@
 #pzl .pz-board-game-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #pzl .pz-board-game-top i{display:grid;place-items:center;width:clamp(48px,11vw,76px);height:clamp(48px,11vw,76px);border-radius:50%;border:2px solid #2b8de3;background:radial-gradient(circle at 30% 20%,#2a9af5,#064281 70%);color:#fff;font-size:clamp(28px,7vw,44px);font-style:normal;font-weight:950;box-shadow:0 4px 12px #00152c88}
 #pzl .pz-board-game-card.xiangqi .pz-board-game-top i{border-color:#ff6854;background:radial-gradient(circle at 30% 20%,#ff7863,#b51f25 72%);font-family:serif}
+#pzl .pz-board-game-card.samloc .pz-board-game-top i{border-color:#f8c13b;background:radial-gradient(circle at 30% 20%,#ffdf63,#bd6b08 78%)}
+#pzl .pz-board-game-card.phom .pz-board-game-top i{border-color:#66b7ff;background:radial-gradient(circle at 30% 20%,#58b7ff,#124a91 78%)}
+#pzl .pz-board-game-art.pz-card-art{display:grid;place-items:center;background:radial-gradient(circle at 40% 35%,#1672ad,#08294d 75%)}
+#pzl .pz-card-fan{position:relative;width:78%;height:78%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 9px 10px #0008)}
+#pzl .pz-card-fan i{position:absolute;display:grid;place-items:center;width:29%;height:76%;border:2px solid #e2e8f0;border-radius:9px;background:linear-gradient(145deg,#fff,#dfe8f2);color:#132a48;font-style:normal;font-family:Georgia,serif;font-size:clamp(17px,4.3vw,34px);font-weight:900;box-shadow:0 5px 10px #0005;transform:rotate(-23deg) translateX(-82%)}
+#pzl .pz-card-fan i:nth-child(2){transform:rotate(-9deg) translateX(-27%);color:#c8273b}
+#pzl .pz-card-fan i:nth-child(3){transform:rotate(8deg) translateX(27%)}
+#pzl .pz-card-fan i:nth-child(4){transform:rotate(23deg) translateX(82%);color:#c8273b}
+#pzl .pz-card-fan.phom i:nth-child(1){transform:rotate(-19deg) translateX(-80%)}
+#pzl .pz-card-fan.phom i:nth-child(2){transform:rotate(-7deg) translateX(-26%);color:#c8273b}
+#pzl .pz-card-fan.phom i:nth-child(3){transform:rotate(7deg) translateX(26%)}
+#pzl .pz-card-fan.phom i:nth-child(4){transform:rotate(19deg) translateX(80%);color:#c8273b}
 #pzl .pz-board-game-top b{color:#fff;font-size:36px;line-height:1;font-weight:400}
 #pzl .pz-board-game-info>strong{color:#fff;font-size:clamp(20px,4.6vw,30px);font-weight:950;line-height:1.1}
 #pzl .pz-board-game-info>small{display:block;margin-top:10px;color:#c5d9ef;font-size:clamp(11px,2.7vw,16px);font-weight:550;line-height:1.5}
@@ -5656,11 +5668,11 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     <div class="pz-board-game-list pz-board-create-list">
       <button type="button" class="pz-board-create-cta" data-board-open="public">
         <span class="pz-board-create-icon" aria-hidden="true">♟</span>
-        <span class="pz-board-create-copy"><strong>Tạo phòng cờ</strong><small>Tạo phòng mới, nhập mã hoặc tham gia phòng cờ công khai</small></span>
+        <span class="pz-board-create-copy"><strong>Tạo phòng trò chơi</strong><small>Tạo phòng mới hoặc tham gia phòng công khai: Cờ vua, Cờ tướng, Sâm lốc và Phỏm</small></span>
         <span class="pz-board-create-arrow" aria-hidden="true">›</span>
       </button>
     </div>
-    <h3 class="pz-board-section-label">Chơi cờ trực tiếp</h3>
+    <h3 class="pz-board-section-label">Chọn trò chơi</h3>
     <div class="pz-board-game-list pz-board-quick-games">
       <button type="button" class="pz-board-game-card chess" data-board-open="chess">
         <span class="pz-board-game-art"><img src="/assets/images/vantri-chess-card-art.webp" alt="Bàn cờ vua và quân cờ" loading="lazy"></span>
@@ -5669,6 +5681,14 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       <button type="button" class="pz-board-game-card xiangqi" data-board-open="xiangqi">
         <span class="pz-board-game-art"><img src="/assets/images/vantri-xiangqi-card-art.webp" alt="Quân cờ tướng bằng gỗ" loading="lazy"></span>
         <span class="pz-board-game-info"><span class="pz-board-game-top"><i>帥</i><b>›</b></span><strong>Cờ Tướng</strong><small>Đấu trí chiến thuật,<br>kết nối đam mê</small><em>▶&nbsp; Chơi ngay</em></span>
+      </button>
+      <button type="button" class="pz-board-game-card samloc" data-board-open="samloc">
+        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan"><i>J♠</i><i>Q♦</i><i>K♣</i><i>A♥</i></span></span>
+        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🂡</i><b>›</b></span><strong>Sâm Lốc</strong><small>Nhanh tay · Thử tài<br>đấu bài cùng bạn bè</small><em>▶&nbsp; Chơi ngay</em></span>
+      </button>
+      <button type="button" class="pz-board-game-card phom" data-board-open="phom">
+        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan phom"><i>10♣</i><i>J♦</i><i>Q♠</i><i>K♥</i></span></span>
+        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🃏</i><b>›</b></span><strong>Phỏm</strong><small>Kết nối · Vui vẻ<br>so tài chiến thuật</small><em>▶&nbsp; Chơi ngay</em></span>
       </button>
     </div>
     <section class="pz-board-recent"><div class="pz-board-recent-heading"><span>🏆</span><b>Tiếp tục chơi gần đây</b></div><p><span>◷</span>Chưa có ván chơi gần đây</p></section>
@@ -5836,7 +5856,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       else if (b.dataset.voiceCancel!==undefined) { clearVoiceDraft(); setVoiceButtonState('idle'); }
       else if (d.chatRecall) { openChatMoreMessage = ''; recallChatMessage(d.chatRecall); }
       else if (d.boardOpen === 'chess' || d.boardOpen === 'xiangqi') openBoardGame(d.boardOpen).catch(error => { console.warn('[PeakZone game entry]', error); show('boardrooms'); });
-      else if (d.boardOpen === 'public') {
+      else if (d.boardOpen === 'samloc' || d.boardOpen === 'phom' || d.boardOpen === 'public') {
         const publicView = $('pzlPublicBoards');
         const publicMount = $('pzlPublicBoardsMount');
         if (!publicView || !publicMount || typeof window.PZBoardRooms?.mount !== 'function') {
@@ -5846,7 +5866,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
         }
         $('pzlBoardHub').hidden = true;
         publicView.hidden = false;
-        try { window.PZBoardRooms.mount(publicMount); }
+        try { window.PZBoardRooms.mount(publicMount, d.boardOpen === 'public' ? '' : d.boardOpen); }
         catch (e) {
           console.warn('[PeakZone board rooms]', e);
           publicView.hidden = true;

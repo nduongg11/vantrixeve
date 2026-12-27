@@ -171,6 +171,132 @@
   chess.side = side;
   xiangqi.side = side;
 
-  root.PZGames={chess,xiangqi};
+
+
+  // Shared card helpers: card id = suit * 13 + rankOffset; suits ♠ ♣ ♦ ♥, ranks 3..A,2.
+  const cardRank = id => Number(id) % 13 + 3;
+  const cardSuit = id => Math.floor(Number(id) / 13);
+  const cardText = id => {
+    const r=cardRank(id), s=['♠','♣','♦','♥'][cardSuit(id)]||'';
+    return `${r<=10?r:r===11?'J':r===12?'Q':r===13?'K':r===14?'A':'2'}${s}`;
+  };
+  const shuffledDeck = (rng) => {
+    const a=Array.from({length:52},(_,i)=>i);
+    const random=typeof rng==='function'?rng:()=>{
+      if(typeof crypto!=='undefined'&&crypto.getRandomValues){const b=new Uint32Array(1);crypto.getRandomValues(b);return b[0]/4294967296;}
+      return Math.random();
+    };
+    for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+    return a;
+  };
+  const cardScore = id => {const r=cardRank(id);return r===14?1:r>=11?10:r===15?2:r;};
+  const nextSeat = (players, seat) => players[(players.indexOf(seat)+1)%players.length];
+  const classifySam = cards => {
+    if(!Array.isArray(cards)||!cards.length)return null;
+    const ids=[...cards].map(Number); if(new Set(ids).size!==ids.length||ids.some(x=>!Number.isInteger(x)||x<0||x>51))return null;
+    const ranks=ids.map(cardRank).sort((a,b)=>a-b), suits=ids.map(cardSuit);
+    const same=ranks.every(r=>r===ranks[0]);
+    if(ids.length===1)return {type:'single',size:1,rank:ranks[0],suit:suits[0]};
+    if(ids.length===2&&same)return {type:'pair',size:2,rank:ranks[0],suit:Math.max(...suits)};
+    if(ids.length===3&&same)return {type:'triple',size:3,rank:ranks[0],suit:Math.max(...suits)};
+    if(ids.length===4&&same)return {type:'four',size:4,rank:ranks[0],suit:Math.max(...suits)};
+    if(ids.length>=3&&new Set(ranks).size===ranks.length&&ranks.every(r=>r!==15)&&ranks.every((r,i)=>i===0||r===ranks[i-1]+1))
+      return {type:'straight',size:ids.length,rank:ranks[ranks.length-1],suit:Math.max(...suits)};
+    return null;
+  };
+  const beatsSam = (next, prev) => {
+    if(!next)return false; if(!prev)return true;
+    if(next.type==='four'&&prev.type==='single'&&prev.rank===15)return true;
+    if(next.type!==prev.type||next.size!==prev.size)return false;
+    return next.rank>prev.rank||(next.rank===prev.rank&&next.suit>prev.suit);
+  };
+  const samloc = {
+    start(players,rng){
+      const seats=players.slice(0,4),deck=shuffledDeck(rng),hands={};
+      seats.forEach(s=>hands[s]=deck.splice(0,10));
+      const starter=seats.find(s=>hands[s].includes(0))||seats[0];
+      return {players:seats,hands,turn:starter,trick:null,passed:[],lastPlayer:null,firstMove:true,moveHistory:[],winner:null,handCounts:Object.fromEntries(seats.map(s=>[s,hands[s].length]))};
+    },
+    action(state,seat,action){
+      if(!state||state.turn!==seat||!state.players.includes(seat)||state.winner)return {error:'not_turn'};
+      const out=JSON.parse(JSON.stringify(state)), hand=out.hands[seat]||[];
+      if(action?.type==='pass'){
+        if(!out.trick||out.lastPlayer===seat)return {error:'cannot_pass'};
+        out.passed=[...out.passed,seat];out.moveHistory.push({seat,type:'pass',at:Date.now()});
+        if(out.passed.length>=out.players.length-1){out.turn=out.lastPlayer;out.trick=null;out.passed=[];out.lastPlayer=null;}
+        else out.turn=nextSeat(out.players,seat);
+      } else if(action?.type==='play'){
+        const cards=(action.cards||[]).map(Number), group=classifySam(cards);
+        if(!group||cards.some(c=>!hand.includes(c)))return {error:'invalid_cards'};
+        if(out.firstMove&&!hand.includes(0))return {error:'missing_three_spades'};
+        if(out.firstMove&&!cards.includes(0))return {error:'must_play_three_spades'};
+        const prev=out.trick?.group||null;if(!beatsSam(group,prev))return {error:'not_beating'};
+        out.hands[seat]=hand.filter(c=>!cards.includes(c));out.trick={cards,group};out.lastPlayer=seat;out.passed=[];out.firstMove=false;
+        out.moveHistory.push({seat,type:'play',cards,at:Date.now()});
+        if(!out.hands[seat].length){out.winner=seat;out.result={winner:seat,why:`${seat} đã đánh hết bài`};}
+        else out.turn=nextSeat(out.players,seat);
+      } else return {error:'invalid_action'};
+      out.handCounts=Object.fromEntries(out.players.map(s=>[s,out.hands[s].length]));
+      return {state:out,result:out.result||null};
+    },
+    cardText
+  };
+  const isPhomMeld = cards => {
+    if(cards.length<3)return false;
+    const ranks=cards.map(cardRank), suits=cards.map(cardSuit);
+    if(ranks.every(r=>r===ranks[0])&&new Set(suits).size===cards.length)return true;
+    if(new Set(suits).size===1&&new Set(ranks).size===ranks.length){const r=[...ranks].sort((a,b)=>a-b);return r.every((v,i)=>i===0||v===r[i-1]+1);}
+    return false;
+  };
+  const phomScore = cards => {
+    let best={deadwood:Infinity,melds:[]};const n=cards.length, groups=[];
+    for(let mask=1;mask<(1<<n);mask++){
+      const idx=[];for(let i=0;i<n;i++)if(mask&(1<<i))idx.push(i);
+      if(idx.length>=3){const subset=idx.map(i=>cards[i]);if(isPhomMeld(subset))groups.push({mask,cards:subset,score:subset.reduce((a,c)=>a+cardScore(c),0)});}
+    }
+    const total=cards.reduce((a,c)=>a+cardScore(c),0);
+    function search(i,used,score,melds){
+      if(i>=groups.length){const dead=total-score;if(dead<best.deadwood)best={deadwood:dead,melds};return;}
+      search(i+1,used,score,melds);
+      const g=groups[i];if(!(used&g.mask))search(i+1,used|g.mask,score+g.score,[...melds,g.cards]);
+    }
+    search(0,0,0,[]);return best;
+  };
+  const phom = {
+    start(players,rng){
+      const seats=players.slice(0,4),deck=shuffledDeck(rng),hands={};
+      seats.forEach((s,i)=>hands[s]=deck.splice(0,i===0?10:9));
+      return {players:seats,hands,turn:seats[0],stock:deck,stockCount:deck.length,discard:[],firstTurn:true,drew:false,drawSource:null,roundTurns:0,maxTurns:seats.length*4,moveHistory:[],winner:null,handCounts:Object.fromEntries(seats.map(s=>[s,hands[s].length]))};
+    },
+    action(state,seat,action){
+      if(!state||state.turn!==seat||!state.players.includes(seat)||state.winner)return {error:'not_turn'};
+      const out=JSON.parse(JSON.stringify(state)),hand=out.hands[seat]||[];
+      if(action?.type==='draw'){
+        if(out.firstTurn||out.drew)return {error:'cannot_draw'};
+        let card;
+        if(action.source==='discard')card=out.discard.pop();else card=out.stock.pop();
+        if(card===undefined)return {error:'no_cards'};
+        out.hands[seat].push(card);out.drew=true;out.drawSource=action.source==='discard'?'discard':'stock';out.stockCount=out.stock.length;
+        out.moveHistory.push({seat,type:'draw',source:out.drawSource,at:Date.now()});
+      } else if(action?.type==='discard'){
+        if(!out.firstTurn&&!out.drew)return {error:'must_draw'};
+        const card=Number(action.card);if(!hand.includes(card))return {error:'card_not_in_hand'};
+        out.hands[seat]=hand.filter(c=>c!==card);out.discard.push(card);out.firstTurn=false;out.drew=false;out.drawSource=null;out.roundTurns++;out.stockCount=out.stock.length;
+        out.moveHistory.push({seat,type:'discard',card,at:Date.now()});
+        const scored=phomScore(out.hands[seat]);
+        if(scored.deadwood===0){out.winner=seat;out.result={winner:seat,why:`${seat} Ù · không còn bài rác`};}
+        else if(out.roundTurns>=out.maxTurns||out.stock.length===0){
+          const scores=out.players.map(s=>({seat:s,deadwood:phomScore(out.hands[s]).deadwood})).sort((a,b)=>a.deadwood-b.deadwood);
+          out.scores=scores;out.winner=scores[0]?.seat||null;out.result={winner:out.winner||'',why:'Kết thúc Phỏm · điểm bài rác: '+scores.map(x=>`${x.seat} ${x.deadwood}`).join(', ')};
+        } else out.turn=nextSeat(out.players,seat);
+      } else return {error:'invalid_action'};
+      out.handCounts=Object.fromEntries(out.players.map(s=>[s,out.hands[s].length]));
+      return {state:out,result:out.result||null};
+    },
+    score:phomScore,
+    cardText
+  };
+
+  root.PZGames={chess,xiangqi,samloc,phom,cardText,cardRank,cardSuit};
   if(typeof module!=='undefined')module.exports=root.PZGames;
 })(typeof window!=='undefined'?window:globalThis);

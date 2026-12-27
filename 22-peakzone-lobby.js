@@ -792,6 +792,7 @@
   }
   async function enter() {
     try { build(); } catch (buildError) { fail(buildError); showJoinFailure(problem); return; }
+    activateLoungeSurface();
     $('pzl').hidden = false;
     cursor = null;
     // Paint the check-in status and START/PAUSE/RESUME control from the
@@ -1032,7 +1033,17 @@
   // It deliberately does not change room.autoDispatch or other members' ready state.
   window.PZLobbyGuestStatus = function () {
     if (!me || session?.role !== 'guest') return { active: false, ready: false, roomCode: '' };
-    return { active: true, ready: pzSocialMode() ? false : !!me.ready, queueStatus: me.queueStatus || (me.ready ? 'active' : 'checked_in'), social: pzSocialOnlySession(), roomCode: String(me.room || '').toUpperCase(), queueSessionId: String(me.queueSessionId || ''), connected: true };
+    return {
+      active: true,
+      memberId: String(me.id || ''),
+      roomId: String(session?.roomId || ''),
+      ready: pzSocialMode() ? false : !!me.ready,
+      queueStatus: String(me.queueStatus || (me.ready ? 'active' : 'checked_in')),
+      social: pzSocialOnlySession(),
+      roomCode: String(me.room || '').toUpperCase(),
+      queueSessionId: String(me.queueSessionId || ''),
+      connected: true
+    };
   };
   window.PZLobbySetReady = async function (on) {
     if (me?.socialOnly || me?.dailyResetRequired) { toast('Bạn chưa điểm danh thi đấu hôm nay. Vẫn có thể xem và giao lưu trong sảnh.', 'info'); return false; }
@@ -2198,7 +2209,12 @@
     const markers = `${m.edited ? '<small class="pzl-chat-edited">· đã sửa</small>' : ''}${m.pinned ? '<small class="pzl-chat-pinned">📌 Đã ghim</small>' : ''}${favorite ? '<small class="pzl-chat-favorite">⭐ Quan trọng</small>' : ''}`;
     const sendState = m.pending ? '<span class="pzl-chat-pending">· Đang gửi…</span>' : '';
     const senderAvatar = !mine ? window.PZCommunityProfileForMember?.(m.from)?.avatar_url : '';
-    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(m.kind || (m.audioUrl || m.audio || m.voice ? 'voice' : m.imageData ? 'image' : 'text'))}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
+    const mediaMessage = !!(stickerImage || m.imageData || m.videoUrl);
+    const messageKind = m.kind || (m.videoUrl ? 'video' : m.audioUrl || m.audio || m.voice ? 'voice' : m.imageData || stickerImage ? 'image' : 'text');
+    const messageContent = mediaMessage
+      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`
+      : `<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`;
+    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${messageContent}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
   }
   function chatMessageInActiveThread(m) {
     if (activeChatPeer === 'group') return !m.directTo;
@@ -3080,6 +3096,61 @@
     catch (_) { toast('Thiết bị chưa hỗ trợ toàn màn hình.', 'info'); }
   }
 
+  function openGroupCallInvitePicker() {
+    if (!liveKitRoom || liveKitMode === 'direct') return toast('Chỉ có thể mời thêm người trong cuộc gọi nhóm.', 'info');
+    $('pzlGroupCallInvitePicker')?.remove();
+    const rows = (cache[me?.room] || []).filter(entry => {
+      if (!entry?.id || String(entry.id) === String(me?.id)) return false;
+      const online = entry.online === true || entry.online === 1 || entry.online === 'true' || entry.online === 't';
+      if (!online) return false;
+      return !liveKitRoom.remoteParticipants.has(String(entry.id));
+    });
+    const dialog = document.createElement('div');
+    dialog.id = 'pzlGroupCallInvitePicker';
+    dialog.className = 'pz-group-call-invite-picker';
+    const rowsHtml = rows.map(entry => {
+      const profile = member(entry.id) || entry;
+      const name = String(profile.name || 'Thành viên');
+      const avatar = profile.avatar_url || profile.avatarUrl || '';
+      const initial = name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || 'P';
+      return `<button type="button" class="pz-group-call-invite-row" data-call-invite-member="${h(entry.id)}"><span class="pz-group-call-invite-avatar">${avatar ? `<img src="${h(avatar)}" alt="" loading="lazy">` : h(initial)}</span><span><b>${h(name)}</b><small>Đang online</small></span><strong>Mời</strong></button>`;
+    }).join('');
+    dialog.innerHTML = `<div class="pz-group-call-invite-card" role="dialog" aria-modal="true" aria-labelledby="pzGroupCallInviteTitle"><div class="pz-group-call-invite-head"><b id="pzGroupCallInviteTitle">Mời thành viên vào cuộc gọi</b><button type="button" data-call-invite-close aria-label="Đóng">×</button></div><div class="pz-group-call-invite-list">${rowsHtml || '<p class="pz-group-call-invite-empty">Hiện chưa có thành viên online nào có thể mời.</p>'}</div></div>`;
+    dialog.addEventListener('click', async event => {
+      if (event.target === dialog || event.target.closest('[data-call-invite-close]')) { dialog.remove(); return; }
+      const button = event.target.closest('[data-call-invite-member]');
+      if (!button) return;
+      const targetId = String(button.dataset.callInviteMember || '');
+      if (!targetId || button.disabled) return;
+      button.disabled = true;
+      button.querySelector('strong').textContent = 'Đang gửi…';
+      try {
+        await signal({ type: 'hello', to: targetId, video: true, camera: true });
+        dialog.remove();
+        toast('Đã gửi lời mời tham gia cuộc gọi video nhóm.', 'success');
+      } catch (error) {
+        button.disabled = false;
+        button.querySelector('strong').textContent = 'Thử lại';
+        toast(error?.message || 'Chưa gửi được lời mời. Hãy thử lại.', 'error');
+      }
+    });
+    $('pzlPane-call')?.appendChild(dialog);
+  }
+
+  function syncGroupCallInviteTile(videoGrid) {
+    const existing = $('pzlCallInviteTile');
+    const visible = !!liveKitRoom && liveKitMode !== 'direct' && activeCallVideo;
+    if (!visible || !videoGrid) { existing?.remove(); return; }
+    if (existing) return;
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.id = 'pzlCallInviteTile';
+    tile.className = 'pz-group-call-invite-tile';
+    tile.dataset.call = 'invite-member';
+    tile.innerHTML = '<span class="pz-group-call-invite-plus" aria-hidden="true">+</span><b>Mời thêm</b><small>thành viên</small>';
+    videoGrid.appendChild(tile);
+  }
+
   function updateMeetHeader() {
     const count = $('pzlMeetCount');
     const videoGrid=$('pzlVideos');
@@ -3639,8 +3710,57 @@
     return liveKitSdkPromise;
   }
 
+  async function refreshLiveKitLobbyPresence() {
+    if (!me?.token) throw new Error('Phiên phòng chat chưa sẵn sàng. Hãy vào lại Sảnh Trà Đá trước khi gọi.');
+    const tokenLength = String(me.token).length;
+    if (tokenLength < 40 || tokenLength > 200) throw new Error('Token thành viên không hợp lệ. Hãy tải lại Sảnh Trà Đá để đồng bộ phiên.');
+
+    // pz_lobby_video_auth accepts only a member whose last_seen is recent.
+    // Refresh the correct heartbeat immediately before requesting a LiveKit JWT.
+    if (me.isOwnerLounge) {
+      const ownerToken = String(window.PZOwner?.token?.() || '');
+      if (ownerToken.length < 40 || ownerToken.length > 200) {
+        throw new Error('Phiên chủ sân chưa sẵn sàng để gọi. Hãy đăng nhập lại chủ sân rồi mở Sảnh Trà Đá.');
+      }
+      const heartbeat = await rpcWithTimeout('pz_lobby_owner_ping', { p_owner: ownerToken, p_token: me.token }, 10000);
+      if (heartbeat?.status !== 'ok') {
+        throw new Error(heartbeat?.status === 'gone'
+          ? 'Phiên giao lưu của chủ sân không còn trong sảnh. Hãy vào lại Sảnh Trà Đá rồi gọi lại.'
+          : 'Không xác thực được phiên chủ sân trước cuộc gọi. Hãy đăng nhập lại chủ sân.');
+      }
+      return ownerToken;
+    }
+
+    let heartbeat = await rpcWithTimeout('pz_lobby_ping', { p_token: me.token }, 10000);
+    if (heartbeat?.status === 'gone' && me.sessionId && session?.sessionId === me.sessionId) {
+      // A stale local lobby token can be rotated without creating a new attendance.
+      const previousId = String(me.id || '');
+      const resumed = await rpcWithTimeout('pz_lobby_resume', { p_session_id: me.sessionId }, 12000);
+      if (resumed?.status === 'ok' && resumed.token) {
+        me = Object.assign({}, me, {
+          token: String(resumed.token), id: String(resumed.id || me.id),
+          ready: !!resumed.ready,
+          queueStatus: resumed.queue_status || me.queueStatus,
+          queueSessionId: resumed.queue_session_id || me.queueSessionId,
+          timeSlots: Array.isArray(resumed.time_slots) ? resumed.time_slots : (me.timeSlots || []),
+          social: !!(resumed.social || me.social),
+          socialOnly: !!(resumed.is_social_only || resumed.daily_reset_required || me.socialOnly),
+          attendanceDate: resumed.attendance_date || me.attendanceDate || null,
+          ticketStartedAt: resumed.ticket_started_at || me.ticketStartedAt || null
+        });
+        keep();
+        if (previousId && previousId !== String(me.id)) connect();
+        heartbeat = await rpcWithTimeout('pz_lobby_ping', { p_token: me.token }, 10000);
+      }
+    }
+    if (heartbeat?.status === 'session_expired') throw new Error('Phiên đăng nhập PeakZone đã hết hạn. Hãy đăng nhập lại rồi vào Sảnh Trà Đá để gọi.');
+    if (heartbeat?.status !== 'ok') throw new Error('Phiên thành viên không còn hợp lệ (' + String(heartbeat?.status || 'không rõ') + '). Hãy vào lại Sảnh Trà Đá rồi thử gọi lại.');
+    return '';
+  }
+
   async function requestLiveKitAccess(targetMemberId = '') {
     if (!me?.token) throw new Error('Phiên phòng chat chưa sẵn sàng. Hãy thoát phòng và vào lại.');
+    const ownerToken = await refreshLiveKitLobbyPresence();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12000);
     try {
@@ -3648,12 +3768,11 @@
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`
+          apikey: SUPABASE_KEY
         },
         body: JSON.stringify({
           p_token: me.token,
-          ...(me?.isOwnerLounge && window.PZOwner?.token?.() ? { p_owner: window.PZOwner.token() } : {}),
+          ...(ownerToken ? { p_owner: ownerToken } : {}),
           ...(targetMemberId ? { p_target_member_id: String(targetMemberId) } : {})
         }),
         cache: 'no-store',
@@ -3662,9 +3781,14 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         const message = String(data.error || `LiveKit token HTTP ${response.status}`);
-        if (response.status === 401) throw new Error('Phiên phòng đã hết hạn. Hãy thoát sảnh rồi vào lại trước khi gọi.');
+        if (response.status === 401) {
+          if (data.code === 'OWNER_SESSION_INVALID') throw new Error('Phiên chủ sân không được xác thực bởi Supabase. Hãy đăng nhập lại chủ sân rồi mở lại Sảnh Trà Đá.');
+          if (data.code === 'MEMBER_NOT_ACTIVE') throw new Error('Phiên thành viên không còn hoạt động trong Sảnh Trà Đá. Hãy vào lại sảnh rồi gọi lại.');
+          throw new Error('Supabase từ chối xác thực phiên gọi (401). Hãy kiểm tra SQL76 và triển khai pz-lobby-livekit-token với verify_jwt=false.');
+        }
         if (response.status === 403) throw new Error('Người nhận không còn ở phòng hoặc không cùng phòng chat.');
         if (response.status === 503 && data.code === 'MIGRATION_REQUIRED') throw new Error(message);
+        if (response.status === 503 && data.code === 'VIDEO_AUTH_RPC_ERROR') throw new Error('RPC xác thực cuộc gọi chưa chạy đúng. Hãy kiểm tra migration SQL76 và quyền service_role.');
         if (response.status === 503) throw new Error('LiveKit chưa được cấu hình đủ LIVEKIT_URL, LIVEKIT_API_KEY và LIVEKIT_API_SECRET trong Supabase Secrets.');
         throw new Error(message);
       }
@@ -3916,6 +4040,9 @@
     directCallPeerName = mode === 'direct' ? (member(target)?.name || chatPeerName(target) || 'Cuộc gọi riêng') : '';
     renderCall(); updateMeetHeader(); ensureLiveKitStyles();
     try {
+      // Validate/refresh the caller's lobby session before creating a call invite.
+      // This prevents sending a push invitation that can only fail later at LiveKit auth.
+      await refreshLiveKitLobbyPresence();
       if (targetId) {
         // Ring/push first. A former member re-enters with their existing guest session
         // from the notification before the LiveKit token is requested.
@@ -4266,13 +4393,14 @@
     root?.classList.toggle('pzl-group-video-mode', !!liveKitRoom && liveKitMode !== 'direct' && activeCallVideo);
     if (root) root.dataset.vtSpeaker = callSpeakerEnabled ? 'on' : 'off';
     if (count) count.hidden = direct;
-    const lobbyButton = document.querySelector('#pzlPane-call [data-call-lobby]');
+    const lobbyButton = document.querySelector('#pzlPane-call .pzl-meet-minimize');
     if (lobbyButton) { lobbyButton.textContent = direct ? '⌄ Thu nhỏ' : '⌄ Sảnh chờ'; lobbyButton.setAttribute('aria-label', direct ? 'Thu nhỏ cuộc gọi riêng' : 'Về sảnh chờ'); }
     const tileCount = videoGrid?.querySelectorAll('figure:not(.pzl-meet-screen-tile)').length || 0;
     if (count) count.textContent = `${tileCount} người trong cuộc gọi`;
     if (videoGrid) {
       videoGrid.classList.toggle('pzl-meet-one-to-one', tileCount === 2);
       videoGrid.classList.toggle('pzl-meet-group-call', tileCount > 2);
+      syncGroupCallInviteTile(videoGrid);
     }
     const status = $('pzlMeetStatus');
     if (status) {
@@ -4304,13 +4432,13 @@
     const screenOn = participant.isScreenShareEnabled === true;
     const direct = liveKitMode === 'direct' && !!directCallPeerId;
     const micButton = `<button type="button" data-call="mic-toggle" class="pzl-meet-control ${micOn ? '' : 'off'}" aria-label="${micOn ? 'Tắt mic' : 'Bật mic'}"><span>${micOn ? '🎙️' : '🔇'}</span><small>${micOn ? 'Mic' : 'Bật mic'}</small></button>`;
-    const endButton = `<button type="button" data-call="end" class="pzl-meet-end" aria-label="Kết thúc cuộc gọi"><span>☎</span><small>Kết thúc</small></button>`;
+    const endButton = `<button type="button" data-call="end" class="pzl-meet-end" aria-label="Kết thúc cuộc gọi"><span>☎</span><small>${direct ? 'Kết thúc' : 'Rời phòng'}</small></button>`;
     const speakerButton = `<button type="button" data-call="speaker-toggle" class="pzl-meet-control ${callSpeakerEnabled ? 'active' : 'off'}" aria-label="${callSpeakerEnabled ? 'Tắt loa' : 'Bật loa'}"><span>${callSpeakerEnabled ? '🔊' : '🔈'}</span><small>Loa</small></button>`;
-    const cameraButton = `<button type="button" data-call="camera-toggle" class="pzl-meet-control ${cameraOn ? '' : 'off'}" aria-label="${cameraOn ? 'Tắt camera' : 'Bật camera'}"><span>${cameraOn ? '📹' : '📷'}</span><small>Camera</small></button>`;
+    const cameraButton = `<button type="button" data-call="camera-toggle" class="pzl-meet-control ${cameraOn ? '' : 'off'}" aria-label="${cameraOn ? 'Tắt camera' : 'Bật camera'}"><span>${cameraOn ? '📹' : '📷'}</span><small>${cameraOn ? (direct ? 'Camera' : 'Cam') : 'Bật cam'}</small></button>`;
     const moreButton = `<button type="button" data-call="more-toggle" class="pzl-meet-control"><span>•••</span><small>Thêm</small></button>`;
     const moreMenu = `<div id="pzlCallMoreMenu" class="pzl-call-more-menu" hidden><button type="button" data-call="screen">▣ ${screenOn ? 'Dừng chia sẻ màn hình' : 'Chia sẻ màn hình'}</button></div>`;
     const fullscreenButton = `<button type="button" data-call="fullscreen" class="pzl-meet-control"><span>⛶</span><small>Toàn màn</small></button>`;
-    bar.innerHTML = `<div class="pzl-meet-controls">${micButton}${activeCallVideo ? cameraButton : speakerButton}${activeCallVideo && direct ? moreButton : (activeCallVideo ? speakerButton : '')}${activeCallVideo && !direct ? fullscreenButton : ''}${endButton}</div>${activeCallVideo && direct ? moreMenu : ''}`;
+    bar.innerHTML = `<div class="pzl-meet-controls">${micButton}${activeCallVideo ? cameraButton : speakerButton}${activeCallVideo && direct ? moreButton : (activeCallVideo ? speakerButton : '')}${activeCallVideo && !direct ? fullscreenButton : ''}${endButton}</div>${activeCallVideo ? moreMenu : ''}`;
     updateMeetHeader();
   }
 
@@ -4323,7 +4451,20 @@
   }
   window.addEventListener('resize', syncChatMobileShell, { passive: true });
   window.addEventListener('orientationchange', syncChatMobileShell, { passive: true });
+  function activateLoungeSurface() {
+    try {
+      document.body.classList.remove('pz-peakzone-main-home');
+      document.body.classList.add('pz-lounge-active');
+    } catch (_) {}
+  }
+  function deactivateLoungeSurface() {
+    try {
+      document.body.classList.remove('pz-lounge-active');
+      if (session?.role === 'guest') document.body.classList.add('pz-peakzone-main-home');
+    } catch (_) {}
+  }
   function show(t) {
+    activateLoungeSurface();
     tab = t; pick = -1;
     const shell = $('pzl');
     if (shell) { shell.hidden = false; shell.removeAttribute('aria-hidden'); }
@@ -4331,12 +4472,23 @@
     if (t === 'call') ensureLiveKitStyles();
     const isGame = t === 'chess' || t === 'xiangqi';
     const isBoardUi = t === 'boardrooms' || isGame;
+    if (isBoardUi) window.PZSetLoungeNavActive?.('game');
     const activeBoardGame = !!(isGame && game && game.kind === t);
     $('pzl')?.classList.toggle('pzl-private-game-focus', activeBoardGame);
     $('pzl')?.classList.toggle('pzl-board-home-focus', t === 'boardrooms');
     $('pzl')?.classList.toggle('pzl-game-page-focus', isGame);
     document.body.classList.toggle('pz-board-ui', isBoardUi);
     document.body.classList.toggle('pz-games-overlay-open', isBoardUi);
+    if (isBoardUi) {
+      window.PZSetLoungeNavActive?.('game');
+      const dock = document.getElementById('vtNav');
+      if (dock) dock.querySelectorAll('[data-nav]').forEach(button => {
+        const active = button.dataset.nav === 'game';
+        button.classList.toggle('sel', active);
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+    }
     const pane = isGame ? 'game' : t;
     const navTab = isGame ? 'boardrooms' : t;
     ['list', 'game', 'chat', 'call', 'boardrooms'].forEach(p => { const el=$('pzlPane-' + p); if(el) el.hidden = p !== pane; });
@@ -4393,6 +4545,7 @@
   }
 
   window.PZOpenGamesHub = function () {
+    window.PZSetLoungeNavActive?.('game');
     try { build(); }
     catch (error) { console.warn('[PeakZone games hub] build failed', error); return false; }
     const root = $('pzl');
@@ -4406,6 +4559,16 @@
     root.style.removeProperty('display');
     document.body.classList.add('pz-board-ui', 'pz-games-overlay-open');
     show('boardrooms');
+    window.PZSetLoungeNavActive?.('game');
+    const gameDockButton = document.querySelector('#vtNav [data-nav="game"]');
+    if (gameDockButton) {
+      document.querySelectorAll('#vtNav [data-nav]').forEach(button => {
+        const active = button === gameDockButton;
+        button.classList.toggle('sel', active);
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+    }
     const boardPane = $('pzlPane-boardrooms');
     if (boardPane) boardPane.hidden = false;
     syncChatFabVisibility();
@@ -4546,7 +4709,7 @@
   function build() {
     if ($('pzl')) return;
     const css = document.createElement('style');
-    css.textContent = `#pzl{position:fixed;inset:0;z-index:10001;background:#0f172a;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color:#e2e8f0;display:flex;flex-direction:column;font-size:14px}#pzl[hidden],#pzl [hidden]{display:none!important}
+    css.textContent = `body.pz-lounge-active #mainApp .pz-guest-bottom-nav,body.pz-lounge-active #mainApp .pz-home-legacy-nav,body.pz-lounge-active #pzMobileDock,body.pz-lounge-active #pzGuestStickyTicket,body.pz-lounge-active #pzGuestStickyTicketButton{display:none!important;visibility:hidden!important;pointer-events:none!important}body.pz-lounge-active #pzl{z-index:10040!important}#pzl{position:fixed;inset:0;z-index:10001;background:#0f172a;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color:#e2e8f0;display:flex;flex-direction:column;font-size:14px}#pzl[hidden],#pzl [hidden]{display:none!important}
 #pzl>*{width:100%;max-width:560px;margin-inline:auto;box-sizing:border-box;padding-inline:12px}#pzl button{background:#263449;color:#fff;border-radius:10px;padding:8px 12px;font-weight:700;min-height:36px}#pzl button.go{background:#0e7490}#pzl button.bad{background:#be123c}
 #pzl .pzl-view{display:flex;gap:8px;margin:8px 0}#pzl .pzl-view button.on{background:#0e7490}#pzl .pzl-time-group{border:1px solid #334155;border-radius:12px;padding:10px;margin:10px 0}#pzl .pzl-time-group h4{font-weight:800;color:#67e8f9;margin-bottom:6px}#pzl .pzl-time-group h4 small{color:#94a3b8;font-weight:500}#pzl .row{justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #263449}#pzl .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#713f12;padding:8px;border-radius:10px;margin:6px 0}#pzl p{margin:6px 0;color:#94a3b8}
 #pzl .start{width:100%;background:#65a30d;font-size:18px;padding:14px}#pzl .start.on{background:#475569;font-size:14px}#pzl nav{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding-block:6px}#pzl nav button{padding:6px 2px;font-size:11px;line-height:1.3}#pzl nav button.on{background:#0891b2}#pzl nav button.new::after{content:' •';color:#f87171}
@@ -5334,6 +5497,15 @@
 #pzl .pz-board-list-title{display:flex;align-items:center;gap:12px;margin:0 0 16px;color:#f6f9ff;font-size:clamp(18px,4.8vw,24px);font-weight:950;line-height:1.2}
 #pzl .pz-board-list-title span{font-size:31px}
 #pzl .pz-board-game-list{display:grid;gap:18px}
+#pzl .pz-board-section-label{margin:20px 0 -4px;color:#d9e9fb;font-size:clamp(16px,4vw,19px);font-weight:900;letter-spacing:.01em}
+#pzl .pz-board-create-list{margin:0 0 4px}
+#pzl .pz-board-create-cta{display:flex!important;align-items:center;gap:14px;width:100%;min-height:108px!important;padding:18px 20px!important;border:2px solid #f6b934!important;border-radius:22px!important;background:linear-gradient(120deg,#0f477d,#0c2d55 60%,#102447)!important;color:#f8fbff!important;text-align:left!important;box-shadow:0 10px 25px #0005,inset 0 1px 0 #ffffff20!important}
+#pzl .pz-board-create-icon{display:grid;place-items:center;flex:0 0 62px;width:62px;height:62px;border-radius:18px;background:linear-gradient(145deg,#ffbd32,#ed8508);color:#fff;font-size:38px;line-height:1}
+#pzl .pz-board-create-copy{display:grid;gap:7px;flex:1;min-width:0}
+#pzl .pz-board-create-copy strong{font-size:clamp(20px,5vw,26px);font-weight:950;line-height:1.15}
+#pzl .pz-board-create-copy small{font-size:clamp(13px,3.3vw,16px);line-height:1.4;color:#d0e6fc}
+#pzl .pz-board-create-arrow{font-size:36px;line-height:1;color:#ffcf62}
+#pzl .pz-board-create-cta:active{transform:scale(.99);filter:brightness(1.08)}
 #pzl .pz-board-game-card{display:grid!important;grid-template-columns:49% minmax(0,1fr);width:100%;min-width:0;min-height:0!important;aspect-ratio:2.38/1;padding:0!important;overflow:hidden;border:2px solid #1768ad!important;border-radius:24px!important;background:linear-gradient(120deg,#0b3463,#092446 58%,#0a2141)!important;color:#f6f9ff!important;text-align:left!important;box-shadow:0 10px 24px #0005,inset 0 1px 0 #9bd9ff22!important}
 #pzl .pz-board-game-art{display:block;position:relative;min-width:0;min-height:0;overflow:hidden;background:#0a3260}
 #pzl .pz-board-game-art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 72%,#0a2b54aa 100%);pointer-events:none}
@@ -5342,6 +5514,18 @@
 #pzl .pz-board-game-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #pzl .pz-board-game-top i{display:grid;place-items:center;width:clamp(48px,11vw,76px);height:clamp(48px,11vw,76px);border-radius:50%;border:2px solid #2b8de3;background:radial-gradient(circle at 30% 20%,#2a9af5,#064281 70%);color:#fff;font-size:clamp(28px,7vw,44px);font-style:normal;font-weight:950;box-shadow:0 4px 12px #00152c88}
 #pzl .pz-board-game-card.xiangqi .pz-board-game-top i{border-color:#ff6854;background:radial-gradient(circle at 30% 20%,#ff7863,#b51f25 72%);font-family:serif}
+#pzl .pz-board-game-card.samloc .pz-board-game-top i{border-color:#f8c13b;background:radial-gradient(circle at 30% 20%,#ffdf63,#bd6b08 78%)}
+#pzl .pz-board-game-card.phom .pz-board-game-top i{border-color:#66b7ff;background:radial-gradient(circle at 30% 20%,#58b7ff,#124a91 78%)}
+#pzl .pz-board-game-art.pz-card-art{display:grid;place-items:center;background:radial-gradient(circle at 40% 35%,#1672ad,#08294d 75%)}
+#pzl .pz-card-fan{position:relative;width:78%;height:78%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 9px 10px #0008)}
+#pzl .pz-card-fan i{position:absolute;display:grid;place-items:center;width:29%;height:76%;border:2px solid #e2e8f0;border-radius:9px;background:linear-gradient(145deg,#fff,#dfe8f2);color:#132a48;font-style:normal;font-family:Georgia,serif;font-size:clamp(17px,4.3vw,34px);font-weight:900;box-shadow:0 5px 10px #0005;transform:rotate(-23deg) translateX(-82%)}
+#pzl .pz-card-fan i:nth-child(2){transform:rotate(-9deg) translateX(-27%);color:#c8273b}
+#pzl .pz-card-fan i:nth-child(3){transform:rotate(8deg) translateX(27%)}
+#pzl .pz-card-fan i:nth-child(4){transform:rotate(23deg) translateX(82%);color:#c8273b}
+#pzl .pz-card-fan.phom i:nth-child(1){transform:rotate(-19deg) translateX(-80%)}
+#pzl .pz-card-fan.phom i:nth-child(2){transform:rotate(-7deg) translateX(-26%);color:#c8273b}
+#pzl .pz-card-fan.phom i:nth-child(3){transform:rotate(7deg) translateX(26%)}
+#pzl .pz-card-fan.phom i:nth-child(4){transform:rotate(19deg) translateX(80%);color:#c8273b}
 #pzl .pz-board-game-top b{color:#fff;font-size:36px;line-height:1;font-weight:400}
 #pzl .pz-board-game-info>strong{color:#fff;font-size:clamp(20px,4.6vw,30px);font-weight:950;line-height:1.1}
 #pzl .pz-board-game-info>small{display:block;margin-top:10px;color:#c5d9ef;font-size:clamp(11px,2.7vw,16px);font-weight:550;line-height:1.5}
@@ -5429,6 +5613,8 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
  #pzl .pz-board-hero{margin:12px 0 22px;border-radius:18px;min-height:88px}
  #pzl .pz-board-list-title{margin-bottom:13px}
  #pzl .pz-board-game-list{gap:14px}
+ #pzl .pz-board-quick-games{gap:12px}
+ #pzl .pz-board-quick-games .pz-board-game-card{aspect-ratio:2.25/1}
  #pzl .pz-board-game-card{aspect-ratio:2.16/1;border-radius:19px!important}
  #pzl .pz-board-game-info{padding:9px 9px 9px 7px}
  #pzl .pz-board-game-top{margin-bottom:6px}
@@ -5441,7 +5627,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
  #pzl .pz-board-recent-heading{gap:9px;font-size:17px}
  #pzl .pz-board-recent-heading span{font-size:27px}
  #pzl .pz-board-recent p{margin-top:15px;font-size:13px}
- #pzl .pz-board-page .pz-board-public-entry{padding:11px 12px!important}
+ #pzl .pz-board-create-cta{min-height:94px!important;padding:14px!important;gap:11px}#pzl .pz-board-create-icon{width:54px;height:54px;flex-basis:54px;font-size:32px}
  #pzl .pz-game-page-inner{padding:8px 0 18px}
  #pzl .pz-game-head{gap:7px;padding:9px!important;border-radius:15px!important}
  #pzl .pz-game-brand img{width:36px;height:36px}
@@ -5474,12 +5660,20 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
   <div class="pz-board-page-header">
     <button type="button" class="pz-board-page-back" data-do="hide" aria-label="Quay lại">‹</button>
     <div class="pz-board-page-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball"><span><b>Trò chơi</b><small>Giải trí · Giao lưu · Kết nối</small></span></div>
-    <div class="pz-board-page-actions"><button type="button" class="pz-board-bell" aria-label="Thông báo">🔔</button><span id="pzBoardPageAvatar" class="pz-board-page-avatar">VT</span></div>
+    <div class="pz-board-page-actions"><button type="button" class="pz-board-bell" aria-label="Thông báo"><svg class="pz-bell-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></button><span id="pzBoardPageAvatar" class="pz-board-page-avatar">VT</span></div>
   </div>
   <div id="pzlBoardHub">
     <img class="pz-board-hero" src="/assets/images/vantri-games-hero.webp" alt="Vân Trì – Chơi là vui, kết nối là bạn" loading="eager">
     <h2 class="pz-board-list-title"><span>🎮</span>Danh sách trò chơi</h2>
-    <div class="pz-board-game-list">
+    <div class="pz-board-game-list pz-board-create-list">
+      <button type="button" class="pz-board-create-cta" data-board-open="public">
+        <span class="pz-board-create-icon" aria-hidden="true">♟</span>
+        <span class="pz-board-create-copy"><strong>Tạo phòng trò chơi</strong><small>Tạo phòng mới hoặc tham gia phòng công khai: Cờ vua, Cờ tướng, Sâm lốc và Phỏm</small></span>
+        <span class="pz-board-create-arrow" aria-hidden="true">›</span>
+      </button>
+    </div>
+    <h3 class="pz-board-section-label">Chọn trò chơi</h3>
+    <div class="pz-board-game-list pz-board-quick-games">
       <button type="button" class="pz-board-game-card chess" data-board-open="chess">
         <span class="pz-board-game-art"><img src="/assets/images/vantri-chess-card-art.webp" alt="Bàn cờ vua và quân cờ" loading="lazy"></span>
         <span class="pz-board-game-info"><span class="pz-board-game-top"><i>♞</i><b>›</b></span><strong>Cờ Vua</strong><small>Thử thách trí tuệ,<br>rèn luyện tư duy</small><em>▶&nbsp; Chơi ngay</em></span>
@@ -5488,9 +5682,16 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
         <span class="pz-board-game-art"><img src="/assets/images/vantri-xiangqi-card-art.webp" alt="Quân cờ tướng bằng gỗ" loading="lazy"></span>
         <span class="pz-board-game-info"><span class="pz-board-game-top"><i>帥</i><b>›</b></span><strong>Cờ Tướng</strong><small>Đấu trí chiến thuật,<br>kết nối đam mê</small><em>▶&nbsp; Chơi ngay</em></span>
       </button>
+      <button type="button" class="pz-board-game-card samloc" data-board-open="samloc">
+        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan"><i>J♠</i><i>Q♦</i><i>K♣</i><i>A♥</i></span></span>
+        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🂡</i><b>›</b></span><strong>Sâm Lốc</strong><small>Nhanh tay · Thử tài<br>đấu bài cùng bạn bè</small><em>▶&nbsp; Chơi ngay</em></span>
+      </button>
+      <button type="button" class="pz-board-game-card phom" data-board-open="phom">
+        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan phom"><i>10♣</i><i>J♦</i><i>Q♠</i><i>K♥</i></span></span>
+        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🃏</i><b>›</b></span><strong>Phỏm</strong><small>Kết nối · Vui vẻ<br>so tài chiến thuật</small><em>▶&nbsp; Chơi ngay</em></span>
+      </button>
     </div>
     <section class="pz-board-recent"><div class="pz-board-recent-heading"><span>🏆</span><b>Tiếp tục chơi gần đây</b></div><p><span>◷</span>Chưa có ván chơi gần đây</p></section>
-    <button type="button" class="pz-board-public-entry" data-board-open="public"><span>🌐</span><span><b>Phòng cờ công khai</b><small>Tạo phòng, nhập mã và xin vào phòng</small></span><strong>›</strong></button>
   </div>
   <div id="pzlPublicBoards" hidden><button type="button" class="pzl-board-back" data-board-back="hub">← Danh mục trò chơi</button><div id="pzlPublicBoardsMount"></div></div>
 </div>
@@ -5655,9 +5856,23 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       else if (b.dataset.voiceCancel!==undefined) { clearVoiceDraft(); setVoiceButtonState('idle'); }
       else if (d.chatRecall) { openChatMoreMessage = ''; recallChatMessage(d.chatRecall); }
       else if (d.boardOpen === 'chess' || d.boardOpen === 'xiangqi') openBoardGame(d.boardOpen).catch(error => { console.warn('[PeakZone game entry]', error); show('boardrooms'); });
-      else if (d.boardOpen === 'public') {
-        $('pzlBoardHub').hidden = true; $('pzlPublicBoards').hidden = false;
-        try { window.PZBoardRooms?.mount?.($('pzlPublicBoardsMount')); } catch (e) { console.warn('[PeakZone board rooms]', e); }
+      else if (d.boardOpen === 'samloc' || d.boardOpen === 'phom' || d.boardOpen === 'public') {
+        const publicView = $('pzlPublicBoards');
+        const publicMount = $('pzlPublicBoardsMount');
+        if (!publicView || !publicMount || typeof window.PZBoardRooms?.mount !== 'function') {
+          toast('Phòng cờ chưa tải đủ thành phần. Hãy tải lại trang rồi thử lại.', 'error');
+          console.warn('[PeakZone board rooms] public room module is not ready');
+          return;
+        }
+        $('pzlBoardHub').hidden = true;
+        publicView.hidden = false;
+        try { window.PZBoardRooms.mount(publicMount, d.boardOpen === 'public' ? '' : d.boardOpen); }
+        catch (e) {
+          console.warn('[PeakZone board rooms]', e);
+          publicView.hidden = true;
+          $('pzlBoardHub').hidden = false;
+          toast('Không mở được Phòng cờ. Vui lòng thử lại.', 'error');
+        }
       }
       else if (d.boardBack || d.boardMenu) show('boardrooms');
       else if (d.memberView) { memberView = d.memberView; renderPanel(); }
@@ -5677,12 +5892,14 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
           el.hidden = true;
           el.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus', 'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode');
           document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+          deactivateLoungeSurface();
         }
       }
       else if (d.do === 'leave') leave();
       else if (d.do === 'start') setReady(!me.ready);
       else if (d.callLobby !== undefined) show('list');
       else if (d.call === 'end') hangUp();
+      else if (d.call === 'invite-member') openGroupCallInvitePicker();
       else if (d.call === 'mic') callUp(false);
       else if (d.call === 'video') callUp(true);
       else if (d.call === 'mic-toggle') toggleMic();
@@ -5953,11 +6170,21 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     }
     if (session?.role !== 'guest') return false;
     if (!me) { blockedSession = ''; await join(); }
-    if (me && $('pzl')) { $('pzl').hidden = false; syncChatFabVisibility(); return true; }
+    if (me && $('pzl')) { activateLoungeSurface(); $('pzl').hidden = false; syncChatFabVisibility(); return true; }
     toast(problem || 'Chưa vào được sảnh chờ. Hãy kiểm tra lại phiên đăng nhập và mã phòng.', 'error');
     return false;
   }
   window.PZLobbyOpen = openLobby;
+  // Read-only identity bridge for the personal-profile screen. The lobby's
+  // current member is held in this closure; relying only on window.__vtMe can
+  // fail when the lobby was already connected but its panel was not re-rendered.
+  window.PZGetCurrentLobbyMember = function () {
+    return me && me.id ? Object.assign({}, me) : null;
+  };
+  window.PZGetCurrentLobbyMembers = function () {
+    const rows = me && me.room ? (cache[me.room] || []) : [];
+    return rows.map(row => Object.assign({}, row));
+  };
   const pzCallUrlState = (() => { try { const u=new URL(location.href); return { invite:u.searchParams.get('pz_call')||'', decline:u.searchParams.get('pz_call_decline')||'', caller:u.searchParams.get('pz_caller_member')||'' }; } catch (_) { return {invite:'',decline:'',caller:''}; } })();
   const pzCallDeepLink = pzCallUrlState.invite;
   const pzCallDeclineLink = pzCallUrlState.decline;

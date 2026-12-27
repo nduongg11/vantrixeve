@@ -29,8 +29,8 @@ assert.match(lobby, /if \(me\.isOwnerLounge\)[\s\S]*kind:\s*'owner'/, 'Owner lou
 assert.match(lobby, /ownerToken:me\.isOwnerLounge[\s\S]*PZOwner/, 'Community context carries an owner token for owner lounge');
 assert.match(community, /p_owner:c\.ownerToken/, 'Community calls send the owner token only when present');
 assert.match(community, /action:'health'/, 'Community client verifies deployed Edge Function health');
-assert.match(community, /2026-12-26-owner-lounge-auth-health-04/, 'Community client requires the deployed Edge Function build');
-assert.match(edge, /version:'2026-12-26-owner-lounge-auth-health-04'/, 'Community Edge Function exposes the same build as the frontend');
+assert.match(community, /2026-12-27-profile-notifications-video-global-06/, 'Community client requires the deployed Edge Function build');
+assert.match(edge, /version:'2026-12-27-profile-notifications-video-global-06'/, 'Community Edge Function exposes the same build as the frontend');
 assert.match(community, /Phiên bản Cộng đồng không đồng bộ/, 'Community version mismatch reports both expected and actual build');
 assert.match(community, /Các mục chưa đạt/, 'Community health failures report the exact missing checks');
 assert.match(edge, /if \(ownerToken\)[\s\S]*pz_owner_token_court[\s\S]*isOwner:\s*true/, 'Owner authentication validates owner token and same court');

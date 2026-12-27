@@ -638,7 +638,7 @@
       try { localStorage.removeItem(STORE); } catch (_) {}
     }
   };
-  const REFUSED = { full: 'Phòng đã đủ slot, chưa thể điểm danh.', locked: 'Phòng đang khóa, không nhận thêm khách.', kicked: 'Bạn đã bị chủ sân mời ra khỏi phòng này.', already_checked_in: 'Số điện thoại này đang có lượt điểm danh được giữ. Hãy đăng nhập lại bằng đúng số điện thoại để khôi phục lượt cũ.', no_room: 'Không tìm thấy phòng.', bad_phone: 'Số điện thoại không hợp lệ.' };
+  const REFUSED = { full: 'Phòng đã đủ slot, chưa thể điểm danh.', locked: 'Phòng đang khóa, không nhận thêm khách.', kicked: 'Bạn đã bị chủ sân mời ra khỏi phòng này.', already_checked_in: 'Số điện thoại này đang có lượt điểm danh được giữ. Hãy đăng nhập lại bằng đúng số điện thoại để khôi phục lượt cũ.', no_room: 'Không tìm thấy phòng.', bad_phone: 'Số điện thoại không hợp lệ.', social_hours: 'Sau 21:00 chỉ được vào sảnh giao lưu; điểm danh và xé vé đã khóa.', day_not_open: 'Chủ sân chưa mở ngày xé vé mới. Bạn vẫn có thể vào sảnh giao lưu.' };
 
   async function join() {
     const s = session || {};
@@ -652,6 +652,9 @@
     if (blockedSession === key) return;
     joining = true;
     try {
+      // Refresh the persistent owner-open status before deciding whether this is a
+      // playing check-in or a social-only lounge entry (important just after 00:00).
+      try { await window.PZRefreshSocialMode?.(); } catch (_) {}
       const room = (state.rooms || []).find(r => String(r.code || '').toUpperCase() === String(s.roomCode).toUpperCase());
       if (!room) {
         const message = 'Không tìm thấy phòng trong dữ liệu sân vừa đồng bộ. Kiểm tra lại mã sân và mã phòng.';
@@ -932,6 +935,7 @@
   }
 
   async function startAttendanceToday() {
+    try { await window.PZRefreshSocialMode?.(); } catch (_) {}
     if (!me || me.isOwnerLounge || pzSocialMode()) {
       toast('Điểm danh hôm nay đang tạm khóa. Bạn vẫn có thể ở lại sảnh giao lưu.', 'info');
       return;
@@ -950,7 +954,8 @@
       });
       if (res?.status !== 'ok' || !res.token) {
         if (res?.status === 'full') throw new Error('Phòng đã đủ số lượt điểm danh hôm nay.');
-        throw new Error('Không điểm danh được hôm nay (' + String(res?.status || 'unknown') + ').');
+        const status = String(res?.status || 'unknown');
+        throw new Error(REFUSED[status] || ('Không điểm danh được hôm nay (' + status + ').'));
       }
       me.token = res.token;
       me.id = res.id || me.id;
@@ -3293,6 +3298,12 @@
     const meetAvatar = el.querySelector('.pzl-meet-avatar');
     const profile = window.PZCommunityProfileForMember?.(id);
     const avatarUrl = profile?.avatar_url || '';
+    const profileTarget = el.querySelector('.pzl-meet-avatar');
+    const nameTarget = el.querySelector('.pzl-meet-name');
+    if (profileTarget && String(id) !== 'me' && !String(id).startsWith('screen-')) {
+      profileTarget.dataset.vtProfilePeer = String(id); profileTarget.setAttribute('role','button'); profileTarget.setAttribute('tabindex','0'); profileTarget.setAttribute('aria-label',`Xem hồ sơ ${String(name || 'thành viên')}`); profileTarget.removeAttribute('aria-hidden');
+      if (nameTarget) { nameTarget.dataset.vtProfilePeer = String(id); nameTarget.setAttribute('role','button'); nameTarget.setAttribute('tabindex','0'); }
+    } else if (profileTarget) { profileTarget.setAttribute('aria-hidden','true'); delete profileTarget.dataset.vtProfilePeer; if (nameTarget) delete nameTarget.dataset.vtProfilePeer; }
     meetAvatar.innerHTML = avatarUrl ? `<img src="${h(avatarUrl)}" alt="" loading="lazy" decoding="async">` : h(String(name || 'P').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase() || 'P');
     if (media) el.media = media;
     el.label = name; el.connectionStatus = connectionStatus || el.connectionStatus || '';
@@ -3613,6 +3624,7 @@
         },
         body: JSON.stringify({
           p_token: me.token,
+          ...(me?.isOwnerLounge && window.PZOwner?.token?.() ? { p_owner: window.PZOwner.token() } : {}),
           ...(targetMemberId ? { p_target_member_id: String(targetMemberId) } : {})
         }),
         cache: 'no-store',
@@ -3623,6 +3635,7 @@
         const message = String(data.error || `LiveKit token HTTP ${response.status}`);
         if (response.status === 401) throw new Error('Phiên phòng đã hết hạn. Hãy thoát sảnh rồi vào lại trước khi gọi.');
         if (response.status === 403) throw new Error('Người nhận không còn ở phòng hoặc không cùng phòng chat.');
+        if (response.status === 503 && data.code === 'MIGRATION_REQUIRED') throw new Error(message);
         if (response.status === 503) throw new Error('LiveKit chưa được cấu hình đủ LIVEKIT_URL, LIVEKIT_API_KEY và LIVEKIT_API_SECRET trong Supabase Secrets.');
         throw new Error(message);
       }
@@ -3950,12 +3963,14 @@
         acceptedDirectCallId = acceptedCallId;
         await signal({ type:'call-accept', to:String(acceptFrom), video:!!video, ...(acceptedCallId ? { callId:acceptedCallId } : {}), ...selfMediaState() });
         incomingCallForAccept = null;
-      } else {
+      } else if (mode !== 'group') {
+        // The venue-wide room is self-service: LiveKit participant events are the
+        // source of presence; no invitation/hello broadcast is required.
         await signal({ type:'hello', video:!!video, ...selfMediaState() });
       }
       renderCall(); updateMeetHeader();
       if (tab !== 'call') show('call');
-      toast(mode === 'direct' ? 'Đã kết nối phòng gọi riêng.' : 'Đã tham gia phòng gọi chung.', 'success');
+      toast(mode === 'direct' ? 'Đã kết nối phòng gọi riêng.' : 'Đã tham gia Phòng Video chung Vân Trì.', 'success');
     } catch (error) {
       console.warn('[PeakZone LiveKit connect]', error);
       if (acceptedDirectCallId && activeDirectCallId === acceptedDirectCallId) takeActiveDirectCall();

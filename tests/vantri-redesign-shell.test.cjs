@@ -90,5 +90,5 @@ test('21:00 / 00:00 rules remain on the existing Vietnam-time controller', () =>
   assert.match(night, /pz_lobby_set_social_mode/);
   assert.match(night, /không kèm migration định nghĩa RPC này/);
   assert.doesNotMatch(night, /database\/37_peakzone_new_xeve_day\.sql/);
-  assert.match(night, /Sau 21:00 sảnh chuyển sang giao lưu[\s\S]*00:00 đến trước 21:00/);
+  assert.match(night, /Sau 21:00 chỉ khóa điểm danh, xé vé và gọi đồ[\s\S]*mở ngày mới từ 00:00 đến trước 21:00/);
 });

@@ -1,0 +1,14 @@
+RESPONSIVE SOURCE REVIEW – NOT A RUNTIME VIEWPORT TEST
+Date: 2026-12-27
+
+Source contains:
+- Mobile-first single-column homepage layout.
+- Compact phone rules at max-width: 420px.
+- Two-column content layout at min-width: 900px.
+- Fixed sticky ticket action and five-item bottom navigation.
+- Safe-area offsets via env(safe-area-inset-bottom).
+- prefers-reduced-motion override for navigation/action transitions.
+
+Runtime screenshot/overflow/overlap testing was not completed. Chromium/Playwright navigation
+was blocked by the environment with ERR_BLOCKED_BY_ADMINISTRATOR for localhost and file URLs.
+Do not treat CSS/source inspection as evidence of measured device responsiveness.

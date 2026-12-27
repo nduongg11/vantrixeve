@@ -1,0 +1,22 @@
+PEAKZONE LOUNGE HOMEPAGE REDESIGN – TEST RESULTS
+Date: 2026-12-27
+
+PASS
+- node --check assets/js/29-peakzone-lounge-home.js
+- node --check assets/js/22-peakzone-lobby.js
+- node --check assets/js/25-peakzone-community.js
+- node tests/peakzone-lounge-home-redesign.test.cjs
+- Full runnable automated subset excluding tests/peakzone-board-server-move.test.cjs:
+  113 tests, 113 passed, 0 failed.
+
+KNOWN TEST-RUNNER LIMITATION
+- tests/peakzone-board-server-move.test.cjs fails before assertions run because it imports
+  supabase/functions/pz-board-move/index.ts directly and current Node reports:
+  ERR_UNKNOWN_FILE_EXTENSION: Unknown file extension ".ts".
+- This test and the Edge Function were not changed by the homepage redesign.
+- Therefore the complete suite is not reported as fully green: 113 pass, 1 environment/loader failure.
+
+NOT MEASURED
+- Browser runtime visual checks at target widths (Chromium/Playwright local navigation was
+  blocked by ERR_BLOCKED_BY_ADMINISTRATOR).
+- Lighthouse, LCP, INP, CLS, CPU, memory, actual iOS/Android device testing, or live Supabase E2E.

@@ -5426,6 +5426,7 @@
 #pzl .pz-board-list-title{display:flex;align-items:center;gap:12px;margin:0 0 16px;color:#f6f9ff;font-size:clamp(18px,4.8vw,24px);font-weight:950;line-height:1.2}
 #pzl .pz-board-list-title span{font-size:31px}
 #pzl .pz-board-game-list{display:grid;gap:18px}
+#pzl .pz-board-section-label{margin:20px 0 -4px;color:#d9e9fb;font-size:clamp(16px,4vw,19px);font-weight:900;letter-spacing:.01em}
 #pzl .pz-board-create-list{margin:0 0 4px}
 #pzl .pz-board-create-cta{display:flex!important;align-items:center;gap:14px;width:100%;min-height:108px!important;padding:18px 20px!important;border:2px solid #f6b934!important;border-radius:22px!important;background:linear-gradient(120deg,#0f477d,#0c2d55 60%,#102447)!important;color:#f8fbff!important;text-align:left!important;box-shadow:0 10px 25px #0005,inset 0 1px 0 #ffffff20!important}
 #pzl .pz-board-create-icon{display:grid;place-items:center;flex:0 0 62px;width:62px;height:62px;border-radius:18px;background:linear-gradient(145deg,#ffbd32,#ed8508);color:#fff;font-size:38px;line-height:1}
@@ -5529,6 +5530,8 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
  #pzl .pz-board-hero{margin:12px 0 22px;border-radius:18px;min-height:88px}
  #pzl .pz-board-list-title{margin-bottom:13px}
  #pzl .pz-board-game-list{gap:14px}
+ #pzl .pz-board-quick-games{gap:12px}
+ #pzl .pz-board-quick-games .pz-board-game-card{aspect-ratio:2.25/1}
  #pzl .pz-board-game-card{aspect-ratio:2.16/1;border-radius:19px!important}
  #pzl .pz-board-game-info{padding:9px 9px 9px 7px}
  #pzl .pz-board-game-top{margin-bottom:6px}
@@ -5582,8 +5585,19 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     <div class="pz-board-game-list pz-board-create-list">
       <button type="button" class="pz-board-create-cta" data-board-open="public">
         <span class="pz-board-create-icon" aria-hidden="true">♟</span>
-        <span class="pz-board-create-copy"><strong>Tạo phòng cờ</strong><small>Tạo phòng mới, nhập mã hoặc tham gia phòng cờ</small></span>
+        <span class="pz-board-create-copy"><strong>Tạo phòng cờ</strong><small>Tạo phòng mới, nhập mã hoặc tham gia phòng cờ công khai</small></span>
         <span class="pz-board-create-arrow" aria-hidden="true">›</span>
+      </button>
+    </div>
+    <h3 class="pz-board-section-label">Chơi cờ trực tiếp</h3>
+    <div class="pz-board-game-list pz-board-quick-games">
+      <button type="button" class="pz-board-game-card chess" data-board-open="chess">
+        <span class="pz-board-game-art"><img src="/assets/images/vantri-chess-card-art.webp" alt="Bàn cờ vua và quân cờ" loading="lazy"></span>
+        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>♞</i><b>›</b></span><strong>Cờ Vua</strong><small>Thử thách trí tuệ,<br>rèn luyện tư duy</small><em>▶&nbsp; Chơi ngay</em></span>
+      </button>
+      <button type="button" class="pz-board-game-card xiangqi" data-board-open="xiangqi">
+        <span class="pz-board-game-art"><img src="/assets/images/vantri-xiangqi-card-art.webp" alt="Quân cờ tướng bằng gỗ" loading="lazy"></span>
+        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>帥</i><b>›</b></span><strong>Cờ Tướng</strong><small>Đấu trí chiến thuật,<br>kết nối đam mê</small><em>▶&nbsp; Chơi ngay</em></span>
       </button>
     </div>
     <section class="pz-board-recent"><div class="pz-board-recent-heading"><span>🏆</span><b>Tiếp tục chơi gần đây</b></div><p><span>◷</span>Chưa có ván chơi gần đây</p></section>
@@ -5752,8 +5766,22 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       else if (d.chatRecall) { openChatMoreMessage = ''; recallChatMessage(d.chatRecall); }
       else if (d.boardOpen === 'chess' || d.boardOpen === 'xiangqi') openBoardGame(d.boardOpen).catch(error => { console.warn('[PeakZone game entry]', error); show('boardrooms'); });
       else if (d.boardOpen === 'public') {
-        $('pzlBoardHub').hidden = true; $('pzlPublicBoards').hidden = false;
-        try { window.PZBoardRooms?.mount?.($('pzlPublicBoardsMount')); } catch (e) { console.warn('[PeakZone board rooms]', e); }
+        const publicView = $('pzlPublicBoards');
+        const publicMount = $('pzlPublicBoardsMount');
+        if (!publicView || !publicMount || typeof window.PZBoardRooms?.mount !== 'function') {
+          toast('Phòng cờ chưa tải đủ thành phần. Hãy tải lại trang rồi thử lại.', 'error');
+          console.warn('[PeakZone board rooms] public room module is not ready');
+          return;
+        }
+        $('pzlBoardHub').hidden = true;
+        publicView.hidden = false;
+        try { window.PZBoardRooms.mount(publicMount); }
+        catch (e) {
+          console.warn('[PeakZone board rooms]', e);
+          publicView.hidden = true;
+          $('pzlBoardHub').hidden = false;
+          toast('Không mở được Phòng cờ. Vui lòng thử lại.', 'error');
+        }
       }
       else if (d.boardBack || d.boardMenu) show('boardrooms');
       else if (d.memberView) { memberView = d.memberView; renderPanel(); }

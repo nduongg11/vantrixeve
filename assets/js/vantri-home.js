@@ -158,7 +158,7 @@
   function openProfile(id, fallback = null) {
     const rawId = cleanId(id);
     const member = memberById(rawId) || (String(getMe()?.id) === rawId ? getMe() : null) || fallback;
-    if (!member) return;
+    if (!member) return false;
     const me = getMe();
     const memberId = cleanId(member.id || rawId);
     const own = String(me?.id) === memberId;
@@ -315,7 +315,7 @@
       const profileNav = event.target.closest('[data-profile-nav]');
       if (profileNav) {
         const destination = profileNav.dataset.profileNav;
-        if (destination === 'home') return returnToLoungeHome();
+        if (destination === 'home') return returnToMainInterface();
         if (destination === 'chat') {
           closeProfile();
           if ($('pzl')) $('pzl').hidden = false;
@@ -409,6 +409,7 @@
         renderProfile(data);
       }).catch(error => console.warn('[Vân Trì member profile]', error));
     }
+    return true;
   }
   function closeProfile() {
     $('vtProfile')?.remove();
@@ -466,6 +467,20 @@
     setTimeout(tryOpen, 700);
   }
   window.VTProfile = openProfile;
+  async function openMyProfile() {
+    let me = getMe();
+    if (!me?.id && window.session?.role === 'guest' && typeof window.PZLobbyOpen === 'function') {
+      try { await window.PZLobbyOpen(); } catch (error) { console.warn('[Vân Trì profile] restore current member', error); }
+      me = getMe();
+    }
+    if (!me?.id) {
+      if (typeof window.toast === 'function') window.toast('Chưa tải được thông tin thành viên. Vui lòng thử lại sau khi kết nối sảnh.', 'info');
+      return false;
+    }
+    openProfile(me.id, me);
+    return !!$('vtProfile');
+  }
+  window.VTOpenMyProfile = openMyProfile;
   window.VTCommunityProfile = (person) => {
     if (!person) return;
     const found = getMembers().find(p => String(communityProfile(p.id)?.profile_id || '') === String(person.id || ''));
@@ -801,8 +816,7 @@
     const target = event.target.closest('[data-vt]');
     if (target) {
       const key = target.dataset.vt;
-      if (key === 'main-interface') { returnToMainInterface(); }
-      else if (key === 'home') { view='home'; lastMarkup=''; $('pzlTab-list')?.click(); render(); }
+      if (key === 'main-interface' || key === 'home') { returnToMainInterface(); }
       else if (key === 'wait') { view='wait'; lastMarkup=''; $('pzlTab-list')?.click(); render(); }
       else if (key === 'members') renderMembersSearch();
       else if (key === 'community') window.PZOpenCommunity?.();
@@ -848,7 +862,7 @@
     nav.addEventListener('click', event => {
       const button = event.target.closest('[data-nav]'); if (!button) return;
       const key = button.dataset.nav;
-      if (key==='me') return openProfile(getMe()?.id);
+      if (key==='me') return openMyProfile();
       if (key==='new') return window.PZOpenCommunity?.();
       if (key==='game') { window.PZOpenGamesHub?.(); return; }
       view = key==='wait' ? 'wait' : 'home'; lastMarkup='';

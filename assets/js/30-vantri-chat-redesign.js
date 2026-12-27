@@ -130,6 +130,11 @@
 #pzl.chat-mobile-mode>.vt-chat-bottom-nav button[data-vt-chat-nav="chat"] .vt-chat-nav-icon{width:58px;height:58px;margin-bottom:-2px;border:4px solid #0e3972;border-radius:50%;background:linear-gradient(145deg,#ffcf45,#f28b05);color:#fff;box-shadow:0 0 0 2px #2e79cc,0 7px 16px #0006;}
 #pzl.chat-mobile-mode>.vt-chat-bottom-nav button[data-vt-chat-nav="chat"] .vt-chat-nav-icon svg{width:31px;height:31px;stroke-width:2.1;}
 body.vt-chat-screen-active #pzHomeBottomNav{display:none!important;}
+/* When the personal profile is open, show its own five-item dock and keep the
+   underlying chat dock from competing with it. The profile dock is restored
+   automatically when .vt-profile-open is removed by closeProfile(). */
+body.vt-profile-open #pzl>.vt-chat-bottom-nav{display:none!important;visibility:hidden!important;}
+body.vt-profile-open #pzl #vtProfile .vt-personal-bottom-nav{display:flex!important;visibility:visible!important;opacity:1!important;z-index:10090!important;}
 #pzl.chat-mobile-mode .vt-chat-compose{bottom:calc(102px + env(safe-area-inset-bottom,0px))!important;}
 #pzl.chat-mobile-mode #pzlChatConversations{padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))!important;}
 #pzl.chat-mobile-mode #pzlPane-chat{display:flex!important;flex:1 1 auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;border:0!important;overflow:hidden!important;}
@@ -448,8 +453,20 @@ body.vt-chat-screen-active #pzHomeBottomNav{display:none!important;}
     };
     if (key === 'chat') { root.querySelector('#pzlTab-chat')?.click(); return; }
     if (key === 'home') {
-      if (click('#vtNav [data-nav="home"]') || click('#pzHomeBottomNav [data-home-tab="home"]')) return;
-      window.PZReturnToMainInterface?.();
+      // Home in the Vân Trì shell is the main PeakZone home (Trực tiếp /
+      // Đăng ký / Giải đấu), not the lounge's internal list tab. Do not click
+      // the legacy #vtNav home button first: it only re-renders the lounge.
+      if (typeof window.PZReturnToMainInterface === 'function') {
+        window.PZReturnToMainInterface();
+        return;
+      }
+      if (click('#vtNav [data-nav="home"]')) return;
+      if (click('#pzHomeBottomNav [data-home-tab="home"]')) return;
+      const main = document.getElementById('mainApp');
+      const shell = document.getElementById('pzl');
+      if (main) main.classList.remove('hidden');
+      if (shell) shell.hidden = true;
+      document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active');
       return;
     }
     if (key === 'wait') {
@@ -463,8 +480,26 @@ body.vt-chat-screen-active #pzHomeBottomNav{display:none!important;}
       return;
     }
     if (key === 'profile') {
-      if (click('#vtNav [data-nav="me"]') || click('#pzHomeBottomNav [data-home-tab="me"]')) return;
-      window.scrollGuestSection?.('gSecProfile');
+      // Open the actual Vân Trì personal profile. The legacy guest dashboard's
+      // gSecProfile is only a match-statistics section, not the profile screen.
+      if (typeof window.VTOpenMyProfile === 'function') {
+        Promise.resolve(window.VTOpenMyProfile()).catch(error =>
+          console.warn('[Vân Trì chat navigation] open profile failed', error));
+        return;
+      }
+      const me = window.__vtMe;
+      if (me?.id && typeof window.VTProfile === 'function') {
+        window.VTProfile(me.id, me);
+        return;
+      }
+      if (typeof window.PZLobbyOpen === 'function') {
+        Promise.resolve(window.PZLobbyOpen()).then(() => {
+          const current = window.__vtMe;
+          if (current?.id && typeof window.VTProfile === 'function') window.VTProfile(current.id, current);
+        }).catch(error => console.warn('[Vân Trì chat navigation] restore profile identity failed', error));
+        return;
+      }
+      if (typeof window.toast === 'function') window.toast('Chưa tải được thông tin thành viên. Vui lòng thử lại.', 'info');
     }
   }
 

@@ -247,7 +247,11 @@
       }
     });
     node.querySelector('[data-home-community]')?.addEventListener('click', openCommunity);
-    node.querySelector('[data-home-profile]')?.addEventListener('click', () => showSection('me'));
+    node.querySelector('[data-home-profile]')?.addEventListener('click', () => {
+      if (typeof window.VTOpenMyProfile === 'function') {
+        Promise.resolve(window.VTOpenMyProfile()).catch(error => console.warn('[PZ lounge profile]', error));
+      } else showSection('me');
+    });
   }
 
   function buildAttendance(box) {
@@ -505,10 +509,19 @@
 
   async function handleNav(tab) {
     const pzl = $('pzl');
-    if (tab === 'home' || tab === 'me') {
+    if (tab === 'me') {
+      setActiveNav('me');
+      if (pzl) { pzl.hidden = false; pzl.removeAttribute('aria-hidden'); }
+      document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+      if (typeof window.VTOpenMyProfile === 'function') {
+        Promise.resolve(window.VTOpenMyProfile()).catch(error => console.warn('[PZ lounge profile]', error));
+      } else showSection('me');
+      return;
+    }
+    if (tab === 'home') {
       if (pzl) pzl.hidden = true;
-      document.body.classList.remove('pz-board-ui');
-      showSection(tab === 'me' ? 'me' : 'home');
+      document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+      showSection('home');
       return;
     }
     if (tab === 'community') { if (pzl) pzl.hidden = true; document.body.classList.remove('pz-board-ui'); openCommunity(); return; }

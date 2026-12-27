@@ -175,7 +175,6 @@
       <div id="pzcPosts">${filtered.map(renderPost).join('') || '<div class="pzc-empty">Chưa có bài viết. Hãy là người đầu tiên chia sẻ khoảnh khắc tại Vân Trì! 🎾</div>'}</div>
       ${state.hasMore?'<button type="button" class="pzc-more" data-pzc-more>TẢI THÊM BÀI CŨ</button>':''}
     `;
-    try { window.dispatchEvent(new CustomEvent('pz-community-home-updated')); } catch (_) {}
   }
   function renderPost(p) {
     const author = p.author || {};
@@ -183,7 +182,7 @@
     const verified = p.verified_checkin ? '<div><span class="pzc-verified">✓ ĐÃ CHECK-IN TẠI VÂN TRÌ</span></div>' : '';
     // Chỉ hiển thị tối đa 2 bình luận xem trước; mở nút Bình luận mới tải/xem toàn bộ.
     const commentRows = (state.commentsOpen.has(p.id) ? (p.comments_all || p.comments_preview || []) : (p.comments_preview || [])).slice(state.commentsOpen.has(p.id) ? 0 : -2);
-    const preview = commentRows.map(c=>`<div class="pzc-comment" style="display:flex;align-items:flex-start;gap:7px;${c.parent_comment_id?'margin-left:30px':''}">${avatar(c.avatar_url,c.author_name,'28px')} <span style="flex:1"><b>${esc(c.author_name)}:</b> ${commentContentHtml(c.content)} <button type="button" data-pzc-reply="${esc(p.id)}" data-pzc-parent="${esc(c.id)}" data-pzc-author="${esc(c.author_name)}" style="border:0;background:transparent;color:#2563eb;font-size:12px;padding:3px">Trả lời</button></span></div>`).join('');
+    const preview = commentRows.map(c=>`<div class="pzc-comment" style="display:flex;align-items:flex-start;gap:7px;${c.parent_comment_id?'margin-left:30px':''}">${avatar(c.avatar_url,c.author_name,'28px')} <span style="flex:1"><b data-vt-author="${esc(c.profile_id || '')}">${esc(c.author_name)}:</b> ${commentContentHtml(c.content)} <button type="button" data-pzc-reply="${esc(p.id)}" data-pzc-parent="${esc(c.id)}" data-pzc-author="${esc(c.author_name)}" style="border:0;background:transparent;color:#2563eb;font-size:12px;padding:3px">Trả lời</button></span></div>`).join('');
     const media = mediaHtml(p.media);
     const mine = p.author_profile_id === state.profile?.id;
     const reactionTotal = Object.values(p.reaction_counts || {}).reduce((sum, value) => sum + Number(value || 0), 0);
@@ -384,18 +383,32 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
   window.addEventListener('pz-lobby-ready',()=>{loadRoomProfiles();subscribeProfileRealtime();injectEntryButtons();});
   window.PZCommunityProfileForMember = id => state.profiles.get(String(id)) || null;
-  // Read-only, minimal snapshot for the guest homepage. Uses posts already
-  // fetched by the Community module; it never starts an extra network request.
-  window.PZCommunityHomePreview = () => state.posts.slice(0, 1).map(post => ({
-    authorName: String(post.author?.display_name || 'Thành viên').slice(0, 80),
-    authorAvatar: String(post.author?.avatar_url || ''),
-    content: String(post.content || '').slice(0, 320),
-    createdAt: post.created_at || null,
-    mediaUrl: String(post.media?.[0]?.url || ''),
-    mediaMime: String(post.media?.[0]?.mime || ''),
-    reactionCount: Object.values(post.reaction_counts || {}).reduce((sum, value) => sum + Number(value || 0), 0),
-    commentCount: Number(post.comment_count) || 0
-  }));
+  window.PZCommunityPostsBy = id => {
+    const m = state.profiles.get(String(id)), pid = m?.profile_id || m?.id;
+    return pid ? state.posts.filter(p => p.author_profile_id === pid).slice(0, 5).map(renderPost).join('') : '';
+  };
+  // Bấm tên/avatar người đăng: mở hồ sơ công khai (tên, ảnh, bài đã tải).
+  document.addEventListener('click', e => {
+    const who = e.target.closest('[data-vt-author]');
+    const head = who?.dataset.vtAuthor ? who.closest('[data-pzc-post]') : e.target.closest('.pzc-post-head');
+    if (!head || e.target.closest('button,a,.vt-author')) return;
+    const post = state.posts.find(p => String(p.id) === head.closest('[data-pzc-post]')?.dataset.pzcPost);
+    const root = document.getElementById(ROOT_ID);
+    let author = post?.author;
+    if (who?.dataset.vtAuthor) {
+      const c = (post?.comments_all || []).find(c => c.profile_id === who.dataset.vtAuthor);
+      author = c && { id: c.profile_id, display_name: c.author_name, avatar_url: c.avatar_url };
+    }
+    if (!author?.id || !root?.contains(head)) return;
+    const d = document.createElement('div');
+    d.className = 'vt-author';
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483000;overflow:auto;background:#f1f5f9;color:#0f172a;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 30px';
+    d.innerHTML = `<button type="button" style="min-height:44px;padding:8px 14px">‹ Quay lại</button><div style="display:flex;flex-direction:column;align-items:center">${avatar(author.avatar_url, author.display_name, '96px')}<h2>${esc(author.display_name)}</h2></div><div style="pointer-events:none">${state.posts.filter(p => p.author_profile_id === author.id).map(renderPost).join('')}</div>`;
+    d.querySelector('button').onclick = ev => { ev.stopPropagation(); d.remove(); };
+    root.append(d);
+  });
+  window.PZCommunitySearch = q => state.posts.filter(p => String(p.content || '').toLowerCase().includes(q)).slice(0, 10).map(renderPost).join('');
+  window.PZCommunityLatestHtml = () => state.posts[0] ? renderPost(state.posts[0]) : '';
   window.PZOpenCommunity = open;
   window.PZCloseCommunity = close;
 })();

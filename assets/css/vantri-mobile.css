@@ -1,0 +1,75 @@
+/* Vân Trì: redesign sảnh trên điện thoại. Chỉ CSS, chỉ trong #pzl. Gỡ thẻ <link> để hoàn tác. */
+@media (max-width:767px){
+ html body #pzl>header{order:0;max-width:none;background:#0b1f3a;border-bottom:3px solid #f97316;min-height:60px;align-items:center}
+ html body #pzl>header #pzlTitle{color:#fff;font-size:18px}
+ html body #pzl>main{order:1}
+ html body #pzl>#pzlLobbyStatus{order:2;flex:none;max-width:none;max-height:36dvh;overflow-y:auto;background:#fff;border-top:1px solid #d5deeb;padding-block:8px}
+ html body #pzl>#pzlLobbyStatus #pzlHint{margin:0 0 6px;font-size:12px;line-height:1.4}
+ html body #pzl>#pzlLobbyStatus #pzlStart{min-height:54px;padding:10px 16px;border:0;border-radius:14px;font-size:17px;background:#c2500a;color:#fff}
+ html body #pzl>#pzlLobbyStatus #pzlStart.on{background:#1d5fbf}
+ html body #pzl>#pzlLobbyStatus #pzlStart.locked{background:#64748b}
+ html body #pzl>nav{order:3;max-width:none;background:#0b1f3a;gap:4px;padding:6px 8px}
+ html body #pzl>nav button{background:transparent;border:0;color:#c7d6ea;font-size:12px;min-height:48px;padding:4px}
+ html body #pzl>nav button.on{background:#173a66;color:#ffb366}
+ html body #pzl #pzlPane-list:not([hidden]){display:flex;flex-direction:column}
+ html body #pzl #pzlCheckinCard{order:-1;flex:none;margin:4px 0 12px;background:#9a3f08;border:0;color:#fff}
+ html body #pzl #pzlCheckinCard .pzl-checkin-top>b,
+ html body #pzl #pzlCheckinCard .pzl-checkin-guide,
+ html body #pzl #pzlCheckinCard .pzl-checkin-slots{color:#fff}
+ html body #pzl #pzlCheckinCard .pzl-checkin-edit{background:#fff!important;color:#7c2d12!important;border:0!important;min-height:48px!important}
+ html body #pzl #pzlCheckinCard .pzl-checkin-edit:disabled{background:#e2e8f0!important;color:#475569!important}
+}
+#vtHome{display:none}
+@media (max-width:767px){
+html body #pzl #vtHome{display:block;order:-2;background:#07152b;color:#fff;margin-inline:-14px;padding:12px}
+html body #pzl #pzlPane-list #pzlCheckinCard,html body #pzl:has(#pzlPane-list:not([hidden]))>#pzlLobbyStatus:has(#pzlConnectionStatus[hidden]):has(#pzlInvite:empty){display:none}
+#vtHome .vt-checkin{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:18px 14px;border-radius:18px;background:linear-gradient(100deg,#c2500a,#e8700c);border:2px solid #ffb020}
+#vtHome .vt-checkin b{display:block;font-size:19px}#vtHome small{display:block;font-size:12px;margin-top:4px}
+html body #pzl #vtHome .vt-checkin button{background:#fff;color:#9a3f08;border-radius:999px;flex:none;max-width:45%}
+#vtHome .vt-card{margin-top:12px;padding:14px;border-radius:18px;background:#0f2547;border:1px solid #1e4a85;min-width:0}
+#vtHome h3{margin:0 0 10px;font-size:16px;color:#fff}
+#vtHome .vt-avas{display:flex;justify-content:center}
+#vtHome .vt-ava{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;background:#1d5fbf;border:2px solid #7cc0ff;font-style:normal;font-weight:700;margin-left:-6px}
+#vtHome .vt-ava img{width:100%;height:100%;object-fit:cover}
+#vtHome .vt-card>p{text-align:center}#vtHome p strong{font-size:24px}
+#vtHome .vt-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+html body #pzl #vtHome button{min-height:48px;font-size:13px}
+html body #pzl #vtHome .go{background:#e8700c;border-radius:999px}
+html body #pzl #vtHome button:disabled{opacity:.45}
+#vtHome .vt-court>div{height:80px;border-radius:12px;background:linear-gradient(90deg,transparent 49%,#fff 49% 51%,transparent 51%),#1769c2;border:4px solid #2e8b57;display:flex;align-items:flex-end;padding:4px}
+#vtHome .vt-court span{background:#0b3d91;border-radius:999px;padding:3px 10px;font-size:12px}#vtHome .vt-court p{font-size:12px}
+#vtHome .vt-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+#vtHome .vt-post{pointer-events:none;font-size:13px;max-height:280px;overflow:hidden}#vtHome .vt-post img{max-width:100%}#vtHome .vt-post button{display:none}
+#vtHome .vt-mem{display:flex;align-items:center;gap:6px;font-size:12px;text-align:left}#vtHome .vt-mem .vt-ava{width:30px;height:30px;margin:0}
+html body #pzl #vtHome .vt-main{width:100%;border-radius:999px;font-size:16px;min-height:54px}
+html body #pzl:has(#pzlPane-list:not([hidden]))>#pzlLobbyStatus #pzlStart{display:none}
+html body #pzl>nav:not(#vtNav),html body #pzl:has(#pzlPane-list:not([hidden]))>header{display:none}
+html body #pzl>#vtNav{order:3;display:grid;grid-template-columns:repeat(5,1fr)}
+html body #pzl>#vtNav button i{display:block;font-style:normal;font-size:20px}
+html body #pzl>#vtNav [data-nav=new] i{width:52px;height:52px;margin:auto;border-radius:50%;background:#e8700c;color:#fff;font-size:34px;line-height:50px}
+#vtHome .vt-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}#vtHome .vt-head img{width:60px;height:60px}#vtHome .vt-head div{flex:1}#vtHome .vt-head b{font-size:21px}
+html body #pzl #vtHome .vt-head button{background:transparent;padding:2px;font-size:22px}
+#vtHome .vt-links{display:flex;gap:6px;justify-content:flex-end;margin-bottom:10px}
+#vtHome .vt-time b{display:block;font-size:30px}#vtHome .vt-court label{display:block;padding:12px;text-align:center;border:1px solid #7cc0ff;border-radius:10px}
+}
+#vtNav{display:none}
+@media (max-width:767px){html body #pzl>#vtNav{display:grid}}
+@media (max-width:767px){
+html body #pzl #pzlPane-list.vt-wait>:not(#vtHome){display:none!important}
+html body #pzl #pzlPane-list.vt-wait>#vtHome{display:flex;flex-direction:column;min-height:100%}
+#vtHome .vt-bar{position:sticky;bottom:0;margin-top:auto;padding:10px 0;background:#07152b}
+#vtHome .vt-row{display:flex;justify-content:space-between}
+#vtHome .vt-mem small{color:#b9cbe6}
+html body #pzl>#vtNav button.sel{color:#ffb366}
+}
+#vtProfile{position:absolute;inset:0;z-index:20;overflow:auto;background:#07152b;color:#fff;text-align:center;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 30px}
+html body #pzl #vtProfile>button{min-height:44px;display:block}
+#vtProfile .vt-cover{height:110px;margin:10px 0 -48px;border-radius:16px;background:#1d5fbf}
+#vtProfile>.vt-ava{display:inline-grid;place-items:center;width:96px;height:96px;border-radius:50%;overflow:hidden;background:#1d5fbf;border:4px solid #fff;font-style:normal;font-size:34px}
+#vtProfile img{max-width:100%}#vtProfile>.vt-ava img{width:100%;height:100%;object-fit:cover}
+#vtProfile .vt-post{text-align:left;pointer-events:none}#vtProfile .vt-post button{display:none}
+html body #pzl #vtHome .vt-post{pointer-events:none}
+@media (min-width:768px){html body #pzl>#vtNav,html body #pzl #vtHome{display:none}}
+@media (max-width:767px){html body #pzl #vtHome{margin-inline:0}}
+html body #pzl #vtHome :is(p,span,small,i),html body #pzl #vtProfile :is(p,i){color:#e6efff}
+html body #pzl #vtHome .vt-checkin small{color:#fff}

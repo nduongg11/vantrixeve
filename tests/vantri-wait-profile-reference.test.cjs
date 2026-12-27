@@ -1,0 +1,27 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const home = fs.readFileSync(path.join(root, 'assets/js/vantri-home.js'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'assets/css/vantri-mobile.css'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+assert.match(home, /class="vt-wait-topbar"[\s\S]*data-vt="bell"[\s\S]*vt-wait-own-avatar/, 'waiting-room header should show notification and signed-in member avatar');
+assert.match(home, /vt-wait-action-note/, 'queue button should explain current queue status');
+assert.match(home, /data-vt-action/, 'start/pause ticket control must remain wired to the existing queue action');
+assert.match(home, /const waitMinutes = waitStart[\s\S]*Math\.floor\(Math\.max\(0, Date\.now\(\) - waitStart\) \/ 60000\)/, 'waiting duration must be computed from the real queue start timestamp');
+assert.match(home, /vt-wait-info-card is-court/, 'waiting-room details should show the live court field');
+assert.match(home, /vt-wait-info-card is-team/, 'waiting-room details should show team size');
+assert.match(home, /vt-wait-info-card is-time/, 'waiting-room details should show elapsed waiting minutes');
+assert.match(home, /vt-wait-member-face[\s\S]*vt-wait-online-dot/, 'waiting member avatars should show online presence dots');
+assert.match(home, /vt-personal-cover-default[\s\S]*VÂN TRÌ[\s\S]*PICKLEBALL CLUB/, 'profile should show a Vân Trì branded cover only when no uploaded cover exists');
+assert.match(home, /class="vt-personal-cover\$\{coverUrl \? ' has-cover' : ' is-default-cover'\}"/, 'uploaded cover should receive its own no-overlay state');
+assert.match(home, /class="vt-personal-stats"[\s\S]*Trận đã chơi[\s\S]*Chiến thắng[\s\S]*DUPR/, 'profile should keep real match statistics rather than fabricated followers');
+assert.match(css, /\.vt-wait-topbar\{[\s\S]*grid-template-columns:28px 44px minmax\(0,1fr\) 38px 38px/, 'waiting header should match reference layout');
+assert.match(css, /\.vt-wait-action \.vt-main-action\{[\s\S]*linear-gradient\(100deg,#ffb20a,#ff7b00\)/, 'queue button should use the reference orange gradient');
+assert.match(css, /\.vt-wait-member-face[\s\S]*vt-wait-online-dot/, 'waiting grid should support a green online marker');
+assert.match(css, /\.vt-personal-cover\.has-cover \.vt-personal-cover-default\{display:none!important\}/, 'uploaded profile cover must never have branded art overlaid');
+assert.match(css, /\.vt-personal-bottom-nav\{display:none!important\}/, 'the previously requested profile bottom dock must remain removed');
+assert.match(html, /vantri-home\.js\?v=20261228-24[^"']*profile=20261228-profile-ref-01/);
+assert.match(html, /vantri-mobile\.css\?v=20261228-22[^"']*profile=20261228-profile-ref-01/);
+console.log('PASS: reference-style waiting room and personal profile structure, live queue state, member presence, cover behavior, and cache busting.');

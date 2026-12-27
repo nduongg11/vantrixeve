@@ -29,8 +29,9 @@ test('chess and xiangqi entry screens share the navy/blue/orange theme', () => {
 
 test('game bottom navigation stays accessible and routes home/lobby correctly', () => {
   assert.match(lobby, /document\.body\.classList\.toggle\('pz-board-ui', isBoardUi\)/);
-  assert.match(lobby, /body\.pz-board-ui #pzHomeBottomNav\{z-index:10020!important\}/);
+  assert.match(lobby, /body\.pz-board-ui #pzHomeBottomNav,[\s\S]*?body\.pz-board-ui #pzMobileDock,[\s\S]*?display:none!important/);
   assert.match(home, /if \(pzl\) pzl\.hidden = true/);
   assert.match(home, /pzlTab-list/);
-  assert.match(index, /games=20261227-boardroom-theme-01/);
+  assert.match(home, /window\.PZOpenGamesHub\?\.\(\)/, 'games navigation opens the dedicated hub directly');
+  assert.match(index, /games=20261228-games-nav-fix-02/);
 });

@@ -154,6 +154,12 @@
       .pz-home-sticky-ticket button,.pz-home-bottom-nav button { transition:none !important; }
     }
   `;
+  style.textContent += `
+    /* Prevent flex shrink / global image rules from flattening online-member avatars. */
+    #pzHomeOnline .pz-home-online-row{display:flex!important;align-items:center!important;min-width:0!important;}
+    #pzHomeOnline .pz-home-online-row>.pz-home-avatar{display:grid!important;place-items:center!important;box-sizing:border-box!important;width:48px!important;height:48px!important;min-width:48px!important;max-width:48px!important;min-height:48px!important;max-height:48px!important;flex:0 0 48px!important;aspect-ratio:1/1!important;overflow:hidden!important;border-radius:50%!important;}
+    #pzHomeOnline .pz-home-online-row>.pz-home-avatar>img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;}
+  `;
   if (!document.getElementById(style.id)) document.head.appendChild(style);
   const getSession = () => window.session || {};
   const getState = () => { try { return typeof state !== 'undefined' && state ? state : (window.state || {}); } catch (_) { return window.state || {}; } };

@@ -2874,8 +2874,20 @@
     const box = $('pzlPane-game');
     if (!game || game.kind !== tab) {
       const foes = (cache[me.room] || []).filter(e => e.id !== me.id && e.online);
-      box.innerHTML = `<button type="button" class="pzl-board-back" data-board-menu="1">← Danh mục Phòng cờ</button>` + (game && !game.over ? `<p>Bạn đang có ván ${KIND[game.kind]}. Kết thúc ván đó trước.</p>`
-        : `<p>Chọn người để mời chơi ${KIND[tab]}:</p>` + (foes.map(e => `<div class="row"><span>${h(e.name)}</span><button data-invite="${h(e.id)}">Mời</button></div>`).join('') || '<p>Chưa có ai khác trong phòng.</p>'));
+      const kindTitle = KIND[tab];
+      const kindIcon = tab === 'chess' ? '♞' : '帥';
+      const kindTone = tab === 'chess' ? 'chess' : 'xiangqi';
+      const activeNotice = game && !game.over
+        ? `<div class="pz-game-alert"><b>Bạn đang có ván ${h(KIND[game.kind])}.</b><span>Hãy kết thúc ván hiện tại trước khi mở trò chơi khác.</span></div>`
+        : `<section class="pz-opponent-section"><div class="pz-opponent-heading"><b>Chọn đối thủ</b><small>${foes.length} thành viên đang online</small></div>${foes.length
+          ? `<div class="pz-opponent-list">${foes.map(e => {
+              const profile = window.PZCommunityProfileForMember?.(e.id) || e;
+              const avatar = chatHeadAvatarUrl(profile);
+              const initial = h(String(e.name || 'V').trim().slice(0,1).toUpperCase());
+              return `<article class="pz-opponent-card"><span class="pz-opponent-avatar">${avatar ? `<img src="${h(avatar)}" alt="" loading="lazy">` : initial}</span><span class="pz-opponent-meta"><b>${h(e.name)}</b><small>Đang trực tuyến · Có thể mời chơi</small></span><button type="button" data-invite="${h(e.id)}">Mời chơi</button></article>`;
+            }).join('')}</div>`
+          : `<div class="pz-opponent-empty"><span>♟</span><b>Chưa có thành viên online</b><small>Khi có người vào sảnh, bạn có thể mời họ chơi ${h(kindTitle)} tại đây.</small></div>`}</section>`;
+      box.innerHTML = `<div class="pz-game-page-inner"><div class="pz-game-head pz-game-select-head"><div class="pz-game-brand-block"><button type="button" class="pzl-board-back" data-board-menu="1" aria-label="Quay lại danh sách trò chơi">‹</button><div class="pz-game-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Logo Vân Trì Pickleball"><span><small>VÂN TRÌ · TRÒ CHƠI</small><b>${kindTitle}</b><em>Giải trí · Giao lưu · Kết nối</em></span></div></div></div><div class="pz-game-select-banner ${kindTone}"><span class="pz-game-select-icon">${kindIcon}</span><span><b>${kindTitle}</b><small>${tab === 'chess' ? 'Thử thách trí tuệ, rèn luyện tư duy' : 'Đấu trí chiến thuật, kết nối đam mê'}</small></span></div>${activeNotice}<div class="pz-game-select-note"><span>🏆</span><span><b>Sẵn sàng cho một ván đấu?</b><small>Chọn thành viên trong sảnh để gửi lời mời.</small></span></div></div>`;
       return;
     }
     const g = G[game.kind], W = g.W, mine = game.white ? 'w' : 'b';
@@ -2913,7 +2925,7 @@
     const status = game.over ? `${game.over.why}: ${!game.over.winner ? 'hòa' : game.over.winner === mine ? 'bạn thắng 🎉' : 'bạn thua'}`
       : game.waiting ? `Đang chờ ${game.foeName} nhận lời…` : game.s.turn === mine ? (g.inCheck(game.s, mine) ? 'Bạn đang bị chiếu!' : 'Đến lượt bạn') : `Lượt của ${game.foeName}`;
     const turnLabel = game.over ? 'Ván đấu đã kết thúc' : game.s.turn === mine ? 'Lượt của bạn' : `Lượt của ${h(game.foeName)}`;
-    box.innerHTML = `<div class="pz-game-head"><div class="pz-game-brand-block"><button type="button" class="pzl-board-back" data-board-menu="1">← Phòng cờ</button><div class="pz-game-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Logo Vân Trì Pickleball"><span><small>VÂN TRÌ · PHÒNG CỜ</small><b>${KIND[tab]}</b><em>Đối thủ: ${h(game.foeName)}</em></span></div></div><button class="pz-game-exit" data-quit="1">${game.over ? 'Ván mới' : 'Xin thua'}</button></div><div class="pz-game-status"><span class="pz-live-dot"></span><b>${h(status)}</b><small>${h(turnLabel)}</small></div><div class="pz-board-frame"><div class="pz-board-caption"><span>Bạn · ${game.white ? 'Quân Trắng/Đỏ' : 'Quân Đen'}</span><span>${h(game.foeName)} · ${game.white ? 'Quân Đen' : 'Quân Trắng/Đỏ'}</span></div>${boardMarkup}</div>`;
+    box.innerHTML = `<div class="pz-game-page-inner pz-live-game-inner"><div class="pz-game-head"><div class="pz-game-brand-block"><button type="button" class="pzl-board-back" data-board-menu="1" aria-label="Quay lại phòng cờ">‹</button><div class="pz-game-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Logo Vân Trì Pickleball"><span><small>VÂN TRÌ · PHÒNG CỜ</small><b>${KIND[tab]}</b><em>Đối thủ: ${h(game.foeName)}</em></span></div></div><button class="pz-game-exit" data-quit="1">${game.over ? 'Ván mới' : 'Xin thua'}</button></div><div class="pz-game-status"><span class="pz-live-dot"></span><b>${h(status)}</b><small>${h(turnLabel)}</small></div><div class="pz-board-frame"><div class="pz-board-caption"><span>Bạn · ${game.white ? 'Quân Trắng/Đỏ' : 'Quân Đen'}</span><span>${h(game.foeName)} · ${game.white ? 'Quân Đen' : 'Quân Trắng/Đỏ'}</span></div>${boardMarkup}</div></div>`;
   }
 
   /* ---------- Phòng họp video kiểu Meet, dùng chung cho khách và chủ sân ---------- */
@@ -4283,8 +4295,12 @@
     $('pzl')?.classList.toggle('pzl-call-mode', t === 'call');
     if (t === 'call') ensureLiveKitStyles();
     const isGame = t === 'chess' || t === 'xiangqi';
+    const isBoardUi = t === 'boardrooms' || isGame;
     const activeBoardGame = !!(isGame && game && game.kind === t);
     $('pzl')?.classList.toggle('pzl-private-game-focus', activeBoardGame);
+    $('pzl')?.classList.toggle('pzl-board-home-focus', t === 'boardrooms');
+    $('pzl')?.classList.toggle('pzl-game-page-focus', isGame);
+    document.body.classList.toggle('pz-board-ui', isBoardUi);
     const pane = isGame ? 'game' : t;
     const navTab = isGame ? 'boardrooms' : t;
     ['list', 'game', 'chat', 'call', 'boardrooms'].forEach(p => { const el=$('pzlPane-' + p); if(el) el.hidden = p !== pane; });
@@ -4304,6 +4320,11 @@
     if (t === 'boardrooms') {
       if ($('pzlBoardHub')) $('pzlBoardHub').hidden = false;
       if ($('pzlPublicBoards')) $('pzlPublicBoards').hidden = true;
+      const avatarNode = $('pzBoardPageAvatar');
+      const profile = window.PZCommunityProfileForMember?.(me?.id) || me || {};
+      const avatarUrl = chatHeadAvatarUrl(profile);
+      const avatarInitials = String(me?.name || me?.displayName || 'VT').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase() || 'VT';
+      if (avatarNode) avatarNode.innerHTML = avatarUrl ? `<img src="${h(avatarUrl)}" alt="Ảnh đại diện" loading="lazy">` : h(avatarInitials);
     }
     renderGames();
     if (t === 'chat') { renderChat(); markCurrentThreadRead(); }
@@ -5169,6 +5190,150 @@
   #pzl #pzlPane-list{max-width:1100px;margin-inline:auto}
 }
 @media(prefers-reduced-motion:reduce){#pzl *,#pzl *::before,#pzl *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+/* VÂN TRÌ BOARDROOM / GAME UI — navy, electric blue and orange reference palette. */
+#pzl.pzl-board-home-focus>header,#pzl.pzl-board-home-focus>#pzlLobbyStatus,#pzl.pzl-board-home-focus>nav,
+#pzl.pzl-game-page-focus>header,#pzl.pzl-game-page-focus>#pzlLobbyStatus,#pzl.pzl-game-page-focus>nav{display:none!important}
+#pzl.pzl-board-home-focus>main,#pzl.pzl-game-page-focus>main{width:100%!important;max-width:none!important;padding:0 0 112px!important;overflow-x:hidden!important}
+#pzl.pzl-board-home-focus #pzlPane-boardrooms,#pzl.pzl-game-page-focus #pzlPane-game{width:100%!important;max-width:none!important;padding:0!important;margin:0!important}
+#pzl .pz-board-page,#pzl .pz-game-page-inner{width:min(100%,900px);margin:0 auto;padding:0 clamp(12px,2.8vw,24px) 22px;color:#edf5ff}
+#pzl .pz-board-page-header{display:flex;align-items:center;gap:12px;min-height:100px;padding:13px 0 14px;background:linear-gradient(100deg,#061a35,#09284b);border-bottom:1px solid #244f7d}
+#pzl .pz-board-page-back{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;min-height:42px!important;padding:0!important;border-radius:50%!important;background:#12385f!important;border:1px solid #3d75a7!important;color:#fff!important;font-size:34px!important;line-height:1!important}
+#pzl .pz-board-page-brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+#pzl .pz-board-page-brand img{width:58px;height:58px;flex:0 0 58px;object-fit:contain}
+#pzl .pz-board-page-brand span{display:grid;gap:3px;min-width:0}
+#pzl .pz-board-page-brand b{font-size:clamp(20px,4.8vw,27px);font-weight:950;line-height:1.08;color:#fff}
+#pzl .pz-board-page-brand small{color:#c2d6ed;font-size:12px;line-height:1.25}
+#pzl .pz-board-page-actions{display:flex;align-items:center;gap:10px}
+#pzl .pz-board-bell,#pzl .pz-board-page-avatar{display:grid;place-items:center;position:relative;width:48px;height:48px;min-height:48px!important;padding:0!important;border-radius:50%!important;border:2px solid #3980ba!important;background:linear-gradient(145deg,#123e6d,#0b2444)!important;color:#fff!important;font-size:23px!important;font-weight:900}
+#pzl .pz-board-page-avatar{border:2px solid #ffbf24!important;background:linear-gradient(135deg,#2677b7,#12345b)!important;font-size:14px!important}
+#pzl .pz-board-page-avatar{overflow:hidden}
+#pzl .pz-board-page-avatar img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+#pzl .pz-board-hero{display:block;width:100%;aspect-ratio:4.05/1;min-height:112px;max-height:220px;object-fit:cover;margin:14px 0 28px;border:2px solid #1d7bc0;border-radius:23px;box-shadow:0 8px 24px #00102488}
+#pzl .pz-board-list-title{display:flex;align-items:center;gap:12px;margin:0 0 16px;color:#f6f9ff;font-size:clamp(18px,4.8vw,24px);font-weight:950;line-height:1.2}
+#pzl .pz-board-list-title span{font-size:31px}
+#pzl .pz-board-game-list{display:grid;gap:18px}
+#pzl .pz-board-game-card{display:grid!important;grid-template-columns:49% minmax(0,1fr);width:100%;min-width:0;min-height:0!important;aspect-ratio:2.38/1;padding:0!important;overflow:hidden;border:2px solid #1768ad!important;border-radius:24px!important;background:linear-gradient(120deg,#0b3463,#092446 58%,#0a2141)!important;color:#f6f9ff!important;text-align:left!important;box-shadow:0 10px 24px #0005,inset 0 1px 0 #9bd9ff22!important}
+#pzl .pz-board-game-art{display:block;position:relative;min-width:0;min-height:0;overflow:hidden;background:#0a3260}
+#pzl .pz-board-game-art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 72%,#0a2b54aa 100%);pointer-events:none}
+#pzl .pz-board-game-art img{display:block;width:100%;height:100%;object-fit:cover}
+#pzl .pz-board-game-info{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:0;min-width:0;padding:clamp(10px,2.3vw,22px) clamp(10px,2.5vw,24px) clamp(10px,2.3vw,20px) clamp(8px,1.8vw,15px)}
+#pzl .pz-board-game-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#pzl .pz-board-game-top i{display:grid;place-items:center;width:clamp(48px,11vw,76px);height:clamp(48px,11vw,76px);border-radius:50%;border:2px solid #2b8de3;background:radial-gradient(circle at 30% 20%,#2a9af5,#064281 70%);color:#fff;font-size:clamp(28px,7vw,44px);font-style:normal;font-weight:950;box-shadow:0 4px 12px #00152c88}
+#pzl .pz-board-game-card.xiangqi .pz-board-game-top i{border-color:#ff6854;background:radial-gradient(circle at 30% 20%,#ff7863,#b51f25 72%);font-family:serif}
+#pzl .pz-board-game-top b{color:#fff;font-size:36px;line-height:1;font-weight:400}
+#pzl .pz-board-game-info>strong{color:#fff;font-size:clamp(20px,4.6vw,30px);font-weight:950;line-height:1.1}
+#pzl .pz-board-game-info>small{display:block;margin-top:10px;color:#c5d9ef;font-size:clamp(11px,2.7vw,16px);font-weight:550;line-height:1.5}
+#pzl .pz-board-game-info>em{display:flex;align-items:center;justify-content:center;min-height:clamp(42px,8.5vw,66px);margin-top:auto;padding:8px 10px;border:2px solid #ffdc65;border-radius:999px;background:linear-gradient(100deg,#ff9d05,#ffb914);color:white;font-size:clamp(13px,3vw,18px);font-style:normal;font-weight:950;text-align:center;white-space:nowrap;box-shadow:0 6px 16px #f59e0b33}
+#pzl .pz-board-game-card:active{transform:scale(.99);filter:brightness(1.08)}
+#pzl .pz-board-recent{margin:48px 0 0;padding:20px 18px 19px;border:2px solid #1b5288;border-radius:24px;background:linear-gradient(130deg,#102e55,#0c2444);box-shadow:0 8px 22px #0004}
+#pzl .pz-board-recent-heading{display:flex;align-items:center;gap:13px;color:#f5f8ff;font-size:clamp(17px,4.3vw,23px)}
+#pzl .pz-board-recent-heading span{font-size:32px}
+#pzl .pz-board-recent p{display:flex;justify-content:center;align-items:center;gap:12px;margin:20px 0 0;color:#a9c2e0;font-size:clamp(13px,3.2vw,18px);text-align:center}
+#pzl .pz-board-recent p span{font-size:25px}
+#pzl .pz-board-public-entry{display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 0;padding:13px 15px!important;border:1px solid #285a86!important;border-radius:16px!important;background:#0c2544!important;color:#eaf4ff!important;text-align:left!important}
+#pzl .pz-board-public-entry>span:first-child{font-size:24px}
+#pzl .pz-board-public-entry>span:nth-child(2){display:grid;gap:3px;flex:1;min-width:0}
+#pzl .pz-board-public-entry b{font-size:14px;color:#fff}
+#pzl .pz-board-public-entry small{font-size:11px;color:#aac3df}
+#pzl .pz-board-public-entry>strong{font-size:25px;color:#d4e8ff}
+body.pz-board-ui #pzHomeBottomNav{z-index:10020!important}
+body.pz-board-ui #pzHomeBottomNav [data-home-tab="games"]{color:#ffba28!important}
+body.pz-board-ui #pzHomeBottomNav [data-home-tab="games"] small{font-weight:950}
+/* The invitation and live boards use the same navy shell; traditional board squares remain readable. */
+#pzl .pz-game-page-inner{padding-top:10px}
+#pzl .pz-game-head{background:linear-gradient(120deg,#0d3157,#0b2443)!important;border:1px solid #28649b!important;border-radius:20px!important;box-shadow:0 10px 24px #0004!important}
+#pzl .pz-game-brand{gap:9px}
+#pzl .pz-game-brand img{width:44px;height:44px;object-fit:contain}
+#pzl .pz-game-brand small{color:#7fc9ff!important;letter-spacing:.12em}
+#pzl .pz-game-brand b{color:#fff!important}
+#pzl .pz-game-brand em{color:#bfd4ec!important}
+#pzl .pzl-board-back{display:grid!important;place-items:center;width:42px;height:42px;min-height:42px!important;padding:0!important;border:1px solid #3c78ab!important;border-radius:50%!important;background:#123d66!important;color:#fff!important;font-size:30px!important;line-height:1!important}
+#pzl .pz-game-exit{border:1px solid #ffb6a8!important;border-radius:13px!important;background:linear-gradient(100deg,#a72b38,#d94a50)!important;color:#fff!important;font-weight:900!important}
+#pzl .pz-game-status{background:linear-gradient(110deg,#0d3b56,#102b4a)!important;border:1px solid #2679a7!important;color:#e9f7ff!important}
+#pzl .pz-game-status b{color:#fff!important}
+#pzl .pz-game-status small{color:#a9cce9!important}
+#pzl .pz-live-dot{background:#2ce0a2!important;box-shadow:0 0 0 4px #2ce0a222!important}
+#pzl .pz-board-frame{background:linear-gradient(145deg,#0e3155,#0a1d37)!important;border:2px solid #2669a3!important;border-radius:20px!important;box-shadow:0 12px 32px #0005!important}
+#pzl .pz-board-caption{color:#d7e9fb!important}
+#pzl .pz-game-select-head{margin-bottom:12px}
+#pzl .pz-game-select-banner{display:flex;align-items:center;gap:14px;margin:10px 0 15px;padding:16px;border:1px solid #2c79b5;border-radius:18px;background:linear-gradient(110deg,#0e3d6d,#0c2446);box-shadow:0 8px 22px #0004}
+#pzl .pz-game-select-banner.xiangqi{border-color:#c85654;background:linear-gradient(110deg,#4d1d2b,#0e2c50)}
+#pzl .pz-game-select-icon{display:grid;place-items:center;flex:0 0 60px;width:60px;height:60px;border:2px solid #57b8ff;border-radius:50%;background:radial-gradient(circle at 25% 20%,#2b9bf4,#064080);color:#fff;font-size:39px;font-weight:950}
+#pzl .pz-game-select-banner.xiangqi .pz-game-select-icon{border-color:#ff806d;background:radial-gradient(circle at 25% 20%,#ff7863,#a31f2b);font-family:serif}
+#pzl .pz-game-select-banner>span:last-child{display:grid;gap:5px}
+#pzl .pz-game-select-banner b{font-size:23px;color:#fff}
+#pzl .pz-game-select-banner small{font-size:13px;color:#c5d9ee}
+#pzl .pz-game-alert,#pzl .pz-game-select-note{display:flex;flex-direction:column;gap:5px;margin:12px 0;padding:15px;border:1px solid #315e87;border-radius:16px;background:#102b4c;color:#edf6ff}
+#pzl .pz-game-alert span,#pzl .pz-game-select-note small{color:#b3cbe4;font-size:12px}
+#pzl .pz-game-select-note{flex-direction:row;align-items:center;gap:12px}
+#pzl .pz-game-select-note>span:first-child{font-size:26px}
+#pzl .pz-game-select-note>span:last-child{display:grid;gap:4px}
+#pzl .pz-opponent-section{margin-top:14px;padding:16px;border:1px solid #2a5e8c;border-radius:18px;background:linear-gradient(135deg,#102e50,#0b203d)}
+#pzl .pz-opponent-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;color:#fff}
+#pzl .pz-opponent-heading b{font-size:17px}
+#pzl .pz-opponent-heading small{color:#a9c7e5;font-size:11px}
+#pzl .pz-opponent-list{display:grid;gap:9px}
+#pzl .pz-opponent-card{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid #2b4f72;border-radius:14px;background:#0a1f39}
+#pzl .pz-opponent-avatar{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;overflow:hidden;border:2px solid #4da7e8;border-radius:50%;background:#174b7d;color:#fff;font-size:17px;font-weight:900}
+#pzl .pz-opponent-avatar img{width:100%;height:100%;object-fit:cover}
+#pzl .pz-opponent-meta{display:grid;gap:3px;flex:1;min-width:0}
+#pzl .pz-opponent-meta b{overflow:hidden;color:#fff;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+#pzl .pz-opponent-meta small{color:#9ebbd8;font-size:10px}
+#pzl .pz-opponent-card button{flex:0 0 auto;min-height:38px!important;padding:8px 12px!important;border:1px solid #ffdb69!important;border-radius:999px!important;background:linear-gradient(100deg,#ff9f08,#ffbd25)!important;color:#142c49!important;font-size:12px;font-weight:950}
+#pzl .pz-opponent-empty{display:grid;justify-items:center;gap:8px;padding:25px 14px;color:#dbeafe;text-align:center}
+#pzl .pz-opponent-empty>span{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#143e69;color:#fff;font-size:30px}
+#pzl .pz-opponent-empty small{max-width:340px;color:#a9c3df;line-height:1.5}
+#pzl.pzl-game-page-focus .board.chess{border-color:#2c6698!important}
+#pzl.pzl-game-page-focus .board.chess button{background:#e5edf8!important}
+#pzl.pzl-game-page-focus .board.chess button.dk{background:#28547d!important}
+#pzl.pzl-game-page-focus .board.chess i.w{color:#fffdf4!important;text-shadow:0 1px 2px #102b4b,0 0 3px #102b4b!important}
+#pzl.pzl-game-page-focus .board.chess i.b{color:#101d2c!important;text-shadow:0 1px 0 #fff!important}
+#pzl.pzl-game-page-focus .board button.sel{background:#ffcb43!important;box-shadow:inset 0 0 0 3px #c67b0b!important}
+#pzl.pzl-game-page-focus .board button.to{box-shadow:inset 0 0 0 3px #20c7a5!important}
+@media(max-width:640px){
+ #pzl .pz-board-page{padding-inline:11px;padding-bottom:20px}
+ #pzl .pz-board-page-header{min-height:86px;gap:8px;padding:9px 0 12px}
+ #pzl .pz-board-page-back{width:37px;height:37px;flex-basis:37px;min-height:37px!important;font-size:30px!important}
+ #pzl .pz-board-page-brand{gap:7px}
+ #pzl .pz-board-page-brand img{width:49px;height:49px;flex-basis:49px}
+ #pzl .pz-board-page-brand small{font-size:10px}
+ #pzl .pz-board-page-actions{gap:6px}
+ #pzl .pz-board-bell,#pzl .pz-board-page-avatar{width:41px;height:41px;min-height:41px!important;font-size:19px!important}
+ #pzl .pz-board-hero{margin:12px 0 22px;border-radius:18px;min-height:88px}
+ #pzl .pz-board-list-title{margin-bottom:13px}
+ #pzl .pz-board-game-list{gap:14px}
+ #pzl .pz-board-game-card{aspect-ratio:2.16/1;border-radius:19px!important}
+ #pzl .pz-board-game-info{padding:9px 9px 9px 7px}
+ #pzl .pz-board-game-top{margin-bottom:6px}
+ #pzl .pz-board-game-top i{width:46px;height:46px;font-size:28px}
+ #pzl .pz-board-game-top b{font-size:27px}
+ #pzl .pz-board-game-info>strong{font-size:21px}
+ #pzl .pz-board-game-info>small{margin-top:6px;font-size:11px;line-height:1.35}
+ #pzl .pz-board-game-info>em{min-height:39px;margin-top:7px;padding:6px 6px;font-size:12px;border-width:1px}
+ #pzl .pz-board-recent{margin-top:32px;padding:16px 14px;border-radius:19px}
+ #pzl .pz-board-recent-heading{gap:9px;font-size:17px}
+ #pzl .pz-board-recent-heading span{font-size:27px}
+ #pzl .pz-board-recent p{margin-top:15px;font-size:13px}
+ #pzl .pz-board-page .pz-board-public-entry{padding:11px 12px!important}
+ #pzl .pz-game-page-inner{padding:8px 0 18px}
+ #pzl .pz-game-head{gap:7px;padding:9px!important;border-radius:15px!important}
+ #pzl .pz-game-brand img{width:36px;height:36px}
+ #pzl .pz-game-brand small{font-size:8px}
+ #pzl .pz-game-brand b{font-size:14px!important}
+ #pzl .pz-game-brand em{font-size:10px;max-width:34vw}
+ #pzl .pzl-board-back{width:36px;height:36px;min-height:36px!important;font-size:27px!important}
+ #pzl .pz-game-exit{min-height:36px!important;padding:7px 9px!important;font-size:11px!important}
+ #pzl .pz-game-status{margin:8px 0;padding:10px 11px!important}
+ #pzl .pz-game-status b{font-size:12px!important}
+ #pzl .pz-game-status small{font-size:10px!important}
+ #pzl .pz-board-frame{padding:6px!important;border-radius:15px!important}
+ #pzl .pz-opponent-section{padding:11px;border-radius:15px}
+ #pzl .pz-opponent-heading{align-items:flex-start;flex-direction:column;gap:3px}
+ #pzl .pz-opponent-card{gap:8px;padding:8px}
+ #pzl .pz-opponent-avatar{width:38px;height:38px;flex-basis:38px}
+ #pzl .pz-opponent-card button{min-height:35px!important;padding:7px 9px!important;font-size:11px}
+}
+
 /* End premium lounge override */
 
 `;
@@ -5178,12 +5343,30 @@
 <div id="pzlLobbyStatus"><p id="pzlHint">Đang khôi phục trạng thái sảnh chờ…</p><button type="button" id="pzlStart" data-do="start" class="start">🎾 BẮT ĐẦU XÉ VÉ</button><div id="pzlInvite"></div><div id="pzlConnectionStatus" hidden role="status" aria-live="polite" style="margin-top:8px;padding:10px 12px;border:1px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700"><span data-connection-message></span><button type="button" data-do="retry" style="margin-left:8px;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 10px">Thử kết nối lại</button></div></div>
 <nav>${[['list', '🎟️ Điểm danh'], ['boardrooms', '♟ Phòng cờ'], ['chat', '💬 Chat'], ['call', '📹 Mic/Video']].map(([k, l]) => `<button type="button" id="pzlTab-${k}" data-tab="${k}">${l}</button>`).join('')}</nav>
 <main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần để vào sảnh chờ. Nếu cần thay đổi giờ chơi, chọn “Sửa khung giờ của tôi” bên dưới.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>
-<div id="pzlBoardHub" class="pzl-board-hub">
-<button type="button" class="pzl-board-option primary" data-board-open="chess"><strong>♟ Cờ vua</strong><small>Chơi cờ vua với thành viên trong sảnh</small></button>
-<button type="button" class="pzl-board-option primary" data-board-open="xiangqi"><strong>帥 Cờ tướng</strong><small>Chơi cờ tướng với thành viên trong sảnh</small></button>
-<button type="button" class="pzl-board-option" data-board-open="public"><strong>🌐 Phòng cờ công khai</strong><small>Tạo phòng, nhập mã và xin vào phòng</small></button>
+<div class="pz-board-page">
+  <div class="pz-board-page-header">
+    <button type="button" class="pz-board-page-back" data-do="hide" aria-label="Quay lại">‹</button>
+    <div class="pz-board-page-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball"><span><b>Trò chơi</b><small>Giải trí · Giao lưu · Kết nối</small></span></div>
+    <div class="pz-board-page-actions"><button type="button" class="pz-board-bell" aria-label="Thông báo">🔔</button><span id="pzBoardPageAvatar" class="pz-board-page-avatar">VT</span></div>
+  </div>
+  <div id="pzlBoardHub">
+    <img class="pz-board-hero" src="/assets/images/vantri-games-hero.webp" alt="Vân Trì – Chơi là vui, kết nối là bạn" loading="eager">
+    <h2 class="pz-board-list-title"><span>🎮</span>Danh sách trò chơi</h2>
+    <div class="pz-board-game-list">
+      <button type="button" class="pz-board-game-card chess" data-board-open="chess">
+        <span class="pz-board-game-art"><img src="/assets/images/vantri-chess-card-art.webp" alt="Bàn cờ vua và quân cờ" loading="lazy"></span>
+        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>♞</i><b>›</b></span><strong>Cờ Vua</strong><small>Thử thách trí tuệ,<br>rèn luyện tư duy</small><em>▶&nbsp; Chơi ngay</em></span>
+      </button>
+      <button type="button" class="pz-board-game-card xiangqi" data-board-open="xiangqi">
+        <span class="pz-board-game-art"><img src="/assets/images/vantri-xiangqi-card-art.webp" alt="Quân cờ tướng bằng gỗ" loading="lazy"></span>
+        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>帥</i><b>›</b></span><strong>Cờ Tướng</strong><small>Đấu trí chiến thuật,<br>kết nối đam mê</small><em>▶&nbsp; Chơi ngay</em></span>
+      </button>
+    </div>
+    <section class="pz-board-recent"><div class="pz-board-recent-heading"><span>🏆</span><b>Tiếp tục chơi gần đây</b></div><p><span>◷</span>Chưa có ván chơi gần đây</p></section>
+    <button type="button" class="pz-board-public-entry" data-board-open="public"><span>🌐</span><span><b>Phòng cờ công khai</b><small>Tạo phòng, nhập mã và xin vào phòng</small></span><strong>›</strong></button>
+  </div>
+  <div id="pzlPublicBoards" hidden><button type="button" class="pzl-board-back" data-board-back="hub">← Danh mục trò chơi</button><div id="pzlPublicBoardsMount"></div></div>
 </div>
-<div id="pzlPublicBoards" hidden><button type="button" class="pzl-board-back" data-board-back="hub">← Danh mục Phòng cờ</button><div id="pzlPublicBoardsMount"></div></div>
 </section><section id="pzlPane-game" hidden></section><section id="pzlPane-chat" hidden><div class="pzl-messenger" id="pzlMessenger"><aside class="pzl-conversations"><div class="pzl-conv-head"><button type="button" class="pzl-chat-exit" data-chat-exit aria-label="Trở về sảnh">‹</button><div class="pzl-conv-heading"><b>Trò chuyện</b><small>Nhóm chung và tin nhắn riêng</small></div><button type="button" class="pzl-conv-head-icon" data-pz-install-app title="Đưa Sân Pickleball Vân Trì ra màn hình chính" aria-label="Cài Sân Pickleball Vân Trì ra màn hình chính">⌂</button><button type="button" class="pzl-conv-head-icon" data-chat-bubble-enable title="Hiện bong bóng chat" aria-label="Hiện bong bóng chat">💬</button></div><label class="pzl-conv-search"><span>🔍</span><input id="pzlChatSearch" type="search" placeholder="Tìm thành viên đang hoặc đã rời phòng…" autocomplete="off"></label><div id="pzlChatConversations" class="pzl-conv-list"></div></aside><div class="pzl-chat-main"><div class="pzl-chat-header"><button type="button" class="pzl-chat-back" data-chat-back aria-label="Quay lại danh sách">‹</button><div id="pzlChatHeaderAvatar" class="pzl-chat-header-icon pzl-chat-group-avatar">👥</div><div class="pzl-chat-header-title"><b id="pzlChatHeaderTitle">Trà đá Vân Trì</b><small id="pzlChatSubtitle">Trò chuyện cùng thành viên · Phòng ${h(me?.room || '')}</small></div><span class="pzl-chat-live" id="pzlChatLive">Đang kết nối</span><div id="pzlChatHeaderActions" class="pzl-chat-header-actions" hidden aria-label="Gọi riêng"><button type="button" class="pzl-chat-header-call" data-chat-call="mic" aria-label="Gọi thoại" title="Gọi thoại"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8 3l3 4-2 2c1.1 2.2 2.8 3.9 5 5l2-2 4 3-1.5 3c-.4.8-1.3 1.2-2.2 1-6.6-1.5-11.3-6.2-12.8-12.8-.2-.9.2-1.8 1-2.2Z"/></svg></button><button type="button" class="pzl-chat-header-call video" data-chat-call="video" aria-label="Gọi video" title="Gọi video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg></button></div></div><label class="pzl-message-search"><span>🔍</span><input id="pzlMessageSearch" type="search" placeholder="Tìm trong tin nhắn…" autocomplete="off"></label><div id="pzlLog" aria-live="polite"></div><div id="pzlReplyPreview" hidden></div><div id="pzlVoicePreview" hidden></div><div id="pzlEmojiPicker" class="pzl-emoji-picker" hidden>${['😀','😁','😂','🥰','😍','😘','😎','😭','😮','👍','👏','🙏','❤️','💖','🎉','🔥','🍵'].map(e=>`<button type="button" data-chat-insert-emoji="${e}">${e}</button>`).join('')}</div><div id="pzlStickerPicker" class="pzl-sticker-picker" hidden>
   <div class="pzl-sticker-tabs" role="tablist" aria-label="Danh mục nhãn dán">
     <button type="button" class="active" data-chat-sticker-category="all" aria-pressed="true">✨ Tất cả</button>
@@ -5353,7 +5536,7 @@
         else editMyTimeSlots();
       }
       else if (d.ownerView) { ownerView = d.ownerView; renderOwner(); }
-      else if (d.do === 'hide') el.hidden = true;
+      else if (d.do === 'hide') { el.hidden = true; document.body.classList.remove('pz-board-ui'); }
       else if (d.do === 'leave') leave();
       else if (d.do === 'start') setReady(!me.ready);
       else if (d.callLobby !== undefined) show('list');

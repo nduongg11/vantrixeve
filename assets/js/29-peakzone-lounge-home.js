@@ -486,14 +486,21 @@
   }
 
   async function handleNav(tab) {
-    if (tab === 'home') { showSection('home'); return; }
-    if (tab === 'me') { showSection('me'); return; }
-    if (tab === 'community') { openCommunity(); return; }
+    const pzl = $('pzl');
+    if (tab === 'home' || tab === 'me') {
+      if (pzl) pzl.hidden = true;
+      document.body.classList.remove('pz-board-ui');
+      showSection(tab === 'me' ? 'me' : 'home');
+      return;
+    }
+    if (tab === 'community') { if (pzl) pzl.hidden = true; document.body.classList.remove('pz-board-ui'); openCommunity(); return; }
     setActiveNav(tab);
     try {
       const opened = await window.PZLobbyOpen?.();
       if (tab === 'games' && opened) {
         setTimeout(() => document.getElementById('pzlTab-boardrooms')?.click(), 80);
+      } else if (tab === 'lobby' && opened) {
+        setTimeout(() => document.getElementById('pzlTab-list')?.click(), 80);
       }
     } catch (error) { console.warn('[PZ home nav]', error); }
   }

@@ -171,6 +171,7 @@
     const dialog = document.createElement('section');
     dialog.id = 'vtProfile';
     dialog.className = 'vt-profile-screen';
+    document.body.classList.add('vt-profile-open');
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-label', `Hồ sơ ${getName(member)}`);
@@ -196,7 +197,8 @@
       const avatarMarkup = avatarUrl
         ? `<img src="${esc(avatarUrl)}" alt="Ảnh đại diện ${esc(name)}" loading="lazy" decoding="async">`
         : `<span>${esc(initials(name))}</span>`;
-      const coverStyle = /^https:\/\//i.test(coverUrl) ? ` style="background-image:linear-gradient(180deg,#07162d11,#07162d66),url('${esc(coverUrl)}')"` : '';
+      // An uploaded cover is displayed as the actual image, with no club/racket overlay.
+      const coverStyle = /^https:\/\//i.test(coverUrl) ? ` style="background-image:url('${esc(coverUrl)}')"` : '';
       dialog.setAttribute('aria-label', `Hồ sơ ${name}`);
 
       if (own) {
@@ -230,15 +232,14 @@
         dialog.classList.add('vt-personal-profile-screen');
         dialog.innerHTML = `
           <header class="vt-profile-top vt-personal-top">
-            <button type="button" data-profile-back-main aria-label="Quay về giao diện chính" title="Quay về giao diện chính">${iconSvg('back')}<span>Giao diện chính</span></button>
-            <b>HỒ SƠ CÁ NHÂN</b>
-            <button type="button" data-profile-settings aria-label="Cài đặt thông báo" title="Cài đặt">⚙</button>
+            <button type="button" class="vt-personal-back" data-profile-back-lounge aria-label="Quay về sảnh Trà đá" title="Quay về sảnh Trà đá">${iconSvg('back')}</button>
+            <div class="vt-personal-top-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì" loading="lazy" decoding="async"><b>HỒ SƠ CÁ NHÂN</b></div>
+            <button type="button" class="vt-personal-settings" data-profile-settings aria-label="Cài đặt thông báo" title="Cài đặt">⚙</button>
           </header>
           <section class="vt-personal-hero">
             <div class="vt-personal-cover${coverUrl ? ' has-cover' : ''}"${coverStyle}>
-              <div class="vt-personal-cover-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" loading="lazy" decoding="async"><span><b>VÂN TRÌ</b><small>PICKLEBALL CLUB</small><em>Kết nối · Giao lưu · Cùng chơi vui!</em></span></div>
-              <div class="vt-personal-cover-art" aria-hidden="true"><span>🏓</span><i>●</i></div>
-              <button type="button" class="vt-personal-cover-edit" data-profile-cover aria-label="Đổi ảnh bìa">▧</button>
+              ${coverUrl ? '' : '<span class="vt-personal-cover-hint">Thêm ảnh bìa của bạn</span>'}
+              <button type="button" class="vt-personal-cover-edit" data-profile-cover aria-label="Đổi ảnh bìa" title="Tải ảnh bìa lên">▧</button>
             </div>
             <div class="vt-personal-identity">
               <button type="button" class="vt-personal-avatar" data-profile-avatar aria-label="Đổi ảnh đại diện">${avatarMarkup}<span class="vt-avatar-camera">📷</span></button>
@@ -261,9 +262,6 @@
           <details class="vt-personal-slots" id="vtProfileSlots"><summary>Khung giờ chơi đã đăng ký</summary><p>${esc(slotsText)}</p></details>
           <section class="vt-personal-history" id="vtProfileHistory"><div class="vt-personal-section-head"><b>🗓 Lịch sử tham gia</b><small>${history.length} trận</small></div>${historyMarkup}</section>
           <section class="vt-profile-posts vt-personal-posts"><div class="vt-section-heading"><h3>Bài viết cộng đồng</h3><small>${esc(postCountLabel)}</small></div>${postMarkup}</section>
-          <nav class="vt-personal-bottom-nav" aria-label="Điều hướng hồ sơ">
-            <button type="button" data-profile-back-main><span>⌂</span><small>Trang chủ</small></button><button type="button" data-profile-chat><span>▣</span><small>Phòng chat</small></button><button type="button" class="is-plus" data-profile-create aria-label="Mở cộng đồng">＋</button><button type="button" data-profile-game><span>♧</span><small>Trò chơi</small></button><button type="button" class="is-active" data-profile-top><span>♙</span><small>Cá nhân</small></button>
-          </nav>
           <input type="file" accept="image/jpeg,image/png,image/webp" data-profile-avatar-file hidden><input type="file" accept="image/jpeg,image/png,image/webp" data-profile-cover-file hidden>`;
       } else {
         const coverStylePublic = /^https:\/\//i.test(coverUrl) ? ` style="background-image:linear-gradient(180deg,#07162d11,#07162d88),url('${esc(coverUrl)}')"` : '';
@@ -278,7 +276,7 @@
     };
     renderProfile(mapped);
     dialog.addEventListener('click', async event => {
-      if (event.target.closest('[data-profile-back-main]')) return returnToMainInterface();
+      if (event.target.closest('[data-profile-back-lounge]')) return returnToLoungeHome();
       if (event.target.closest('[data-close]')) return closeProfile();
       if (event.target.closest('[data-profile-settings]') || event.target.closest('[data-profile-notifications]')) return openNotifications();
       if (event.target.closest('[data-profile-edit-open]')) {
@@ -292,25 +290,10 @@
         return;
       }
       if (event.target.closest('[data-profile-history-open]')) { dialog.querySelector('#vtProfileHistory')?.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
-      if (event.target.closest('[data-profile-top]')) { dialog.scrollTo({ top:0, behavior:'smooth' }); return; }
       if (event.target.closest('[data-profile-chat]')) {
         closeProfile();
         if ($('pzl')) $('pzl').hidden = false;
         $('pzlTab-chat')?.click();
-        return;
-      }
-      if (event.target.closest('[data-profile-game]')) {
-        closeProfile();
-        if ($('pzl')) $('pzl').hidden = false;
-        ($('pzlTab-boardrooms') || $('pzlTab-game'))?.click();
-        return;
-      }
-      if (event.target.closest('[data-profile-create]')) {
-        closeProfile();
-        try {
-          await window.PZOpenCommunity?.();
-          window.setTimeout(() => document.querySelector('#pzcCommunity [data-pzc-compose-open]')?.click(), 180);
-        } catch (error) { console.warn('[Vân Trì profile create]', error); }
         return;
       }
       if (event.target.closest('[data-profile-avatar]')) { dialog.querySelector('[data-profile-avatar-file]')?.click(); return; }
@@ -367,8 +350,21 @@
   }
   function closeProfile() {
     $('vtProfile')?.remove();
+    document.body.classList.remove('vt-profile-open');
     const main = document.querySelector('#pzl main');
     if (main) main.scrollTop = profileReturnScroll;
+  }
+  function returnToLoungeHome() {
+    closeProfile();
+    if ($('pzl')) $('pzl').hidden = false;
+    view = 'home';
+    lastMarkup = '';
+    $('pzlTab-list')?.click();
+    render();
+    window.requestAnimationFrame?.(() => {
+      const main = document.querySelector('#pzl main');
+      if (main) main.scrollTop = 0;
+    });
   }
   function returnToMainInterface() {
     closeProfile();
@@ -574,10 +570,11 @@
       : `<div class="vt-queue-empty">Chưa có thành viên trong hàng chờ.</div>`;
     return `
       <header class="vt-topbar">
-        <div class="vt-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" width="64" height="64"></div>
-        <div class="vt-top-title"><b>Sảnh Trà Đá</b><small>Kết nối · Giao lưu · Cùng phát triển</small></div>
+        <button type="button" class="vt-brand vt-brand-main" data-vt="main-interface" aria-label="Giao diện chính" title="Giao diện chính">
+          <img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Về giao diện chính Vân Trì" width="64" height="64">
+        </button>
+        <div class="vt-top-title"><b>Sảnh Trà Đá</b><small>Cùng chơi · Cùng vui · Cùng phát triển</small></div>
         <div class="vt-top-actions">
-          <button type="button" data-vt="chat" aria-label="Phòng Chat Vân Trì" title="Phòng Chat Vân Trì">${iconSvg('chat')}</button>
           <button type="button" data-vt="bell" aria-label="Thông báo" title="Thông báo">${iconSvg('bell')}</button>
           ${avatar(me || {}, 'vt-header-avatar')}
         </div>
@@ -728,7 +725,8 @@
     const target = event.target.closest('[data-vt]');
     if (target) {
       const key = target.dataset.vt;
-      if (key === 'home') { view='home'; lastMarkup=''; $('pzlTab-list')?.click(); render(); }
+      if (key === 'main-interface') { returnToMainInterface(); }
+      else if (key === 'home') { view='home'; lastMarkup=''; $('pzlTab-list')?.click(); render(); }
       else if (key === 'wait') { view='wait'; lastMarkup=''; $('pzlTab-list')?.click(); render(); }
       else if (key === 'members') renderMembersSearch();
       else if (key === 'community') window.PZOpenCommunity?.();

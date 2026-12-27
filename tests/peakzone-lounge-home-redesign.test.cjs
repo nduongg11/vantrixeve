@@ -8,7 +8,7 @@ const home = read('assets/js/29-peakzone-lounge-home.js');
 const lobby = read('assets/js/22-peakzone-lobby.js');
 const community = read('assets/js/25-peakzone-community.js');
 
-assert.match(html, /assets\/js\/29-peakzone-lounge-home\.js\?v=20261228-games-nav-fix-02/, 'the redesigned guest homepage must be loaded');
+assert.match(html, /assets\/js\/29-peakzone-lounge-home\.js\?v=20261228-main-return-avatar-fill-03/, 'the redesigned guest homepage must be loaded');
 assert.match(home, /window\.PZLobbyDisplayWaitingPlayers\(room\.code\)/, 'queue count and avatars must use the existing live Lobby snapshot');
 assert.match(home, /window\.PZLobbyDisplayOnlineMembers\(room\.code\)/, 'online members must come from the actual Lobby cache');
 assert.match(home, /window\.PZLobbyGuestStatus\?\.\(\)/, 'check-in and ready UI must use actual server-confirmed guest status');

@@ -372,10 +372,12 @@
     const shell = $('pzl');
     shell?.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus', 'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode');
     const guestLive = $('gSecLive');
-    if (guestLive) {
-      // The requested destination is the original guest dashboard with its
-      // Trực tiếp / Đăng ký / Giải đấu / Hồ sơ tabs, not the lounge home.
-      if ($('pzl')) $('pzl').hidden = true;
+    // gSecLive is present in the shared HTML even for owner/admin accounts.
+    // Only a real guest session should leave Sảnh Trà Đá for the guest dashboard.
+    const isGuestMain = document.body.classList.contains('pz-guest-mode') || window.session?.role === 'guest';
+    if (guestLive && isGuestMain) {
+      $('mainApp')?.classList.remove('hidden');
+      if (shell) shell.hidden = true;
       window.requestAnimationFrame?.(() => {
         if (typeof window.scrollGuestSection === 'function') window.scrollGuestSection('gSecLive');
         else guestLive.scrollIntoView({ behavior:'smooth', block:'start' });
@@ -383,7 +385,7 @@
       return;
     }
     // Owner/member fallback: return to the existing Vân Trì lounge home.
-    if ($('pzl')) $('pzl').hidden = false;
+    if (shell) shell.hidden = false;
     view = 'home'; lastMarkup = '';
     $('pzlTab-list')?.click();
     render();
@@ -582,7 +584,7 @@
         </div>
         <div class="vt-top-title"><b>Sảnh Trà Đá</b><small>Cùng chơi · Cùng vui · Cùng phát triển</small></div>
         <div class="vt-top-actions">
-          <button type="button" data-vt="main-interface" aria-label="Về giao diện trang chủ chính" title="Về giao diện trang chủ chính">${iconSvg('home')}</button>
+          <button type="button" data-vt="main-interface" aria-label="Về giao diện trang chủ chính" title="Trang chủ chính · Trực tiếp, Đăng ký, Giải đấu">${iconSvg('home')}</button>
           <button type="button" data-vt="bell" aria-label="Thông báo" title="Thông báo">${iconSvg('bell')}</button>
           ${avatar(me || {}, 'vt-header-avatar')}
         </div>

@@ -22,6 +22,6 @@ assert.match(css, /\.vt-wait-action \.vt-main-action\{[\s\S]*linear-gradient\(10
 assert.match(css, /\.vt-wait-member-face[\s\S]*vt-wait-online-dot/, 'waiting grid should support a green online marker');
 assert.match(css, /\.vt-personal-cover\.has-cover \.vt-personal-cover-default\{display:none!important\}/, 'uploaded profile cover must never have branded art overlaid');
 assert.match(css, /\.vt-personal-bottom-nav\{display:none!important\}/, 'the previously requested profile bottom dock must remain removed');
-assert.match(html, /vantri-home\.js\?v=20261228-24[^"']*profile=20261228-profile-ref-01/);
-assert.match(html, /vantri-mobile\.css\?v=20261228-22[^"']*profile=20261228-profile-ref-01/);
+assert.match(html, /vantri-home\.js\?v=20261228-25[^"']*profile=20261228-profile-ref-01/);
+assert.match(html, /vantri-mobile\.css\?v=20261228-23[^"']*profile=20261228-profile-ref-01/);
 console.log('PASS: reference-style waiting room and personal profile structure, live queue state, member presence, cover behavior, and cache busting.');

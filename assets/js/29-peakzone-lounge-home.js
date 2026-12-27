@@ -27,8 +27,8 @@
     .pz-home-brand-title small { margin-top:5px; color:#c9d9ef; font-size:11px; line-height:1.3; white-space:normal; }
     .pz-home-head-actions { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
     .pz-home-icon-btn,.pz-home-user-avatar { width:46px; height:46px; border-radius:50%; border:1px solid rgba(148,197,255,.42); display:grid; place-items:center; background:rgba(12,68,130,.7); color:#fff; font-size:20px; }
-    .pz-home-user-avatar { overflow:hidden; border:2px solid #fbbf24; background:#1d4b7b; font-size:13px; font-weight:900; }
-    .pz-home-user-avatar img { width:100%; height:100%; object-fit:cover; }
+    .pz-home-user-avatar { box-sizing:border-box; aspect-ratio:1 / 1; flex:0 0 auto; overflow:hidden; padding:0; border:2px solid #fbbf24; background:#1d4b7b; font-size:13px; font-weight:900; }
+    .pz-home-user-avatar img { display:block; width:100% !important; height:100% !important; max-width:none; border-radius:50%; object-fit:cover; object-position:center; }
     .pz-home-attendance { display:grid; grid-template-columns:58px minmax(0,1fr); gap:12px; align-items:center; min-height:126px; padding:16px; border:2px solid #fbbf24; border-radius:24px; background:linear-gradient(115deg,#ff9d00 0%,#f97300 56%,#e65c00 100%); box-shadow:0 12px 28px rgba(249,115,22,.17); color:white; }
     .pz-home-attendance-icon { display:grid; place-items:center; width:54px; height:54px; border-radius:17px; background:rgba(255,255,255,.16); font-size:39px; }
     .pz-home-attendance-copy { display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -46,9 +46,9 @@
     .pz-home-queue-head > button { flex:0 0 auto; min-height:40px; padding:8px 12px; border:1px solid rgba(125,185,255,.45); border-radius:999px; background:rgba(31,91,160,.6); color:#fff; font-size:12px; font-weight:850; }
     .pz-home-queue-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(112px,.62fr); align-items:center; gap:10px; margin:20px 0 16px; }
     .pz-home-avatar-stack { display:flex; align-items:center; min-height:48px; padding-left:2px; }
-    .pz-home-avatar { position:relative; display:grid; place-items:center; width:43px; height:43px; flex:0 0 43px; overflow:hidden; margin-left:-4px; border:2px solid #dceeff; border-radius:50%; background:linear-gradient(145deg,#d9efff,#719ec8); color:#123252; font-size:11px; font-weight:900; }
+    .pz-home-avatar { position:relative; display:grid; place-items:center; box-sizing:border-box; aspect-ratio:1 / 1; width:43px; height:43px; flex:0 0 43px; overflow:hidden; margin-left:-4px; padding:0; border:2px solid #dceeff; border-radius:50%; background:linear-gradient(145deg,#d9efff,#719ec8); color:#123252; font-size:11px; font-weight:900; }
     .pz-home-avatar:first-child { margin-left:0; }
-    .pz-home-avatar img { width:100%; height:100%; object-fit:cover; }
+    .pz-home-avatar img { display:block; width:100% !important; height:100% !important; max-width:none; border-radius:50%; object-fit:cover; object-position:center; }
     .pz-home-avatar-empty { color:#9db9db; background:rgba(12,35,69,.75); border-color:#3987d4; }
     .pz-home-avatar-more { color:#fff; background:#0d2446; border-color:#3688dd; font-size:14px; }
     .pz-home-waiting-count { display:block; margin-top:6px; color:#fff; font-size:26px; line-height:1.05; font-weight:950; }
@@ -224,7 +224,7 @@
         <span class="pz-home-brand-title"><b>Sảnh Trà Đá</b><small>Cùng chơi · Cùng vui · Cùng phát triển</small></span>
       </div>
       <div class="pz-home-head-actions">
-        <button type="button" class="pz-home-icon-btn pz-home-main-btn" data-home-main aria-label="Về giao diện trang chủ chính" title="Về giao diện trang chủ chính">⌂</button>
+        <button type="button" class="pz-home-icon-btn pz-home-main-btn" data-home-main aria-label="Về giao diện trang chủ chính" title="Trang chủ chính · Trực tiếp, Đăng ký, Giải đấu">⌂</button>
         <button type="button" class="pz-home-icon-btn" data-home-community aria-label="Mở bảng tin cộng đồng" title="Bảng tin cộng đồng">✉</button>
         <button type="button" class="pz-home-user-avatar" data-home-profile aria-label="Mở hồ sơ cá nhân" title="Hồ sơ cá nhân">${avatarHtml}</button>
       </div>`;
@@ -233,10 +233,17 @@
       if (typeof window.PZReturnToMainInterface === 'function') window.PZReturnToMainInterface();
       else {
         const root = $('pzl');
-        if (root) root.hidden = true;
+        const guestMain = document.body.classList.contains('pz-guest-mode') || window.session?.role === 'guest';
         document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
-        if (typeof window.scrollGuestSection === 'function') window.scrollGuestSection('gSecLive');
-        else $('gSecLive')?.scrollIntoView({ behavior:'smooth', block:'start' });
+        if (guestMain && $('gSecLive')) {
+          if (root) root.hidden = true;
+          $('mainApp')?.classList.remove('hidden');
+          if (typeof window.scrollGuestSection === 'function') window.scrollGuestSection('gSecLive');
+          else $('gSecLive')?.scrollIntoView({ behavior:'smooth', block:'start' });
+        } else {
+          if (root) root.hidden = false;
+          document.getElementById('pzlTab-list')?.click();
+        }
       }
     });
     node.querySelector('[data-home-community]')?.addEventListener('click', openCommunity);

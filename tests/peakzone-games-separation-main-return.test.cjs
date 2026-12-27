@@ -31,5 +31,18 @@ test('Sảnh Trà Đá has an explicit, separate return button to the legacy mai
   assert.match(premiumHome, /if \(key === 'main-interface'\) \{ returnToMainInterface\(\); \}/);
   assert.match(lounge, /data-home-main aria-label="Về giao diện trang chủ chính"/);
   assert.match(lounge, /window\.PZReturnToMainInterface\(\)/);
-  assert.match(index, /mainhome=20261228-explicit-main-return-02/);
+  assert.match(index, /mainhome=20261228-main-return-role-03/);
+  assert.match(premiumHome, /const isGuestMain = document\.body\.classList\.contains\('pz-guest-mode'\) \|\| window\.session\?\.role === 'guest'/);
+  assert.match(premiumHome, /if \(guestLive && isGuestMain\)/);
+  assert.match(premiumHome, /Owner\/member fallback: return to the existing Vân Trì lounge home/);
+});
+
+
+test('lounge and waiting-room avatars remain circular and their photos fill the avatar frame', () => {
+  assert.match(lounge, /\.pz-home-avatar \{[^}]*aspect-ratio:1 \/ 1;[^}]*border-radius:50%/);
+  assert.match(lounge, /\.pz-home-avatar img \{[^}]*width:100% !important;[^}]*height:100% !important;[^}]*object-fit:cover/);
+  assert.match(lounge, /\.pz-home-user-avatar img \{[^}]*width:100% !important;[^}]*height:100% !important;[^}]*border-radius:50%/);
+  const mobileCss = read('assets/css/vantri-mobile.css');
+  assert.match(mobileCss, /#pzl #vtHome \.vt-avatar > img,[\s\S]*?width:100% !important;[\s\S]*?height:100% !important;[\s\S]*?object-fit:cover/);
+  assert.match(mobileCss, /#pzl #vtProfile \.vt-personal-avatar > img/);
 });

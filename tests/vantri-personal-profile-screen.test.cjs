@@ -38,6 +38,6 @@ assert.match(css, /\.vt-personal-avatar[\s\S]*border-radius:50%!important/, 'per
 assert.match(css, /\.vt-personal-cover::before[\s\S]*display:none!important/, 'cover decorations must be disabled so the uploaded photo is unobstructed');
 assert.match(css, /body\.vt-profile-open #pzlChatFab/, 'floating chat/order controls should be hidden while the profile is open');
 assert.match(css, /body\.vt-profile-open #vtNav\{display:none!important;/, 'the lounge bottom navigation must also be hidden while the profile is open');
-assert.match(html, /vantri-home\.js\?v=20261228-23[^"']*profile=20261228-profile-ref-01/, 'updated homepage/profile script should use a cache-busted URL');
-assert.match(html, /vantri-mobile\.css\?v=20261228-22[^"']*profile=20261228-profile-ref-01/, 'updated homepage/profile styles should use a cache-busted URL');
+assert.match(html, /vantri-home\.js\?v=20261228-25[^"']*profile=20261228-profile-ref-01/, 'updated homepage/profile script should use a cache-busted URL');
+assert.match(html, /vantri-mobile\.css\?v=20261228-23[^"']*profile=20261228-profile-ref-01/, 'updated homepage/profile styles should use a cache-busted URL');
 console.log('PASS: clean personal profile, no bottom dock, circular avatar with visible camera control, unobstructed uploaded cover, return-to-lounge navigation, retained profile editing, notifications, history and cache busting.');

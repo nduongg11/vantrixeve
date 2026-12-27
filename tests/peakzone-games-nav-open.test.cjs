@@ -14,5 +14,5 @@ assert.match(lobby, /body\.pz-board-ui #pzHomeBottomNav,[\s\S]*?body\.pz-board-u
   'home navigation docks must not overlay the full-screen games page');
 assert.match(home, /if \(tab === 'games'\)[\s\S]*?window\.PZOpenGamesHub\?\.\(\)[\s\S]*?return;/,
   'games tab must not route through PZLobbyOpen / queue check-in');
-assert.match(index, /29-peakzone-lounge-home\.js\?v=20261228-games-nav-fix-02/);
+assert.match(index, /29-peakzone-lounge-home\.js\?v=20261228-main-return-avatar-fill-03/);
 console.log('PASS: games tab opens the dedicated board hub directly, reconnects only when needed, and hides the old navigation layer.');

@@ -280,6 +280,33 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
 }
 @media(prefers-reduced-motion:reduce){#pzl.pzl-call-mode.pzl-audio-call-mode #pzlVideos figure::after{animation:none!important;}}
 
+/* Final mobile composer safe-area alignment and frameless sent-video rendering. */
+#pzl .pzl-chat-row[data-message-kind="video"] .pzl-chat-bubble{
+  padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;overflow:visible!important;
+}
+#pzl .pzl-chat-row[data-message-kind="video"] .pzl-chat-video{
+  display:block!important;width:min(100%,360px)!important;max-width:100%!important;max-height:360px!important;
+  aspect-ratio:16/9!important;object-fit:contain!important;background:#050d1d!important;
+  border:0!important;border-radius:12px!important;outline:0!important;box-shadow:none!important;margin:0!important;
+}
+#pzl .pzl-chat-row[data-message-kind="video"] .pzl-chat-time{margin-top:5px!important;padding:0 4px!important;text-align:right!important;}
+@media(max-width:1024px){
+  #pzl.chat-mobile-mode #pzlPane-chat .pzl-chat-main{
+    display:flex!important;flex-direction:column!important;width:100%!important;height:100%!important;
+    min-height:0!important;max-height:100%!important;overflow:hidden!important;
+  }
+  #pzl.chat-mobile-mode #pzlPane-chat #pzlLog{
+    flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;scroll-padding-bottom:12px!important;
+  }
+  #pzl.chat-mobile-mode #pzlPane-chat #pzlForm{
+    position:relative!important;inset:auto!important;flex:0 0 auto!important;width:100%!important;
+    min-height:58px!important;margin:0!important;box-sizing:border-box!important;
+    padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))!important;
+    padding-bottom:max(8px,calc(env(safe-area-inset-bottom,0px) + 8px))!important;
+  }
+}
+
 /* ---------- Conversation list reference layout ---------- */
 #pzl .vt-chat-bottom-nav{display:none!important;}
 #pzl .vt-chat-list-header{gap:12px;min-height:104px;padding:calc(10px + env(safe-area-inset-top,0px)) 15px 13px;background:linear-gradient(110deg,#041936 0%,#062b56 68%,#041a39 100%);}
@@ -380,6 +407,16 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
  #pzl.chat-mobile-mode .vt-chat-online{font-size:10px!important;}
  #pzl.chat-mobile-mode .vt-chat-list-actions{flex:0 0 auto!important;gap:4px!important;}
  #pzl.chat-mobile-mode .vt-chat-list-actions button{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;}
+}
+/* The conversation header alone receives the top safe-area inset.
+   Keep the composer and bottom navigation exactly where they already are. */
+@media(max-width:1024px){
+ #pzl.chat-mobile-mode #pzlPane-chat .pzl-messenger.thread-open .pzl-chat-header{
+   box-sizing:border-box!important;
+   min-height:calc(61px + env(safe-area-inset-top,0px))!important;
+   padding:calc(7px + env(safe-area-inset-top,0px)) 8px 7px!important;
+   flex:0 0 auto!important;
+ }
 }
 #pzl #vtNav [data-nav="game"].sel{
  color:#ffbd42!important;background:rgba(255,189,66,.12)!important;

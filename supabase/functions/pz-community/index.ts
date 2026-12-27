@@ -180,7 +180,7 @@ async function handle(req: Request): Promise<Response> {
       };
       const ready = Object.entries(checks).filter(([key])=>key!=='migration76_lobby_video_auth').every(([,value])=>Boolean(value));
       const video_ready = !!videoAuth;
-      return respond({ok:ready,service:'pz-community',version:'2026-12-27-profile-notifications-video-global-06',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
+      return respond({ok:ready,service:'pz-community',version:'2026-12-27-profile-notifications-video-global-07-search',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
     }
 
     const auth = await authenticate(db, String(input.p_token || ''), String(input.p_owner || ''));
@@ -390,6 +390,53 @@ async function handle(req: Request): Promise<Response> {
       return respond({ ok:true, unread_count:Number(count || 0) });
     }
 
+    if (action === 'search_posts') {
+      const rawQuery = safeText(input.query || input.q, 80);
+      if (rawQuery.length < 2) return respond({ ok:true, query:rawQuery, items:[] });
+      const limit = Math.max(1, Math.min(25, Number(input.limit) || 20));
+      // Escape PostgREST LIKE wildcards so users search literal text rather than
+      // accidentally expanding a broad wildcard query. The result remains scoped
+      // to the authenticated member's court and excludes deleted posts.
+      const escapedQuery = rawQuery.replace(/[\\%_]/g, '\\$&');
+      const { data: posts, error } = await db.from('pz_community_posts')
+        .select('id,court_code,author_profile_id,category,content,media,verified_checkin,verified_checkin_at,verified_room_code,created_at,updated_at')
+        .eq('court_code', courtCode).eq('is_deleted', false)
+        .ilike('content', '%' + escapedQuery + '%')
+        .order('created_at', { ascending:false }).limit(limit);
+      if (error) throw error;
+      const postIds = (posts || []).map((p: any) => p.id);
+      const profileIds = [...new Set((posts || []).map((p: any) => p.author_profile_id))];
+      const [profileResult, statsResult] = await Promise.all([
+        profileIds.length
+          ? db.from('pz_community_profile_public').select('id,display_name,avatar_path').in('id', profileIds)
+          : Promise.resolve({ data:[], error:null }),
+        postIds.length
+          ? db.rpc('pz_community_feed_stats', { p_post_ids:postIds, p_profile_id:profile.id })
+          : Promise.resolve({ data:[], error:null }),
+      ]);
+      if (profileResult.error) throw profileResult.error;
+      if (statsResult.error) throw new Error('Không tải được thống kê kết quả tìm kiếm: ' + statsResult.error.message);
+      const profileMap = new Map((profileResult.data || []).map((p: any) => [p.id, p]));
+      const statsMap = new Map((statsResult.data || []).map((row: any) => [row.post_id, row]));
+      const items = (posts || []).map((p: any) => {
+        const author: any = profileMap.get(p.author_profile_id);
+        const stats: any = statsMap.get(p.id) || {};
+        const counts = stats.reaction_counts && typeof stats.reaction_counts === 'object' ? stats.reaction_counts : {};
+        const preview = Array.isArray(stats.comments_preview) ? stats.comments_preview.map((c: any) => ({
+          id:c.id, profile_id:c.profile_id, content:c.content, parent_comment_id:c.parent_comment_id, created_at:c.created_at,
+          author_name:c.author_name || 'Thành viên', avatar_url:publicUrl(db,c.avatar_path || null),
+        })) : [];
+        return { ...p,
+          author: author ? { id:author.id, display_name:author.display_name, avatar_url:publicUrl(db,author.avatar_path) } : null,
+          media: (Array.isArray(p.media) ? p.media : []).map((m: any) => ({ ...m, url:publicUrl(db,m.path) })),
+          reaction_count: Object.values(counts).reduce((sum: number, value: any) => sum + Number(value || 0), 0),
+          reaction_counts:counts, my_reaction:stats.my_reaction || null,
+          comment_count:Number(stats.comment_count || 0), comments_preview:preview,
+        };
+      });
+      return respond({ ok:true, query:rawQuery, items });
+    }
+
     if (action === 'bootstrap') {
       const before = String(input.before || '');
       const limit = Math.max(1, Math.min(30, Number(input.limit) || 20));
@@ -419,7 +466,7 @@ async function handle(req: Request): Promise<Response> {
         const stats: any = statsMap.get(p.id) || {};
         const counts = stats.reaction_counts && typeof stats.reaction_counts === 'object' ? stats.reaction_counts : {};
         const preview = Array.isArray(stats.comments_preview) ? stats.comments_preview.map((c: any) => ({
-          id:c.id, content:c.content, parent_comment_id:c.parent_comment_id, created_at:c.created_at,
+          id:c.id, profile_id:c.profile_id, content:c.content, parent_comment_id:c.parent_comment_id, created_at:c.created_at,
           author_name:c.author_name || 'Thành viên', avatar_url:publicUrl(db,c.avatar_path || null),
         })) : [];
         return { ...p,

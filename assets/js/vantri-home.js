@@ -196,24 +196,123 @@
       const avatarMarkup = avatarUrl
         ? `<img src="${esc(avatarUrl)}" alt="Ảnh đại diện ${esc(name)}" loading="lazy" decoding="async">`
         : `<span>${esc(initials(name))}</span>`;
-      const coverStyle = /^https:\/\//i.test(coverUrl) ? ` style="background-image:linear-gradient(180deg,#07162d11,#07162d88),url('${esc(coverUrl)}')"` : '';
+      const coverStyle = /^https:\/\//i.test(coverUrl) ? ` style="background-image:linear-gradient(180deg,#07162d11,#07162d66),url('${esc(coverUrl)}')"` : '';
       dialog.setAttribute('aria-label', `Hồ sơ ${name}`);
-      dialog.innerHTML = `
-        <header class="vt-profile-top"><button type="button" data-close aria-label="Quay lại">‹</button><b>HỒ SƠ THÀNH VIÊN</b><span></span></header>
-        <div class="vt-profile-cover"${coverStyle}><span>${coverUrl ? '' : 'VÂN TRÌ'}</span><small>${coverUrl ? '' : 'PICKLEBALL CLUB'}</small></div>
-        <div class="vt-profile-summary"><div class="vt-profile-avatar">${avatarMarkup}</div><div class="vt-profile-name"><h2>${esc(name)}</h2><span class="vt-online ${isOnline(member) || own ? 'is-online' : ''}"><i></i>${own || isOnline(member) ? 'Đang hoạt động' : 'Thành viên Vân Trì'}</span></div></div>
-        ${own ? `<div class="vt-profile-actions"><button type="button" data-profile-avatar>📷 Đổi ảnh đại diện</button><button type="button" data-profile-cover>🖼️ Đổi ảnh bìa</button></div>
-          <input type="file" accept="image/jpeg,image/png,image/webp" data-profile-avatar-file hidden>
-          <input type="file" accept="image/jpeg,image/png,image/webp" data-profile-cover-file hidden>
-          <section class="vt-profile-edit"><label for="vtProfileBio">Giới thiệu về bạn</label><textarea id="vtProfileBio" maxlength="320" data-profile-bio placeholder="Chia sẻ đôi điều về bạn, phong cách chơi hoặc sở thích…">${esc(bio)}</textarea><div class="vt-profile-edit-foot"><small>Tối đa 320 ký tự</small><button type="button" data-profile-save>LƯU THAY ĐỔI</button></div></section>`
-          : `<div class="vt-profile-actions">${memberById(memberId) ? `<button type="button" class="primary" data-msg="${esc(memberId)}">💬 Nhắn tin</button>` : '<span class="vt-profile-readonly">Hồ sơ công khai</span>'}</div>`}
-        <div class="vt-profile-facts">${slots.length ? `<div><small>KHUNG GIỜ ĐÃ ĐĂNG KÝ</small><b>${esc(slots.join(' · '))}</b></div>` : ''}<div><small>GIỚI THIỆU</small><b>${esc(bio || 'Chưa cập nhật giới thiệu.')}</b></div><div><small>THÀNH VIÊN</small><b>${own ? 'Hồ sơ của bạn' : 'Cộng đồng Vân Trì'}</b></div></div>
-        <section class="vt-profile-posts"><div class="vt-section-heading"><h3>Bài viết</h3><small>${posts.length ? `${posts.length} bài mới nhất` : 'Bài công khai đã tải'}</small></div>${postMarkup}</section>`;
+
+      if (own) {
+        const app = appState() || {};
+        const phoneDigits = String(member.phone || me?.phone || '').replace(/\D/g,'');
+        const player = asArray(app.players).find(p => String(p.lobbyMemberId || '') === memberId)
+          || (phoneDigits ? asArray(app.players).find(p => String(p.phone || '').replace(/\D/g,'') === phoneDigits) : null)
+          || null;
+        const playerId = player?.id;
+        const history = playerId ? asArray(app.logs)
+          .filter(log => log.kind === 'match' && !log.undone && !log.cancelled
+            && [...asArray(log.winIds), ...asArray(log.loseIds)].some(id => String(id) === String(playerId)))
+          .sort((a,b) => (Number(b.ts) || Date.parse(b.ts || '') || 0) - (Number(a.ts) || Date.parse(a.ts || '') || 0)) : [];
+        const wins = playerId ? history.filter(log => asArray(log.winIds).some(id => String(id) === String(playerId))).length : 0;
+        const winRate = history.length ? Math.round(wins / history.length * 100) : 0;
+        const rawDupr = player?.duprDoubles ?? player?.dupr ?? player?.duprSingles;
+        const dupr = Number.isFinite(Number(rawDupr)) && rawDupr !== null && rawDupr !== '' ? Number(rawDupr).toFixed(2) : '—';
+        const fmtDate = value => {
+          if (!value) return 'Chưa có dữ liệu ngày';
+          const date = new Date(Number(value) || value);
+          return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'}).format(date);
+        };
+        const historyMarkup = history.length ? history.slice(0,6).map(log => {
+          const won = asArray(log.winIds).some(id => String(id) === String(playerId));
+          const opponentNames = won ? asArray(log.loseNames) : asArray(log.winNames);
+          const opponent = opponentNames.length ? opponentNames.join(' & ') : 'Đối thủ';
+          return `<article class="vt-personal-history-row"><span class="vt-history-result ${won ? 'is-win' : 'is-loss'}">${won ? 'W' : 'L'}</span><span><b>${won ? 'Chiến thắng' : 'Đã tham gia trận'}</b><small>Đối thủ: ${esc(opponent)}</small></span><time>${esc(fmtDate(log.ts || log.day))}</time></article>`;
+        }).join('') : '<div class="vt-personal-empty">Chưa có lịch sử trận đấu được đồng bộ cho hồ sơ này.</div>';
+        const slotsText = slots.length ? slots.join(' · ') : 'Chưa cập nhật khung giờ chơi.';
+        const postCountLabel = posts.length ? `${posts.length} bài gần đây` : 'Chưa có bài viết';
+        dialog.classList.add('vt-personal-profile-screen');
+        dialog.innerHTML = `
+          <header class="vt-profile-top vt-personal-top">
+            <button type="button" data-profile-back-main aria-label="Quay về giao diện chính" title="Quay về giao diện chính">${iconSvg('back')}<span>Giao diện chính</span></button>
+            <b>HỒ SƠ CÁ NHÂN</b>
+            <button type="button" data-profile-settings aria-label="Cài đặt thông báo" title="Cài đặt">⚙</button>
+          </header>
+          <section class="vt-personal-hero">
+            <div class="vt-personal-cover${coverUrl ? ' has-cover' : ''}"${coverStyle}>
+              <div class="vt-personal-cover-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" loading="lazy" decoding="async"><span><b>VÂN TRÌ</b><small>PICKLEBALL CLUB</small><em>Kết nối · Giao lưu · Cùng chơi vui!</em></span></div>
+              <div class="vt-personal-cover-art" aria-hidden="true"><span>🏓</span><i>●</i></div>
+              <button type="button" class="vt-personal-cover-edit" data-profile-cover aria-label="Đổi ảnh bìa">▧</button>
+            </div>
+            <div class="vt-personal-identity">
+              <button type="button" class="vt-personal-avatar" data-profile-avatar aria-label="Đổi ảnh đại diện">${avatarMarkup}<span class="vt-avatar-camera">📷</span></button>
+              <div class="vt-personal-name"><h2>${esc(name)}</h2><small>${esc(bio || 'Thành viên Cộng đồng Vân Trì')}</small><span class="vt-online ${isOnline(member) || own ? 'is-online' : ''}"><i></i>${isOnline(member) || own ? 'Đang online' : 'Thành viên Vân Trì'}</span></div>
+            </div>
+          </section>
+          <section class="vt-personal-stats" aria-label="Thống kê thi đấu"><div><b>${history.length}</b><small>Trận đã chơi</small></div><div><b>${playerId ? wins : '—'}</b><small>Chiến thắng</small></div><div><b>${dupr}</b><small>DUPR</small></div></section>
+          <section class="vt-personal-highlights">
+            <div class="vt-personal-section-head"><b>🏆 Thành tích nổi bật</b><small>${history.length ? 'Theo lịch sử thi đấu' : 'Đang cập nhật'}</small></div>
+            <div class="vt-personal-highlight-grid"><div><span>🏓</span><b>${history.length}</b><small>Trận đã chơi</small></div><div><span>🔥</span><b>${history.length ? `${winRate}%` : '—'}</b><small>Tỷ lệ thắng</small></div><div><span>⭐</span><b>${dupr}</b><small>Điểm DUPR</small></div></div>
+          </section>
+          <section class="vt-personal-menu" aria-label="Cài đặt hồ sơ">
+            <button type="button" data-profile-edit-open><span class="vt-personal-menu-icon">👤</span><span><b>Thông tin cá nhân</b><small>Ảnh đại diện, ảnh bìa và giới thiệu</small></span><i>›</i></button>
+            <button type="button" data-profile-slots-open><span class="vt-personal-menu-icon">▦</span><span><b>Khung giờ chơi</b><small>${esc(slotsText)}</small></span><i>›</i></button>
+            <button type="button" data-profile-history-open><span class="vt-personal-menu-icon">🏆</span><span><b>Lịch sử tham gia</b><small>${history.length ? `${history.length} trận đã ghi nhận` : 'Xem các trận đã đồng bộ'}</small></span><i>›</i></button>
+            <button type="button" data-profile-notifications><span class="vt-personal-menu-icon">🔔</span><span><b>Cài đặt thông báo</b><small>Thông báo hoạt động trong cộng đồng</small></span><i>›</i></button>
+            <button type="button" data-profile-chat><span class="vt-personal-menu-icon">🎧</span><span><b>Trợ giúp & Hỗ trợ</b><small>Mở phòng chat Vân Trì</small></span><i>›</i></button>
+          </section>
+          <details class="vt-personal-editor" id="vtProfileEditPanel"><summary>Chỉnh sửa thông tin cá nhân</summary><div class="vt-profile-edit-inner"><label for="vtProfileBio">Giới thiệu về bạn</label><textarea id="vtProfileBio" maxlength="320" data-profile-bio placeholder="Chia sẻ đôi điều về bạn, phong cách chơi hoặc sở thích…">${esc(bio)}</textarea><div class="vt-profile-edit-foot"><small>Tối đa 320 ký tự</small><button type="button" data-profile-save>LƯU THAY ĐỔI</button></div></div></details>
+          <details class="vt-personal-slots" id="vtProfileSlots"><summary>Khung giờ chơi đã đăng ký</summary><p>${esc(slotsText)}</p></details>
+          <section class="vt-personal-history" id="vtProfileHistory"><div class="vt-personal-section-head"><b>🗓 Lịch sử tham gia</b><small>${history.length} trận</small></div>${historyMarkup}</section>
+          <section class="vt-profile-posts vt-personal-posts"><div class="vt-section-heading"><h3>Bài viết cộng đồng</h3><small>${esc(postCountLabel)}</small></div>${postMarkup}</section>
+          <nav class="vt-personal-bottom-nav" aria-label="Điều hướng hồ sơ">
+            <button type="button" data-profile-back-main><span>⌂</span><small>Trang chủ</small></button><button type="button" data-profile-chat><span>▣</span><small>Phòng chat</small></button><button type="button" class="is-plus" data-profile-create aria-label="Mở cộng đồng">＋</button><button type="button" data-profile-game><span>♧</span><small>Trò chơi</small></button><button type="button" class="is-active" data-profile-top><span>♙</span><small>Cá nhân</small></button>
+          </nav>
+          <input type="file" accept="image/jpeg,image/png,image/webp" data-profile-avatar-file hidden><input type="file" accept="image/jpeg,image/png,image/webp" data-profile-cover-file hidden>`;
+      } else {
+        const coverStylePublic = /^https:\/\//i.test(coverUrl) ? ` style="background-image:linear-gradient(180deg,#07162d11,#07162d88),url('${esc(coverUrl)}')"` : '';
+        dialog.innerHTML = `
+          <header class="vt-profile-top"><button type="button" data-close aria-label="Quay lại">‹</button><b>HỒ SƠ THÀNH VIÊN</b><span></span></header>
+          <div class="vt-profile-cover"${coverStylePublic}><span>${coverUrl ? '' : 'VÂN TRÌ'}</span><small>${coverUrl ? '' : 'PICKLEBALL CLUB'}</small></div>
+          <div class="vt-profile-summary"><div class="vt-profile-avatar">${avatarMarkup}</div><div class="vt-profile-name"><h2>${esc(name)}</h2><span class="vt-online ${isOnline(member) ? 'is-online' : ''}"><i></i>${isOnline(member) ? 'Đang hoạt động' : 'Thành viên Vân Trì'}</span></div></div>
+          <div class="vt-profile-actions">${memberById(memberId) ? `<button type="button" class="primary" data-msg="${esc(memberId)}">💬 Nhắn tin</button>` : '<span class="vt-profile-readonly">Hồ sơ công khai</span>'}</div>
+          <div class="vt-profile-facts"><div><small>GIỚI THIỆU</small><b>${esc(bio || 'Chưa cập nhật giới thiệu.')}</b></div><div><small>THÀNH VIÊN</small><b>Cộng đồng Vân Trì</b></div></div>
+          <section class="vt-profile-posts"><div class="vt-section-heading"><h3>Bài viết</h3><small>${posts.length ? `${posts.length} bài mới nhất` : 'Bài công khai đã tải'}</small></div>${postMarkup}</section>`;
+      }
     };
     renderProfile(mapped);
     dialog.addEventListener('click', async event => {
+      if (event.target.closest('[data-profile-back-main]')) return returnToMainInterface();
       if (event.target.closest('[data-close]')) return closeProfile();
-      if (event.target.closest('[data-msg]')) { const message = event.target.closest('[data-msg]').dataset.msg; closeProfile(); openConversation(message); return; }
+      if (event.target.closest('[data-profile-settings]') || event.target.closest('[data-profile-notifications]')) return openNotifications();
+      if (event.target.closest('[data-profile-edit-open]')) {
+        const panel = dialog.querySelector('#vtProfileEditPanel');
+        if (panel) { panel.open = true; panel.scrollIntoView({ behavior:'smooth', block:'center' }); }
+        return;
+      }
+      if (event.target.closest('[data-profile-slots-open]')) {
+        const panel = dialog.querySelector('#vtProfileSlots');
+        if (panel) { panel.open = true; panel.scrollIntoView({ behavior:'smooth', block:'center' }); }
+        return;
+      }
+      if (event.target.closest('[data-profile-history-open]')) { dialog.querySelector('#vtProfileHistory')?.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+      if (event.target.closest('[data-profile-top]')) { dialog.scrollTo({ top:0, behavior:'smooth' }); return; }
+      if (event.target.closest('[data-profile-chat]')) {
+        closeProfile();
+        if ($('pzl')) $('pzl').hidden = false;
+        $('pzlTab-chat')?.click();
+        return;
+      }
+      if (event.target.closest('[data-profile-game]')) {
+        closeProfile();
+        if ($('pzl')) $('pzl').hidden = false;
+        ($('pzlTab-boardrooms') || $('pzlTab-game'))?.click();
+        return;
+      }
+      if (event.target.closest('[data-profile-create]')) {
+        closeProfile();
+        try {
+          await window.PZOpenCommunity?.();
+          window.setTimeout(() => document.querySelector('#pzcCommunity [data-pzc-compose-open]')?.click(), 180);
+        } catch (error) { console.warn('[Vân Trì profile create]', error); }
+        return;
+      }
       if (event.target.closest('[data-profile-avatar]')) { dialog.querySelector('[data-profile-avatar-file]')?.click(); return; }
       if (event.target.closest('[data-profile-cover]')) { dialog.querySelector('[data-profile-cover-file]')?.click(); return; }
       if (event.target.closest('[data-profile-save]')) {
@@ -270,6 +369,25 @@
     $('vtProfile')?.remove();
     const main = document.querySelector('#pzl main');
     if (main) main.scrollTop = profileReturnScroll;
+  }
+  function returnToMainInterface() {
+    closeProfile();
+    const guestLive = $('gSecLive');
+    if (guestLive) {
+      // The requested destination is the original guest dashboard with its
+      // Trực tiếp / Đăng ký / Giải đấu / Hồ sơ tabs, not the lounge home.
+      if ($('pzl')) $('pzl').hidden = true;
+      window.requestAnimationFrame?.(() => {
+        if (typeof window.scrollGuestSection === 'function') window.scrollGuestSection('gSecLive');
+        else guestLive.scrollIntoView({ behavior:'smooth', block:'start' });
+      });
+      return;
+    }
+    // Owner/member fallback: return to the existing Vân Trì lounge home.
+    if ($('pzl')) $('pzl').hidden = false;
+    view = 'home'; lastMarkup = '';
+    $('pzlTab-list')?.click();
+    render();
   }
   function openConversation(id) {
     $('pzlTab-chat')?.click();

@@ -5048,9 +5048,6 @@
 #pzl header #pzlTitle{min-width:0;color:#fff!important;font-size:clamp(18px,2vw,25px)!important;font-weight:900!important;letter-spacing:-.02em;overflow-wrap:anywhere}
 #pzl header>span{display:flex!important;align-items:center;gap:8px;width:auto!important;flex:0 0 auto}
 #pzl header button{background:#183a60!important;color:#f3f8ff!important;border:1px solid #426487!important;border-radius:13px!important;min-height:42px!important;padding:9px 15px!important}
-#pzl header button.pzl-home-return{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-width:98px!important;background:linear-gradient(135deg,#194d7a,#123858)!important;border:1px solid #4d82ad!important;color:#f5faff!important;font-size:13px!important;font-weight:850!important;white-space:nowrap!important;box-shadow:0 3px 10px #020b1840!important}
-#pzl header button.pzl-home-return svg{display:block;width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#pzl header button.pzl-home-return:active{transform:translateY(1px);background:#0e3151!important}
 #pzl header button.bad{background:#d83e51!important;color:#fff!important;border:0!important}
 #pzl #pzlLobbyStatus{flex:0 0 auto;min-width:0}
 #pzl #pzlHint{
@@ -5160,7 +5157,6 @@
   #pzl>header{min-height:66px!important;padding-top:calc(8px + env(safe-area-inset-top,0px))!important;padding-bottom:8px!important}
   #pzl header #pzlTitle{font-size:18px!important;line-height:1.2}
   #pzl header button{min-height:40px!important;padding:8px 10px!important;font-size:12px!important}
-  #pzl header button.pzl-home-return{min-width:92px!important;gap:5px!important;padding:8px 9px!important;font-size:12px!important}
   #pzl #pzlHint{font-size:13px!important;padding:11px 12px!important}
   #pzl nav{gap:6px!important;padding-top:7px!important;padding-bottom:8px!important}
   #pzl nav button{min-height:48px!important;padding:7px 3px!important;font-size:11px!important;border-radius:11px!important}
@@ -5178,7 +5174,7 @@
 `;
     document.head.appendChild(css);
     const el = document.createElement('div'); el.id = 'pzl';
-    el.innerHTML = `<header class="row" style="padding-top:calc(8px + env(safe-area-inset-top,0px))"><b id="pzlTitle"></b><span><button type="button" class="pzl-home-return" data-do="home" aria-label="Về giao diện chính" title="Về giao diện chính"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7M5.5 9v11h13V9M9.5 20v-6h5v6"/></svg><span>Trang chủ</span></button></span></header>
+    el.innerHTML = `<header class="row" style="padding-top:calc(8px + env(safe-area-inset-top,0px))"><b id="pzlTitle"></b><span><button type="button" data-do="hide">Thu nhỏ</button></span></header>
 <div id="pzlLobbyStatus"><p id="pzlHint">Đang khôi phục trạng thái sảnh chờ…</p><button type="button" id="pzlStart" data-do="start" class="start">🎾 BẮT ĐẦU XÉ VÉ</button><div id="pzlInvite"></div><div id="pzlConnectionStatus" hidden role="status" aria-live="polite" style="margin-top:8px;padding:10px 12px;border:1px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700"><span data-connection-message></span><button type="button" data-do="retry" style="margin-left:8px;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 10px">Thử kết nối lại</button></div></div>
 <nav>${[['list', '🎟️ Điểm danh'], ['boardrooms', '♟ Phòng cờ'], ['chat', '💬 Chat'], ['call', '📹 Mic/Video']].map(([k, l]) => `<button type="button" id="pzlTab-${k}" data-tab="${k}">${l}</button>`).join('')}</nav>
 <main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần để vào sảnh chờ. Nếu cần thay đổi giờ chơi, chọn “Sửa khung giờ của tôi” bên dưới.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>
@@ -5357,10 +5353,7 @@
         else editMyTimeSlots();
       }
       else if (d.ownerView) { ownerView = d.ownerView; renderOwner(); }
-      // Home navigation only: hide the Sảnh Trà Đá overlay and reveal the
-      // underlying main app. Do NOT pause matchmaking, release the room seat,
-      // clear the guest session, or stop the lobby/realtime heartbeat.
-      else if (d.do === 'home' || d.do === 'hide') { el.hidden = true; syncChatFabVisibility(); }
+      else if (d.do === 'hide') el.hidden = true;
       else if (d.do === 'leave') leave();
       else if (d.do === 'start') setReady(!me.ready);
       else if (d.callLobby !== undefined) show('list');

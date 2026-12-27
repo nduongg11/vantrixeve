@@ -39,7 +39,7 @@
     }
     return data;
   }
-  const state = { open:false, profile:null, profiles:new Map(), posts:[], nextBefore:null, hasMore:false, busy:false, filter:'all', channel:null, profileChannel:null, newItems:0, commentsOpen:new Set(), reactionOpen:new Set(), replyingTo:null, stickers:[], lastLoadedAt:0, cacheKey:'', searchQuery:'', searchResults:[], searchBusy:false, searchError:'', searchTimer:0, searchSequence:0 };
+  const state = { open:false, profile:null, profiles:new Map(), posts:[], nextBefore:null, hasMore:false, busy:false, filter:'all', channel:null, profileChannel:null, newItems:0, commentsOpen:new Set(), reactionOpen:new Set(), replyingTo:null, stickers:[], lastLoadedAt:0, cacheKey:'', searchQuery:'', searchResults:[], searchBusy:false, searchError:'', searchTimer:0, searchSequence:0, searchOpen:false, composeOpen:false };
   const REACTIONS = [{id:'love',emoji:'❤️',label:'Thả tim'},{id:'haha',emoji:'😂',label:'Haha'},{id:'sad',emoji:'😢',label:'Buồn'},{id:'angry',emoji:'😡',label:'Phẫn nộ'}];
   const stickerById = id => state.stickers.find(x => x.id === id && String(x.file || '').startsWith('/assets/stickers/')) || null;
   const stickerPickerHtml = postId => state.stickers.slice(0,48).map(x=>`<button type="button" data-pzc-sticker="${esc(x.id)}" data-pzc-sticker-post="${esc(postId)}" title="${esc(x.label||'Nhãn dán')}"><img src="${esc(x.file)}" alt="${esc(x.label||'Nhãn dán')}" loading="lazy"></button>`).join('');
@@ -86,11 +86,23 @@
     if (Number.isNaN(date.getTime())) return '';
     return new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(date);
   };
+  const ageLabel = value => {
+    const time = new Date(value).getTime();
+    if (!Number.isFinite(time)) return '';
+    const minutes = Math.max(0, Math.floor((Date.now() - time) / 60000));
+    if (minutes < 1) return 'Vừa xong';
+    if (minutes < 60) return `${minutes} phút trước`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} giờ trước`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days} ngày trước`;
+    return timeLabel(value);
+  };
   function ensureStyles() {
     if (document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style'); style.id = STYLE_ID;
     style.textContent = `
-      #${ROOT_ID}{position:fixed;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);z-index:10080;background:#07111feF;display:none;align-items:center;justify-content:center;padding:12px;color:#eaf2fb;overscroll-behavior:contain}
+      #${ROOT_ID}{position:fixed;inset:0;z-index:10080;background:#07111feF;display:none;align-items:center;justify-content:center;padding:12px;color:#eaf2fb;overscroll-behavior:contain}
       #${ROOT_ID}.open{display:flex}#${ROOT_ID} *{box-sizing:border-box}
       #${ROOT_ID} .pzc-shell{width:min(100%,820px);height:min(94vh,940px);height:min(94svh,940px);max-height:100%;display:flex;flex-direction:column;overflow:hidden;background:#101e32;border:1px solid #34465e;border-radius:20px;box-shadow:0 24px 80px #0009;transform:none;zoom:1}
       #${ROOT_ID} .pzc-top{display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(120deg,#102747,#183b60);border-bottom:1px solid #34465e;flex:0 0 auto}
@@ -164,6 +176,107 @@
       #${ROOT_ID} .pzc-filter button.active{background:#1769a8;color:#fff;border-color:#55adf0}
       #${ROOT_ID} .pzc-empty{border-color:#355a7d;color:#b5cae0}
       @media(max-width:560px){#${ROOT_ID} .pzc-search-row{gap:6px}#${ROOT_ID} .pzc-search-row input{font-size:16px!important}#${ROOT_ID} .pzc-compose-row{align-items:stretch}#${ROOT_ID} .pzc-primary{min-height:42px}}
+      /* App-like Vân Trì community feed, aligned with the supplied mobile concept. */
+      #${ROOT_ID}{padding:0;background:rgba(2,10,25,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+      #${ROOT_ID} .pzc-shell{width:min(100%,560px);height:min(96svh,980px);max-height:100%;border:1px solid #315d8a;border-radius:25px;background:#061a38;box-shadow:0 28px 90px #000b;position:relative}
+      #${ROOT_ID} .pzc-top{min-height:84px;gap:10px;padding:12px 15px 11px;background:linear-gradient(115deg,#071b3c 0%,#0b2a58 100%);border-bottom:1px solid #1d4775}
+      #${ROOT_ID} .pzc-back{width:30px;height:42px;flex:0 0 30px;border:0;background:transparent;color:#eaf4ff;font-size:32px;line-height:1;padding:0}
+      #${ROOT_ID} .pzc-brand-mark{width:66px;height:60px;flex:0 0 66px;display:grid;place-items:center;overflow:hidden}
+      #${ROOT_ID} .pzc-brand-mark img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 5px #00112e)}
+      #${ROOT_ID} .pzc-top-copy{flex:1;min-width:0}
+      #${ROOT_ID} .pzc-top h2{font-size:clamp(16px,4vw,20px);letter-spacing:-.025em;color:#f5f9ff;line-height:1.2;white-space:nowrap}
+      #${ROOT_ID} .pzc-top small{font-size:11px;color:#c1d8f4;margin-top:4px;white-space:nowrap}
+      #${ROOT_ID} .pzc-top-actions{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+      #${ROOT_ID} .pzc-top-action{position:relative;width:39px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#f0f7ff;font-size:24px;padding:0}
+      #${ROOT_ID} .pzc-top-action svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+      #${ROOT_ID} .pzc-top-avatar{width:42px;height:42px;padding:2px;border:2px solid #8fcaff;border-radius:50%;background:#173e70;overflow:hidden}
+      #${ROOT_ID} .pzc-top-avatar img,#${ROOT_ID} .pzc-top-avatar .pzc-avatar-fallback{width:100%!important;height:100%!important;object-fit:cover;border-radius:50%}
+      #${ROOT_ID} .pzc-body{padding:0 12px 12px;background:linear-gradient(180deg,#061a38 0%,#04152f 100%);scrollbar-width:thin;scrollbar-color:#315985 transparent}
+      #${ROOT_ID} #pzcContent{max-width:100%;margin:0 auto;padding-bottom:6px}
+      #${ROOT_ID} .pzc-filter{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:13px 0 12px;margin:0 -1px;scrollbar-width:none;scroll-snap-type:x proximity}
+      #${ROOT_ID} .pzc-filter::-webkit-scrollbar{display:none}
+      #${ROOT_ID} .pzc-filter button{flex:0 0 auto;min-height:43px;padding:0 17px;border:1px solid #1e4775;border-radius:999px;background:#102b53;color:#edf5ff;font-size:13px;font-weight:850;scroll-snap-align:start}
+      #${ROOT_ID} .pzc-filter button.active{background:linear-gradient(135deg,#0785f7,#0864df);border-color:#168cf7;color:#fff;box-shadow:0 5px 16px #006be955}
+      #${ROOT_ID} .pzc-compose{display:block;padding:0;margin:0 0 13px;border:0;border-radius:0;background:transparent}
+      #${ROOT_ID} .pzc-compose-collapsed{display:flex;align-items:center;gap:10px;min-height:66px}
+      #${ROOT_ID} .pzc-compose-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;overflow:hidden;border:2px solid #4e9de5;background:#12355f}
+      #${ROOT_ID} .pzc-compose-avatar img,#${ROOT_ID} .pzc-compose-avatar .pzc-avatar-fallback{width:100%!important;height:100%!important;object-fit:cover;border-radius:50%}
+      #${ROOT_ID} .pzc-compose-open{min-width:0;flex:1;height:58px;text-align:left;padding:0 18px;border:1px solid #315d8e;border-radius:999px;background:#102f5c;color:#d8e8fa;font-size:15px;font-weight:600}
+      #${ROOT_ID} .pzc-camera-button{width:58px;height:58px;flex:0 0 58px;border:1px solid #2e5c91;border-radius:50%;background:#102f5b;color:#f1f7ff;font-size:25px;display:grid;place-items:center;padding:0}
+      #${ROOT_ID} .pzc-camera-button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      #${ROOT_ID} .pzc-compose-expanded{display:grid;gap:10px;padding:12px;border:1px solid #2a507e;border-radius:17px;background:#0d2850;margin-top:8px}
+      #${ROOT_ID} .pzc-compose-expanded[hidden],#${ROOT_ID} .pzc-search-row[hidden]{display:none!important}
+      #${ROOT_ID} .pzc-compose-expanded textarea{min-height:88px;background:#081e3d;border-color:#335b87;color:#f5f9ff;border-radius:13px;padding:12px}
+      #${ROOT_ID} .pzc-compose-expanded textarea::placeholder{color:#9cb9d9}
+      #${ROOT_ID} .pzc-compose-row{gap:8px;align-items:center}
+      #${ROOT_ID} .pzc-compose-row select{flex:1 1 125px;min-width:0;height:42px;min-height:42px;padding:8px 10px;background:#081e3d;border-color:#335b87;border-radius:11px;color:#eaf4ff;font-size:13px!important}
+      #${ROOT_ID} .pzc-file-label{min-height:42px;padding:8px 11px;background:#163c6b;border:1px solid #37679b;border-radius:11px;color:#d9ecff;font-size:12px}
+      #${ROOT_ID} .pzc-compose-row [data-pzc-file-note]{flex:1 1 100%;font-size:10px!important;color:#95b5d8!important}
+      #${ROOT_ID} .pzc-compose-close{border:1px solid #345981;border-radius:11px;background:#17385f;color:#e3f1ff;padding:9px 12px;font-weight:800}
+      #${ROOT_ID} .pzc-primary{min-height:42px;padding:9px 18px;border-radius:11px;background:linear-gradient(110deg,#f28a09,#ffad1f)!important;color:#fff!important;font-size:12px;font-weight:950}
+      #${ROOT_ID} .pzc-search-row{margin:0 0 9px;border-radius:13px;background:#0b2549;border-color:#244c79}
+      #${ROOT_ID} .pzc-search-row input{font-size:14px!important}
+      #${ROOT_ID} .pzc-search-status{margin:0 4px 6px;color:#91b2d7;font-size:10px;min-height:0}
+      #${ROOT_ID} .pzc-post{padding:13px 13px 10px;margin:0 0 11px;border:1px solid #1f4774!important;border-radius:18px;background:linear-gradient(145deg,#0b2850,#071d3b)!important;color:#e9f3ff!important;box-shadow:0 7px 18px #00112d65!important}
+      #${ROOT_ID} .pzc-post-head{gap:10px;position:relative;align-items:center}
+      #${ROOT_ID} .pzc-post-head>.pzc-avatar-fallback,#${ROOT_ID} .pzc-post-head>img{width:54px!important;height:54px!important;border:2px solid #4d94d8;box-shadow:0 2px 10px #0005}
+      #${ROOT_ID} .pzc-post-author b{font-size:15px;color:#f5f9ff!important;font-weight:850;line-height:1.25}
+      #${ROOT_ID} .pzc-post-author small{font-size:11px;color:#a7c1df!important;margin-top:4px}
+      #${ROOT_ID} .pzc-post p{font-size:15px;line-height:1.55;color:#ecf4ff!important;margin:10px 0 11px;white-space:pre-wrap;overflow-wrap:anywhere}
+      #${ROOT_ID} .pzc-post .pzc-verified-inline{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:4px;border-radius:50%;background:#087df0;color:#fff;font-size:11px;vertical-align:middle}
+      #${ROOT_ID} .pzc-post-menu{position:relative;margin-left:auto;align-self:flex-start}
+      #${ROOT_ID} .pzc-post-menu>button{width:30px;height:34px;padding:0;border:0;background:transparent;color:#d6e7fa;font-size:22px;line-height:1}
+      #${ROOT_ID} .pzc-post-menu-panel{position:absolute;right:0;top:32px;z-index:8;display:grid;min-width:112px;padding:5px;border:1px solid #345b84;border-radius:12px;background:#0b2343;box-shadow:0 12px 30px #0008}
+      #${ROOT_ID} .pzc-post-menu-panel[hidden]{display:none}
+      #${ROOT_ID} .pzc-post-menu-panel button{padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#e7f1ff;text-align:left;font-size:12px}
+      #${ROOT_ID} .pzc-post-menu-panel button:hover{background:#183c67}
+      #${ROOT_ID} .pzc-media{margin:10px 0 5px;border-radius:14px;border:1px solid #254f7a;background:#06172e;overflow:hidden}
+      #${ROOT_ID} .pzc-media img,#${ROOT_ID} .pzc-media video{width:100%;max-height:420px;object-fit:cover;background:#06172e}
+      #${ROOT_ID} .pzc-media.multi{grid-template-columns:repeat(2,minmax(0,1fr))}
+      #${ROOT_ID} .pzc-media.multi img{height:170px}
+      #${ROOT_ID} .pzc-post-actions{position:relative;display:flex;align-items:center;justify-content:space-between;gap:7px;padding:9px 0 1px;margin-top:8px;border-top:1px solid #21456e!important}
+      #${ROOT_ID} .pzc-post-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:5px 8px;border:0;border-radius:9px;background:transparent;color:#d2e5fb!important;font-size:13px;font-weight:700}
+      #${ROOT_ID} .pzc-post-actions button .pzc-action-emoji{font-size:20px;letter-spacing:0;padding-right:5px}
+      #${ROOT_ID} .pzc-post-actions .pzc-action-icon{width:21px;height:21px;flex:0 0 21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+      #${ROOT_ID} .pzc-post-actions button.liked{color:#63b9ff!important}
+      #${ROOT_ID} .pzc-post-actions .pzc-reaction-picker{position:absolute;left:0;bottom:calc(100% + 6px);z-index:9;padding:7px;border:1px solid #345b84;background:#0e2b50;border-radius:999px;box-shadow:0 8px 24px #0008}
+      #${ROOT_ID} .pzc-post-actions .pzc-reaction-picker button{width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:#193e68;font-size:22px}
+      #${ROOT_ID} .pzc-comments{margin-top:8px;padding-top:8px;border-top:1px solid #21456e!important}
+      #${ROOT_ID} .pzc-comment{color:#d8e8fa!important}
+      #${ROOT_ID} .pzc-comment-form{gap:7px}
+      #${ROOT_ID} .pzc-comment-form input{min-width:0;flex:1;border:1px solid #355d86!important;border-radius:999px;background:#071a35!important;color:#f1f7ff!important}
+      #${ROOT_ID} .pzc-comment-form button{border-radius:999px;background:#0876d9!important}
+      #${ROOT_ID} .pzc-comment-tools{margin-top:8px}
+      #${ROOT_ID} .pzc-sticker-toggle{background:#173b63!important;color:#e4f2ff!important;border-color:#345c84!important}
+      #${ROOT_ID} .pzc-bottom-nav{display:grid;grid-template-columns:1fr 1fr 1.15fr 1fr 1fr;align-items:center;gap:2px;flex:0 0 auto;min-height:74px;padding:7px 10px calc(7px + env(safe-area-inset-bottom,0px));border-top:1px solid #1b426d;background:linear-gradient(180deg,#0a2850,#061b3b);box-shadow:0 -8px 22px #00112f55}
+      #${ROOT_ID} .pzc-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:52px;padding:3px 1px;border:0;border-radius:11px;background:transparent;color:#d1e3f8;font-size:10px;font-weight:700;white-space:nowrap}
+      #${ROOT_ID} .pzc-bottom-nav button .pzc-nav-icon{font-size:22px;line-height:1.1;display:grid;place-items:center}
+      #${ROOT_ID} .pzc-bottom-nav .pzc-nav-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      #${ROOT_ID} .pzc-bottom-nav button.active{color:#ffbf24}
+      #${ROOT_ID} .pzc-bottom-nav button.pzc-nav-plus{width:60px;height:60px;min-height:60px;justify-self:center;border-radius:50%;background:linear-gradient(145deg,#ffb62c,#ee7b08);color:#fff;box-shadow:0 5px 15px #f08b1570;font-size:29px;font-weight:500}
+      #${ROOT_ID} .pzc-bottom-nav button.pzc-nav-plus .pzc-nav-icon{font-size:32px}
+      #${ROOT_ID} .pzc-empty{color:#bad0e8;border-color:#345b84;background:#0a2343}
+      #${ROOT_ID} .pzc-more{background:#12345c;border-color:#345b84;color:#e4f2ff}
+      #${ROOT_ID} .pzc-error{background:#47212c;color:#ffd6dd}
+      @media(max-width:560px){
+        #${ROOT_ID} .pzc-shell{width:100%;height:100%;max-height:100%;border:0;border-radius:0}
+        #${ROOT_ID} .pzc-top{min-height:82px;padding:calc(9px + env(safe-area-inset-top,0px)) 10px 9px;gap:6px}
+        #${ROOT_ID} .pzc-back{width:27px;flex-basis:27px}
+        #${ROOT_ID} .pzc-brand-mark{width:62px;height:58px;flex-basis:62px}
+        #${ROOT_ID} .pzc-top-actions{gap:4px}
+        #${ROOT_ID} .pzc-top-action{width:34px;height:40px}
+        #${ROOT_ID} .pzc-top-avatar{width:39px;height:39px}
+        #${ROOT_ID} .pzc-body{padding:0 10px 10px}
+        #${ROOT_ID} .pzc-filter{padding-top:12px;padding-bottom:11px}
+        #${ROOT_ID} .pzc-filter button{min-height:42px;padding:0 15px}
+        #${ROOT_ID} .pzc-post{padding:12px 11px 9px;border-radius:17px}
+        #${ROOT_ID} .pzc-post-head>.pzc-avatar-fallback,#${ROOT_ID} .pzc-post-head>img{width:52px!important;height:52px!important}
+        #${ROOT_ID} .pzc-media img,#${ROOT_ID} .pzc-media video{max-height:360px}
+        #${ROOT_ID} .pzc-media.multi img{height:145px}
+        #${ROOT_ID} .pzc-post-actions button{font-size:12px;padding-inline:5px}
+        #${ROOT_ID} .pzc-bottom-nav{min-height:70px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+      }
+      @media(min-width:561px){#${ROOT_ID} .pzc-bottom-nav{border-radius:0 0 24px 24px}}
     `;
     document.head.appendChild(style);
   }
@@ -171,7 +284,7 @@
     let root = document.getElementById(ROOT_ID);
     if (root) return root;
     root = document.createElement('div'); root.id = ROOT_ID; root.setAttribute('role','dialog'); root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','Cộng đồng Vân Trì');
-    root.innerHTML = `<section class="pzc-shell"><header class="pzc-top"><div class="pzc-top-copy"><h2>🏆 CỘNG ĐỒNG VÂN TRÌ</h2><small>Cộng đồng dùng chung cho Sảnh chờ và Trà đá Vân Trì</small></div><button class="pzc-icon-btn" type="button" data-pzc-close aria-label="Đóng">✕</button></header><div class="pzc-body"><div id="pzcContent"></div></div></section>`;
+    root.innerHTML = `<section class="pzc-shell"><header class="pzc-top"><button class="pzc-back" type="button" data-pzc-close aria-label="Quay lại">‹</button><div class="pzc-brand-mark"><img src="/assets/icons/peakzone-v3-transparent-192.png?v=20261227-community-feed-01" alt="Vân Trì Pickleball Club"></div><div class="pzc-top-copy"><h2>Cộng đồng Vân Trì</h2><small>Kết nối · Chia sẻ · Cùng phát triển</small></div><div class="pzc-top-actions"><button class="pzc-top-action" type="button" data-pzc-search-toggle aria-label="Tìm kiếm bài viết"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg></button><button class="pzc-top-action" type="button" data-pzc-notifications aria-label="Thông báo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg></button><button class="pzc-top-avatar" type="button" data-pzc-avatar aria-label="Đổi ảnh đại diện"></button><input id="pzcAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div></header><div class="pzc-body"><div id="pzcContent"></div></div><nav class="pzc-bottom-nav" aria-label="Điều hướng cộng đồng"><button type="button" class="active" data-pzc-nav="home"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg></span><span>Trang chủ</span></button><button type="button" data-pzc-nav="chat"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5A2.5 2.5 0 0 1 4 13z"></path><path d="M8 8h8M8 11h5"></path></svg></span><span>Phòng chat</span></button><button type="button" class="pzc-nav-plus" data-pzc-nav="compose" aria-label="Tạo bài viết"><span class="pzc-nav-icon">＋</span></button><button type="button" data-pzc-nav="game"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a4 4 0 0 1 3.8 5.2l-1.1 3.7a2 2 0 0 1-3.2 1l-2.1-1.7h-4.8l-2.1 1.7a2 2 0 0 1-3.2-1l-1.1-3.7A4 4 0 0 1 7 8z"></path><path d="M8 11v4M6 13h4M16.5 12.2h.01M18 14h.01"></path></svg></span><span>Trò chơi</span></button><button type="button" data-pzc-nav="profile"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"></circle><path d="M4.5 21v-1.8A5.2 5.2 0 0 1 9.7 14h4.6a5.2 5.2 0 0 1 5.2 5.2V21z"></path></svg></span><span>Cá nhân</span></button></nav></section>`;
     root.addEventListener('click', onRootClick);
     root.addEventListener('input', onRootInput);
     root.addEventListener('submit', onRootSubmit);
@@ -203,17 +316,22 @@
   }
   function render() {
     const box = document.getElementById('pzcContent'); if (!box) return;
-    const filters = [['all','Tất cả'],['checkin','Check-in'],['achievement','Thành tích'],['gathering','Giao lưu'],['moment','Khoảnh khắc']];
+    const filters = [['all','Tất cả'],['achievement','Tin tức'],['moment','Chia sẻ'],['gathering','Hỏi đáp'],['checkin','Khác']];
     const searching = state.searchQuery.trim().length >= 2;
     const filtered = currentFeedRows();
     const status = state.searchBusy ? 'Đang tìm bài viết…' : state.searchError ? state.searchError : searching ? `${state.searchResults.length} kết quả tìm được` : (state.searchQuery.trim() ? 'Nhập ít nhất 2 ký tự để tìm.' : 'Tìm trong các bài viết của cộng đồng Vân Trì');
     const empty = searching ? 'Không tìm thấy bài viết phù hợp.' : 'Chưa có bài viết. Hãy là người đầu tiên chia sẻ khoảnh khắc tại Vân Trì! 🎾';
+    const avatarHtml = avatar(state.profile?.avatar_url,state.profile?.display_name,'44px');
+    const topAvatar = document.querySelector('#'+ROOT_ID+' .pzc-top-avatar');
+    if (topAvatar) topAvatar.innerHTML = avatarHtml;
     box.innerHTML = `
-      <div class="pzc-profile-bar">${avatar(state.profile?.avatar_url,state.profile?.display_name,'48px')}<div class="pzc-profile-meta"><b>${esc(state.profile?.display_name || 'Người chơi Vân Trì')}</b><small>Ảnh đại diện dùng chung trong chat, cuộc gọi và Cộng đồng.</small></div><button class="pzc-icon-btn" type="button" data-pzc-avatar>Đổi avatar</button><input id="pzcAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
-      <form class="pzc-compose" data-pzc-compose><textarea name="content" maxlength="2200" placeholder="Hôm nay bạn có khoảnh khắc nào muốn chia sẻ?" aria-label="Nội dung bài đăng" inputmode="text" autocomplete="off"></textarea><div class="pzc-compose-row"><select name="category" aria-label="Loại bài viết"><option value="moment">Khoảnh khắc</option><option value="checkin">Check-in tại sân</option><option value="achievement">Thành tích</option><option value="gathering">Giao lưu</option></select><label class="pzc-file-label">📷 Ảnh / 🎬 Video<input name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple hidden></label><span data-pzc-file-note style="font-size:10px;color:#a9bed3">Tối đa 10 ảnh hoặc 1 video (60 giây)</span><button class="pzc-primary" type="submit">ĐĂNG BÀI</button></div></form>
-      <div class="pzc-search-row"><span aria-hidden="true">⌕</span><input type="search" data-pzc-search maxlength="80" value="${esc(state.searchQuery)}" placeholder="Tìm kiếm bài viết trong cộng đồng…" aria-label="Tìm kiếm bài viết"><button type="button" data-pzc-search-clear aria-label="Xóa tìm kiếm" ${state.searchQuery ? '' : 'hidden'}>×</button></div>
-      <div class="pzc-search-status" id="pzcSearchStatus" role="status" aria-live="polite">${esc(status)}</div>
-      <div class="pzc-filter">${filters.map(([id,label])=>`<button type="button" data-pzc-filter="${id}" class="${state.filter===id?'active':''}">${label}</button>`).join('')}</div>
+      <div class="pzc-filter" role="tablist" aria-label="Chủ đề cộng đồng">${filters.map(([id,label])=>`<button type="button" role="tab" aria-selected="${state.filter===id?'true':'false'}" data-pzc-filter="${id}" class="${state.filter===id?'active':''}">${label}</button>`).join('')}</div>
+      <form class="pzc-compose" data-pzc-compose>
+        <div class="pzc-compose-collapsed"><span class="pzc-compose-avatar">${avatar(state.profile?.avatar_url,state.profile?.display_name,'44px')}</span><button class="pzc-compose-open" type="button" data-pzc-compose-open>Chia sẻ điều gì đó...</button><label class="pzc-camera-button" data-pzc-camera aria-label="Chọn ảnh hoặc video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.4-2h7.2l1.4 2h3A2 2 0 0 1 22 9.5v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"></path><circle cx="12" cy="14" r="4"></circle></svg><input name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple hidden></label></div>
+        <div class="pzc-compose-expanded" ${state.composeOpen?'':'hidden'}><textarea name="content" maxlength="2200" placeholder="Hôm nay bạn có khoảnh khắc nào muốn chia sẻ?" aria-label="Nội dung bài đăng" inputmode="text" autocomplete="off"></textarea><div class="pzc-compose-row"><select name="category" aria-label="Loại bài viết"><option value="moment">Khoảnh khắc</option><option value="checkin">Check-in tại sân</option><option value="achievement">Thành tích</option><option value="gathering">Giao lưu</option></select><button class="pzc-file-label" type="button" data-pzc-media-pick>📷 Chọn ảnh / video</button><span data-pzc-file-note>Tối đa 10 ảnh hoặc 1 video (60 giây)</span><button class="pzc-compose-close" type="button" data-pzc-compose-close>Thu gọn</button><button class="pzc-primary" type="submit">ĐĂNG BÀI</button></div></div>
+      </form>
+      <div class="pzc-search-row" ${state.searchOpen?'':'hidden'}><span aria-hidden="true">⌕</span><input type="search" data-pzc-search maxlength="80" value="${esc(state.searchQuery)}" placeholder="Tìm kiếm bài viết trong cộng đồng…" aria-label="Tìm kiếm bài viết"><button type="button" data-pzc-search-clear aria-label="Xóa tìm kiếm" ${state.searchQuery ? '' : 'hidden'}>×</button></div>
+      <div class="pzc-search-status" id="pzcSearchStatus" role="status" aria-live="polite" ${state.searchOpen?'':'hidden'}>${esc(status)}</div>
       <div id="pzcNewBanner"></div>
       <div id="pzcPosts">${filtered.map(renderPost).join('') || `<div class="pzc-empty">${esc(empty)}</div>`}</div>
       ${!searching && state.hasMore?'<button type="button" class="pzc-more" data-pzc-more>TẢI THÊM BÀI CŨ</button>':''}
@@ -268,17 +386,17 @@
   function renderPost(p) {
     const author = p.author || {};
     const cat = ({checkin:'📍 Check-in',achievement:'🏆 Thành tích',gathering:'🤝 Giao lưu',moment:'✨ Khoảnh khắc'})[p.category] || '✨ Khoảnh khắc';
-    const verified = p.verified_checkin ? '<div><span class="pzc-verified">✓ ĐÃ CHECK-IN TẠI VÂN TRÌ</span></div>' : '';
-    // Chỉ hiển thị tối đa 2 bình luận xem trước; mở nút Bình luận mới tải/xem toàn bộ.
+    const verified = p.verified_checkin ? '<span class="pzc-verified-inline" title="Đã check-in">✓</span>' : '';
     const commentRows = (state.commentsOpen.has(p.id) ? (p.comments_all || p.comments_preview || []) : (p.comments_preview || [])).slice(state.commentsOpen.has(p.id) ? 0 : -2);
-    const preview = commentRows.map(c=>`<div class="pzc-comment" style="display:flex;align-items:flex-start;gap:7px;${c.parent_comment_id?'margin-left:30px':''}">${avatar(c.avatar_url,c.author_name,'28px')} <span style="flex:1"><b data-vt-author="${esc(c.profile_id || '')}">${esc(c.author_name)}:</b> ${commentContentHtml(c.content)} <button type="button" data-pzc-reply="${esc(p.id)}" data-pzc-parent="${esc(c.id)}" data-pzc-author="${esc(c.author_name)}" style="border:0;background:transparent;color:#2563eb;font-size:12px;padding:3px">Trả lời</button></span></div>`).join('');
+    const preview = commentRows.map(c=>`<div class="pzc-comment" style="display:flex;align-items:flex-start;gap:7px;${c.parent_comment_id?'margin-left:30px':''}">${avatar(c.avatar_url,c.author_name,'28px')} <span style="flex:1"><b data-vt-author="${esc(c.profile_id || '')}">${esc(c.author_name)}:</b> ${commentContentHtml(c.content)} <button type="button" data-pzc-reply="${esc(p.id)}" data-pzc-parent="${esc(c.id)}" data-pzc-author="${esc(c.author_name)}" style="border:0;background:transparent;color:#75bdff;font-size:12px;padding:3px">Trả lời</button></span></div>`).join('');
     const media = mediaHtml(p.media);
     const mine = p.author_profile_id === state.profile?.id;
     const reactionTotal = Object.values(p.reaction_counts || {}).reduce((sum, value) => sum + Number(value || 0), 0);
     const selectedReaction = REACTIONS.find(r => r.id === p.my_reaction || (r.id === 'love' && p.my_reaction === 'like'));
     const reactionOpen = state.reactionOpen.has(p.id);
     const reactionButtons = REACTIONS.map(r=>`<button type="button" data-pzc-react="${esc(p.id)}" data-pzc-reaction="${r.id}" class="${selectedReaction?.id===r.id?'active':''}" aria-label="${r.label}" aria-pressed="${selectedReaction?.id===r.id?'true':'false'}">${r.emoji}</button>`).join('');
-    return `<article class="pzc-post" data-pzc-post="${esc(p.id)}"><div class="pzc-post-head">${avatar(author.avatar_url,author.display_name,'40px')}<div class="pzc-post-author"><b>${esc(author.display_name || 'Thành viên')}</b><small>${cat} · ${timeLabel(p.created_at)}</small></div>${mine?'<span style="display:flex;gap:8px"><button type="button" data-pzc-edit="'+esc(p.id)+'" style="border:0;background:transparent;color:#2563eb;font-size:12px">Sửa</button><button type="button" data-pzc-delete="'+esc(p.id)+'" style="border:0;background:transparent;color:#64748b;font-size:12px">Xóa</button></span>':'<button type="button" data-pzc-report="'+esc(p.id)+'" style="border:0;background:transparent;color:#64748b;font-size:12px">Báo cáo</button>'}</div>${verified}<p>${esc(p.content)}</p>${media}<div class="pzc-post-actions"><button type="button" data-pzc-comments="${esc(p.id)}">${state.commentsOpen.has(p.id)?'Thu gọn bình luận':'💬 Bình luận · Xem tất cả'} (${Number(p.comment_count)||0})</button><button type="button" data-pzc-share="${esc(p.id)}">↗ Chia sẻ</button>${p.category==='checkin'&&!p.verified_checkin?'<span style="margin-left:auto;color:#64748b;font-size:11px">Chia sẻ tự do · Chưa xác thực</span>':''}</div><div class="pzc-reactions"><button type="button" class="pzc-reaction-trigger ${selectedReaction?'active':''}" data-pzc-reaction-toggle="${esc(p.id)}" aria-expanded="${reactionOpen?'true':'false'}">${selectedReaction?.emoji || '😊'} Cảm xúc · ${reactionTotal}</button><div class="pzc-reaction-picker" data-pzc-reaction-picker="${esc(p.id)}" ${reactionOpen?'':'hidden'}>${reactionButtons}</div></div><div class="pzc-comments" data-pzc-comment-area="${esc(p.id)}"><div>${preview}</div><form class="pzc-comment-form" data-pzc-comment-form="${esc(p.id)}"><input type="hidden" name="parent_comment_id" value="${state.replyingTo?.postId===p.id?esc(state.replyingTo.commentId):''}"><input name="content" maxlength="1200" placeholder="${state.replyingTo?.postId===p.id?'Trả lời '+esc(state.replyingTo.authorName):'Viết bình luận…'}" required><button type="submit" style="border:0;background:#0b78c4;color:#fff;border-radius:999px;padding:0 15px;font-size:13px;font-weight:900">GỬI</button></form><div class="pzc-comment-tools"><button type="button" class="pzc-sticker-toggle" data-pzc-sticker-toggle="${esc(p.id)}">😊 Gửi nhãn dán</button><div class="pzc-sticker-picker" data-pzc-sticker-picker="${esc(p.id)}" hidden>${stickerPickerHtml(p.id)}</div></div></div></article>`;
+    const authorName = esc(author.display_name || 'Thành viên');
+    return `<article class="pzc-post" data-pzc-post="${esc(p.id)}"><div class="pzc-post-head">${avatar(author.avatar_url,author.display_name,'54px')}<div class="pzc-post-author"><b>${authorName}${verified}</b><small>${ageLabel(p.created_at)} · ${cat}</small></div><div class="pzc-post-menu"><button type="button" data-pzc-post-menu="${esc(p.id)}" aria-label="Tùy chọn bài viết">⋮</button><div class="pzc-post-menu-panel" data-pzc-post-menu-panel="${esc(p.id)}" hidden>${mine?`<button type="button" data-pzc-edit="${esc(p.id)}">Chỉnh sửa</button><button type="button" data-pzc-delete="${esc(p.id)}">Xóa bài</button>`:`<button type="button" data-pzc-report="${esc(p.id)}">Báo cáo</button>`}</div></div></div><p>${esc(p.content)}</p>${media}<div class="pzc-post-actions"><button type="button" class="pzc-reaction-trigger ${selectedReaction?'liked':''}" data-pzc-reaction-toggle="${esc(p.id)}" aria-expanded="${reactionOpen?'true':'false'}"><span class="pzc-action-emoji">👍 ❤️</span><span>${reactionTotal}</span></button><div class="pzc-reaction-picker" data-pzc-reaction-picker="${esc(p.id)}" ${reactionOpen?'':'hidden'}>${reactionButtons}</div><button type="button" data-pzc-comments="${esc(p.id)}"><svg class="pzc-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8.5 8 9.5 9.5 0 0 1-4-.9L3 20l1.4-4A8.5 8.5 0 1 1 20 11.5Z"></path></svg><span>${Number(p.comment_count)||0}</span></button><button type="button" data-pzc-share="${esc(p.id)}"><svg class="pzc-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l7 7-7 7"></path><path d="M21 12H9a6 6 0 0 0-6 6"></path></svg><span>Chia sẻ</span></button></div><div class="pzc-comments" data-pzc-comment-area="${esc(p.id)}" ${state.commentsOpen.has(p.id)?'':'hidden'}><div>${preview}</div><form class="pzc-comment-form" data-pzc-comment-form="${esc(p.id)}"><input type="hidden" name="parent_comment_id" value="${state.replyingTo?.postId===p.id?esc(state.replyingTo.commentId):''}"><input name="content" maxlength="1200" placeholder="${state.replyingTo?.postId===p.id?'Trả lời '+esc(state.replyingTo.authorName):'Viết bình luận…'}" required><button type="submit" style="border:0;color:#fff;padding:0 15px;font-size:13px;font-weight:900">GỬI</button></form><div class="pzc-comment-tools"><button type="button" class="pzc-sticker-toggle" data-pzc-sticker-toggle="${esc(p.id)}">😊 Gửi nhãn dán</button><div class="pzc-sticker-picker" data-pzc-sticker-picker="${esc(p.id)}" hidden>${stickerPickerHtml(p.id)}</div></div></div></article>`;
   }
   async function loadRoomProfiles() {
     try {
@@ -300,7 +418,7 @@
       })
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'pz_community_comments'},payload=>{
         const post=findPost(payload.new?.post_id);
-        if(post && String(payload.new?.profile_id)!==String(state.profile?.id)){post.comment_count=(post.comment_count||0)+1; const card=document.querySelector(`[data-pzc-post="${CSS.escape(post.id)}"] [data-pzc-comments]`); if(card)card.textContent=`💬 Bình luận · ${post.comment_count}`;}
+        if(post && String(payload.new?.profile_id)!==String(state.profile?.id)){post.comment_count=(post.comment_count||0)+1; const card=document.querySelector(`[data-pzc-post="${CSS.escape(post.id)}"] [data-pzc-comments]`); const count=card?.querySelector('span'); if(count)count.textContent=String(post.comment_count);}
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'pz_community_reactions'},payload=>{
         const row=payload.new&&Object.keys(payload.new).length?payload.new:payload.old;
@@ -455,7 +573,7 @@
     try{
       const media=[]; for(const f of files)media.push(await uploadFile(f));
       const data=await api('post_create',{content,category,media});
-      if(!state.posts.some(item=>item.id===data.post.id))state.posts.unshift(data.post); state.filter='all'; state.searchQuery=''; state.searchResults=[]; state.searchError=''; state.searchSequence++; state.newItems=0; render();
+      if(!state.posts.some(item=>item.id===data.post.id))state.posts.unshift(data.post); state.filter='all'; state.searchQuery=''; state.searchResults=[]; state.searchError=''; state.searchSequence++; state.newItems=0; state.composeOpen=false; render();
       const body=document.querySelector('#'+ROOT_ID+' .pzc-body');if(body)body.scrollTop=0;
     }catch(e){alert('Chưa đăng được bài: '+e.message);}
     finally{state.busy=false;}
@@ -470,8 +588,27 @@
     }catch(e){alert('Không đổi được avatar: '+e.message);}
   }
   async function onRootClick(event) {
-    const target=event.target.closest('button'); if(!target)return;
+    const target=event.target.closest('button, [data-pzc-camera]'); if(!target)return;
     if(target.hasAttribute('data-pzc-close'))return close();
+    if(target.dataset.pzcNav){
+      const destination=target.dataset.pzcNav;
+      if(destination==='compose'){
+        state.composeOpen=true;const expanded=document.querySelector('#'+ROOT_ID+' .pzc-compose-expanded');if(expanded)expanded.hidden=false;
+        document.querySelector('#'+ROOT_ID+' [data-pzc-compose] textarea')?.focus();
+      }else if(destination==='chat'){close();document.getElementById('pzlTab-chat')?.click();}
+      else if(destination==='game'){close();const gameNav=document.querySelector('#vtNav [data-nav="game"]');if(gameNav)gameNav.click();else (document.getElementById('pzlTab-game')||document.getElementById('pzlTab-boardrooms'))?.click();}
+      else if(destination==='profile'){close();const profileNav=document.querySelector('#vtNav [data-nav="me"]');if(profileNav)profileNav.click();else{const me=window.__vtMe||{};if(me.id&&typeof window.VTProfile==='function')window.VTProfile(me.id);else document.getElementById('pzcAvatarFile')?.click();}}
+      else if(destination==='home'){close();const homeNav=document.querySelector('#vtNav [data-nav="home"]');if(homeNav)homeNav.click();else document.getElementById('pzlTab-list')?.click();}
+      else close();
+      return;
+    }
+    if(target.hasAttribute('data-pzc-search-toggle')){state.searchOpen=!state.searchOpen;render();if(state.searchOpen)document.querySelector('#'+ROOT_ID+' [data-pzc-search]')?.focus();return;}
+    if(target.hasAttribute('data-pzc-notifications')){const bell=document.querySelector('#vtHome [data-vt="bell"]');if(bell){close();bell.click();}else alert('Mục thông báo sẽ xuất hiện tại trang chủ Vân Trì.');return;}
+    if(target.hasAttribute('data-pzc-compose-open')){state.composeOpen=true;const expanded=document.querySelector('#'+ROOT_ID+' .pzc-compose-expanded');if(expanded)expanded.hidden=false;document.querySelector('#'+ROOT_ID+' [data-pzc-compose] textarea')?.focus();return;}
+    if(target.hasAttribute('data-pzc-compose-close')){state.composeOpen=false;const expanded=document.querySelector('#'+ROOT_ID+' .pzc-compose-expanded');if(expanded)expanded.hidden=true;return;}
+    if(target.hasAttribute('data-pzc-media-pick')){document.querySelector('#'+ROOT_ID+' [data-pzc-compose] input[name="media"]')?.click();return;}
+    if(target.hasAttribute('data-pzc-camera')){state.composeOpen=true;const expanded=document.querySelector('#'+ROOT_ID+' .pzc-compose-expanded');if(expanded)expanded.hidden=false;return;}
+    if(target.hasAttribute('data-pzc-post-menu')){const id=target.dataset.pzcPostMenu;const panel=document.querySelector(`[data-pzc-post-menu-panel="${CSS.escape(id)}"]`);if(panel)panel.hidden=!panel.hidden;return;}
     if(target.hasAttribute('data-pzc-search-clear')){state.searchQuery='';state.searchResults=[];state.searchError='';state.searchBusy=false;state.searchSequence++;if(state.searchTimer)window.clearTimeout(state.searchTimer);render();document.querySelector('#'+ROOT_ID+' [data-pzc-search]')?.focus();return;}
     if(target.hasAttribute('data-pzc-avatar')){document.getElementById('pzcAvatarFile')?.click();return;}
     if(target.dataset.pzcFilter){state.filter=target.dataset.pzcFilter;render();return;}

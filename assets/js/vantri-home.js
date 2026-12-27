@@ -404,14 +404,13 @@
       <div class="vt-topbar">
         <div class="vt-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" width="52" height="52"><span><b>VÂN TRÌ</b><small>PICKLEBALL CLUB</small></span></div>
         <div class="vt-top-title"><b>Sảnh Trà Đá</b><small>Kết nối · Giao lưu · Cùng phát triển</small></div>
-        <div class="vt-top-actions"><button type="button" data-vt="members" aria-label="Tìm thành viên">⌕</button><button type="button" data-vt="bell" aria-label="Thông báo">♧</button>${avatar(me || {}, 'vt-header-avatar')}</div>
+        <div class="vt-top-actions"><button type="button" data-vt="members" aria-label="Tìm thành viên" title="Tìm thành viên">⌕</button><button type="button" data-vt="chat" aria-label="Phòng Chat Vân Trì" title="Phòng Chat Vân Trì">✉</button><button type="button" data-vt="bell" aria-label="Thông báo" title="Thông báo">♧</button>${avatar(me || {}, 'vt-header-avatar')}</div>
       </div>
       <div class="vt-home-content">
         <section class="vt-checkin-banner">
           <div class="vt-checkin-symbol">✓</div><div class="vt-checkin-copy"><b>ĐIỂM DANH XÉ VÉ</b><span>${esc(checkin)}</span><small>${esc(slots)}</small></div>
           <button type="button" data-vt="pzlCheckinEdit" ${!$('pzlCheckinEdit') || $('pzlCheckinEdit').disabled ? 'disabled' : ''}>${esc($('pzlCheckinEdit')?.textContent || 'Điểm danh')}</button>
         </section>
-        <div class="vt-quick-links"><button type="button" data-vt="chat"><span>▤</span>Phòng Chat Vân Trì</button><button type="button" data-vt="video"><span>◉</span>Phòng Video</button><button type="button" data-vt="members"><span>♙</span>Thành viên</button></div>
         <div class="vt-home-columns">
           <div class="vt-home-main">
             <section class="vt-panel vt-queue-panel">
@@ -432,7 +431,7 @@
           <aside class="vt-home-aside">
             <section class="vt-panel vt-online-panel"><div class="vt-panel-heading"><div><span class="vt-eyebrow">ĐANG HOẠT ĐỘNG</span><h2>Thành viên online</h2></div><span class="vt-online-total">${online.length}</span></div>
               <div class="vt-online-list">${online.slice(0,9).map(p => `<button type="button" class="vt-online-person" data-user="${esc(p.id)}">${avatarStatic(p)}<span><b>${esc(getName(p))}</b><small><i></i>Đang online</small></span></button>`).join('') || '<div class="vt-empty compact"><small>Chưa có trạng thái online được đồng bộ.</small></div>'}</div>
-              <button type="button" class="vt-outline-wide" data-vt="members">Xem tất cả thành viên</button>
+              <button type="button" class="vt-outline-wide" data-vt="members">Xem thêm ›</button>
             </section>
             <section class="vt-panel vt-room-info"><span class="vt-eyebrow">THÔNG TIN SẢNH</span><h2>${esc(me?.room ? `Phòng ${me.room}` : 'Trà đá Vân Trì')}</h2><p>${esc(room?.name || 'Kết nối và giao lưu cùng cộng đồng Vân Trì.')}</p><div class="vt-info-line"><span>Thành viên phòng</span><b>${members.length}</b></div><div class="vt-info-line"><span>Sân trong phòng</span><b>${courts.length}</b></div><button type="button" data-vt="wait">Mở phòng chờ ›</button></section>
           </aside>
@@ -584,31 +583,83 @@
     if (messageTarget) { event.preventDefault(); event.stopImmediatePropagation(); openProfile(messageTarget.dataset.vtProfilePeer); }
   }, true);
 
+  let mountedShell = null;
+  let shellObserver = null;
+  let homeTickerStarted = false;
+  let runtimeEventsBound = false;
+
+  function warmHomeData(force = false) {
+    const me = getMe();
+    if (!me || (!force && Date.now() - homeWarmAt <= 60000)) return;
+    homeWarmAt = Date.now();
+    window.PZCommunityWarmHome?.().then(() => { lastMarkup = ''; render(); }).catch(() => {});
+    void refreshNotificationCount(true);
+  }
+
   function start() {
-    const pane=$('pzlPane-list'); if (!pane || !$('pzl')) return;
+    const shell = $('pzl');
+    const pane = $('pzlPane-list');
+    // The lobby shell is created only after authentication. Do not give up when
+    // DOMContentLoaded fires before the user opens the lounge.
+    if (!shell || !pane) return false;
+
+    createNavigation();
+    if (mountedShell !== shell) {
+      mountedShell = shell;
+      lastMarkup = '';
+      warmHomeData(true);
+    }
+    render();
+    return true;
+  }
+
+  function onLobbyReady() {
+    start();
+    lastMarkup = '';
     createNavigation();
     render();
-    window.addEventListener('pz-lobby-ready', () => {
-      lastMarkup=''; createNavigation(); render();
-      const me=getMe();
-      if (me && Date.now()-homeWarmAt>60000) {
-        homeWarmAt=Date.now();
-        window.PZCommunityWarmHome?.().then(()=>{lastMarkup='';render();}).catch(()=>{});
-      }
+    warmHomeData(false);
+  }
+
+  function bindRuntimeEvents() {
+    if (runtimeEventsBound) return;
+    runtimeEventsBound = true;
+    window.addEventListener('pz-lobby-ready', onLobbyReady);
+    window.addEventListener('pz-community-profiles-updated', () => { lastMarkup = ''; render(); });
+    window.addEventListener('resize', () => {
+      if (window.matchMedia('(min-width:768px)').matches) document.querySelector('#pzl main')?.style.removeProperty('padding-bottom');
+    }, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { start(); lastMarkup = ''; render(); }
     });
-    window.addEventListener('pz-community-profiles-updated',()=>{lastMarkup='';render();});
-    window.addEventListener('resize',()=>{ if (window.matchMedia('(min-width:768px)').matches) document.querySelector('#pzl main')?.style.removeProperty('padding-bottom'); },{passive:true});
-    if (getMe()) { window.PZCommunityWarmHome?.().then(()=>{lastMarkup='';render();}).catch(()=>{}); void refreshNotificationCount(true); }
+  }
+
+  function startTicker() {
+    if (homeTickerStarted) return;
+    homeTickerStarted = true;
     window.setInterval(() => {
       if (document.hidden || !$('pzl') || $('pzl').hidden) return;
-      const listPane=$('pzlPane-list');
+      const listPane = $('pzlPane-list');
       if (!listPane || listPane.hidden) return;
-      // The lobby refreshes data from Supabase. Re-render only if its serialized UI state changed;
-      // otherwise update the clock text without replacing DOM nodes or disturbing scroll/input state.
+      // Re-render only when the serialized UI state changes; clocks update in place.
       render();
       void refreshNotificationCount(false);
     }, 2200);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',start,{once:true});
-  else start();
+
+  function bootWhenLobbyExists() {
+    bindRuntimeEvents();
+    startTicker();
+    if (start()) return;
+    if (shellObserver || !('MutationObserver' in window)) return;
+    shellObserver = new MutationObserver(() => {
+      if (!start()) return;
+      shellObserver?.disconnect();
+      shellObserver = null;
+    });
+    shellObserver.observe(document.documentElement || document.body, { childList: true, subtree: true });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootWhenLobbyExists, { once: true });
+  else bootWhenLobbyExists();
 })();

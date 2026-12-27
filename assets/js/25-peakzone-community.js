@@ -13,7 +13,7 @@
   const baseUrl = () => (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : window.SUPABASE_URL || '').replace(/\/$/, '');
   const anonKey = () => typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : window.SUPABASE_KEY || '';
   const client = () => typeof sbClient !== 'undefined' ? sbClient : window.sbClient;
-  const COMMUNITY_BUILD = '2026-12-27-profile-notifications-video-global-06';
+  const COMMUNITY_BUILD = '2026-12-27-profile-notifications-video-global-07-search';
   async function resolveContext() {
     const base = ctx();
     if (!base?.token) return base;
@@ -39,7 +39,7 @@
     }
     return data;
   }
-  const state = { open:false, profile:null, profiles:new Map(), posts:[], nextBefore:null, hasMore:false, busy:false, filter:'all', channel:null, profileChannel:null, newItems:0, commentsOpen:new Set(), reactionOpen:new Set(), replyingTo:null, stickers:[], lastLoadedAt:0, cacheKey:'' };
+  const state = { open:false, profile:null, profiles:new Map(), posts:[], nextBefore:null, hasMore:false, busy:false, filter:'all', channel:null, profileChannel:null, newItems:0, commentsOpen:new Set(), reactionOpen:new Set(), replyingTo:null, stickers:[], lastLoadedAt:0, cacheKey:'', searchQuery:'', searchResults:[], searchBusy:false, searchError:'', searchTimer:0, searchSequence:0 };
   const REACTIONS = [{id:'love',emoji:'❤️',label:'Thả tim'},{id:'haha',emoji:'😂',label:'Haha'},{id:'sad',emoji:'😢',label:'Buồn'},{id:'angry',emoji:'😡',label:'Phẫn nộ'}];
   const stickerById = id => state.stickers.find(x => x.id === id && String(x.file || '').startsWith('/assets/stickers/')) || null;
   const stickerPickerHtml = postId => state.stickers.slice(0,48).map(x=>`<button type="button" data-pzc-sticker="${esc(x.id)}" data-pzc-sticker-post="${esc(postId)}" title="${esc(x.label||'Nhãn dán')}"><img src="${esc(x.file)}" alt="${esc(x.label||'Nhãn dán')}" loading="lazy"></button>`).join('');
@@ -135,14 +135,45 @@
       @media(max-width:560px){#${ROOT_ID}{padding:0}#${ROOT_ID} .pzc-shell{width:100%;height:100%;max-height:100%;border:0;border-radius:0}#${ROOT_ID} .pzc-top{padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px}#${ROOT_ID} .pzc-body{padding:10px 10px calc(12px + env(safe-area-inset-bottom,0px))}#${ROOT_ID} .pzc-media.multi img{height:145px}#${ROOT_ID} .pzc-sticker-picker{grid-template-columns:repeat(5,minmax(0,1fr))}}
     `;
     style.textContent += `\n      html.pzc-modal-open,body.pzc-modal-open{overscroll-behavior:none}\n      body.pzc-modal-open{overflow:hidden}\n    `;
+    style.textContent += `
+      /* Vân Trì community search and production navy theme */
+      #${ROOT_ID} .pzc-search-row{display:flex;align-items:center;gap:8px;margin:0 0 5px;padding:0 10px;border:1px solid #345b80;border-radius:13px;background:#0b203a}
+      #${ROOT_ID} .pzc-search-row>span{color:#83c8ff;font-size:23px;line-height:1}
+      #${ROOT_ID} .pzc-search-row input{flex:1;min-width:0;height:44px;min-height:44px;padding:7px 2px;border:0!important;outline:0;background:transparent!important;color:#f0f7ff!important;font-size:14px!important}
+      #${ROOT_ID} .pzc-search-row input::placeholder{color:#8daecc}
+      #${ROOT_ID} .pzc-search-row button{flex:0 0 32px;width:32px;height:32px;min-height:32px;padding:0;border:1px solid #355d82;border-radius:9px;background:#183858;color:#e8f4ff;font-size:20px}
+      #${ROOT_ID} .pzc-search-row button[hidden]{display:none}
+      #${ROOT_ID} .pzc-search-status{min-height:16px;margin:2px 3px 8px;color:#89aaca;font-size:10px}
+      #${ROOT_ID} .pzc-post{border-color:#294d73!important;background:#0b203b!important;color:#e9f2fd!important;box-shadow:0 5px 18px #0003}
+      #${ROOT_ID} .pzc-post-author b{color:#f2f7ff!important}
+      #${ROOT_ID} .pzc-post-author small{color:#95b2d0!important}
+      #${ROOT_ID} .pzc-post p{color:#e4effb!important}
+      #${ROOT_ID} .pzc-post-actions,#${ROOT_ID} .pzc-reactions,#${ROOT_ID} .pzc-comments{border-color:#294967!important}
+      #${ROOT_ID} .pzc-post-actions button{color:#c4d9ef!important}
+      #${ROOT_ID} .pzc-post-actions button.liked{color:#64bdff!important}
+      #${ROOT_ID} .pzc-comment{color:#d6e5f5!important}
+      #${ROOT_ID} .pzc-comment-form input{border-color:#385d7f!important;background:#071a30!important;color:#f3f8ff!important}
+      #${ROOT_ID} .pzc-reaction-trigger,#${ROOT_ID} .pzc-sticker-toggle{border-color:#385c7e!important;background:#173654!important;color:#e5f1ff!important}
+      #${ROOT_ID} .pzc-reaction-picker{border-color:#355879;background:#102943}
+      #${ROOT_ID} .pzc-reaction-picker button{background:#1b3b5b}
+      #${ROOT_ID} .pzc-sticker-picker{background:#102943}
+      #${ROOT_ID} .pzc-sticker-picker button{border-color:#345b7e;background:#1a3a59}
+      #${ROOT_ID} .pzc-verified{background:#0c493b;color:#83f0c7}
+      #${ROOT_ID} .pzc-profile-bar,#${ROOT_ID} .pzc-compose{border-color:#294e75;background:#102943}
+      #${ROOT_ID} .pzc-primary{background:linear-gradient(110deg,#c9580b,#f08a17)!important;color:#fff!important}
+      #${ROOT_ID} .pzc-filter button.active{background:#1769a8;color:#fff;border-color:#55adf0}
+      #${ROOT_ID} .pzc-empty{border-color:#355a7d;color:#b5cae0}
+      @media(max-width:560px){#${ROOT_ID} .pzc-search-row{gap:6px}#${ROOT_ID} .pzc-search-row input{font-size:16px!important}#${ROOT_ID} .pzc-compose-row{align-items:stretch}#${ROOT_ID} .pzc-primary{min-height:42px}}
+    `;
     document.head.appendChild(style);
   }
   function ensureRoot() {
     let root = document.getElementById(ROOT_ID);
     if (root) return root;
-    root = document.createElement('div'); root.id = ROOT_ID; root.setAttribute('role','dialog'); root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','Cộng đồng PEAKZONE');
-    root.innerHTML = `<section class="pzc-shell"><header class="pzc-top"><div class="pzc-top-copy"><h2>🏆 KHOẢNH KHẮC VÂN TRÌ</h2><small>Cộng đồng dùng chung cho Sảnh chờ và Trà đá Vân Trì</small></div><button class="pzc-icon-btn" type="button" data-pzc-close aria-label="Đóng">✕</button></header><div class="pzc-body"><div id="pzcContent"></div></div></section>`;
+    root = document.createElement('div'); root.id = ROOT_ID; root.setAttribute('role','dialog'); root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','Cộng đồng Vân Trì');
+    root.innerHTML = `<section class="pzc-shell"><header class="pzc-top"><div class="pzc-top-copy"><h2>🏆 CỘNG ĐỒNG VÂN TRÌ</h2><small>Cộng đồng dùng chung cho Sảnh chờ và Trà đá Vân Trì</small></div><button class="pzc-icon-btn" type="button" data-pzc-close aria-label="Đóng">✕</button></header><div class="pzc-body"><div id="pzcContent"></div></div></section>`;
     root.addEventListener('click', onRootClick);
+    root.addEventListener('input', onRootInput);
     root.addEventListener('submit', onRootSubmit);
     document.body.appendChild(root);
     return root;
@@ -165,18 +196,74 @@
     const stale = document.querySelector('#pzlPane-chat .pzl-chat-header [data-pzc-open="tea"]');
     if (stale && title?.textContent?.trim() !== 'Trà đá Vân Trì') stale.remove();
   }
+  function currentFeedRows() {
+    const searching = state.searchQuery.trim().length >= 2;
+    const source = searching ? state.searchResults : state.posts;
+    return source.filter(p => state.filter === 'all' || p.category === state.filter);
+  }
   function render() {
     const box = document.getElementById('pzcContent'); if (!box) return;
     const filters = [['all','Tất cả'],['checkin','Check-in'],['achievement','Thành tích'],['gathering','Giao lưu'],['moment','Khoảnh khắc']];
-    const filtered = state.posts.filter(p => state.filter === 'all' || p.category === state.filter);
+    const searching = state.searchQuery.trim().length >= 2;
+    const filtered = currentFeedRows();
+    const status = state.searchBusy ? 'Đang tìm bài viết…' : state.searchError ? state.searchError : searching ? `${state.searchResults.length} kết quả tìm được` : (state.searchQuery.trim() ? 'Nhập ít nhất 2 ký tự để tìm.' : 'Tìm trong các bài viết của cộng đồng Vân Trì');
+    const empty = searching ? 'Không tìm thấy bài viết phù hợp.' : 'Chưa có bài viết. Hãy là người đầu tiên chia sẻ khoảnh khắc tại Vân Trì! 🎾';
     box.innerHTML = `
-      <div class="pzc-profile-bar">${avatar(state.profile?.avatar_url,state.profile?.display_name,'48px')}<div class="pzc-profile-meta"><b>${esc(state.profile?.display_name || 'Người chơi PEAKZONE')}</b><small>Ảnh đại diện dùng chung trong chat, cuộc gọi và Cộng đồng.</small></div><button class="pzc-icon-btn" type="button" data-pzc-avatar>Đổi avatar</button><input id="pzcAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
+      <div class="pzc-profile-bar">${avatar(state.profile?.avatar_url,state.profile?.display_name,'48px')}<div class="pzc-profile-meta"><b>${esc(state.profile?.display_name || 'Người chơi Vân Trì')}</b><small>Ảnh đại diện dùng chung trong chat, cuộc gọi và Cộng đồng.</small></div><button class="pzc-icon-btn" type="button" data-pzc-avatar>Đổi avatar</button><input id="pzcAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
       <form class="pzc-compose" data-pzc-compose><textarea name="content" maxlength="2200" placeholder="Hôm nay bạn có khoảnh khắc nào muốn chia sẻ?" aria-label="Nội dung bài đăng" inputmode="text" autocomplete="off"></textarea><div class="pzc-compose-row"><select name="category" aria-label="Loại bài viết"><option value="moment">Khoảnh khắc</option><option value="checkin">Check-in tại sân</option><option value="achievement">Thành tích</option><option value="gathering">Giao lưu</option></select><label class="pzc-file-label">📷 Ảnh / 🎬 Video<input name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple hidden></label><span data-pzc-file-note style="font-size:10px;color:#a9bed3">Tối đa 10 ảnh hoặc 1 video (60 giây)</span><button class="pzc-primary" type="submit">ĐĂNG BÀI</button></div></form>
+      <div class="pzc-search-row"><span aria-hidden="true">⌕</span><input type="search" data-pzc-search maxlength="80" value="${esc(state.searchQuery)}" placeholder="Tìm kiếm bài viết trong cộng đồng…" aria-label="Tìm kiếm bài viết"><button type="button" data-pzc-search-clear aria-label="Xóa tìm kiếm" ${state.searchQuery ? '' : 'hidden'}>×</button></div>
+      <div class="pzc-search-status" id="pzcSearchStatus" role="status" aria-live="polite">${esc(status)}</div>
       <div class="pzc-filter">${filters.map(([id,label])=>`<button type="button" data-pzc-filter="${id}" class="${state.filter===id?'active':''}">${label}</button>`).join('')}</div>
       <div id="pzcNewBanner"></div>
-      <div id="pzcPosts">${filtered.map(renderPost).join('') || '<div class="pzc-empty">Chưa có bài viết. Hãy là người đầu tiên chia sẻ khoảnh khắc tại Vân Trì! 🎾</div>'}</div>
-      ${state.hasMore?'<button type="button" class="pzc-more" data-pzc-more>TẢI THÊM BÀI CŨ</button>':''}
+      <div id="pzcPosts">${filtered.map(renderPost).join('') || `<div class="pzc-empty">${esc(empty)}</div>`}</div>
+      ${!searching && state.hasMore?'<button type="button" class="pzc-more" data-pzc-more>TẢI THÊM BÀI CŨ</button>':''}
     `;
+  }
+  function findPost(postId) {
+    return state.posts.find(p => String(p.id) === String(postId)) || state.searchResults.find(p => String(p.id) === String(postId)) || null;
+  }
+  function updateSearchFeed() {
+    const feed = document.getElementById('pzcPosts');
+    const status = document.getElementById('pzcSearchStatus');
+    const input = document.querySelector('#'+ROOT_ID+' [data-pzc-search]');
+    const clear = document.querySelector('#'+ROOT_ID+' [data-pzc-search-clear]');
+    if (input && input.value !== state.searchQuery) input.value = state.searchQuery;
+    if (clear) clear.hidden = !state.searchQuery;
+    const searching = state.searchQuery.trim().length >= 2;
+    if (status) status.textContent = state.searchBusy ? 'Đang tìm bài viết…' : state.searchError || (searching ? `${state.searchResults.length} kết quả tìm được` : (state.searchQuery.trim() ? 'Nhập ít nhất 2 ký tự để tìm.' : 'Tìm trong các bài viết của cộng đồng Vân Trì'));
+    if (feed) {
+      const rows = currentFeedRows();
+      const empty = searching ? 'Không tìm thấy bài viết phù hợp.' : 'Chưa có bài viết. Hãy là người đầu tiên chia sẻ khoảnh khắc tại Vân Trì! 🎾';
+      feed.innerHTML = rows.map(renderPost).join('') || `<div class="pzc-empty">${esc(empty)}</div>`;
+    }
+    const more = document.querySelector('#'+ROOT_ID+' [data-pzc-more]');
+    if (more) more.hidden = searching;
+  }
+  async function runPostSearch(query, sequence) {
+    state.searchBusy = true; state.searchError = ''; updateSearchFeed();
+    try {
+      const data = await api('search_posts', { query, limit:20 });
+      if (sequence !== state.searchSequence || query !== state.searchQuery.trim()) return;
+      state.searchResults = Array.isArray(data.items) ? data.items : [];
+    } catch (error) {
+      if (sequence !== state.searchSequence) return;
+      state.searchResults = []; state.searchError = error?.message || 'Chưa tìm được bài viết.';
+    } finally {
+      if (sequence === state.searchSequence) { state.searchBusy = false; updateSearchFeed(); }
+    }
+  }
+  function onRootInput(event) {
+    const input = event.target.closest('[data-pzc-search]'); if (!input) return;
+    state.searchQuery = String(input.value || '').slice(0,80);
+    state.searchError = ''; state.searchResults = []; state.searchBusy = false;
+    state.searchSequence++;
+    if (state.searchTimer) window.clearTimeout(state.searchTimer);
+    const query = state.searchQuery.trim();
+    updateSearchFeed();
+    if (query.length >= 2) {
+      const sequence = state.searchSequence;
+      state.searchTimer = window.setTimeout(() => { void runPostSearch(query, sequence); }, 320);
+    }
   }
   function renderPost(p) {
     const author = p.author || {};
@@ -212,12 +299,12 @@
         else { state.newItems++; const b=document.getElementById('pzcNewBanner'); if(b)b.innerHTML=`<button type="button" class="pzc-new-banner" data-pzc-new> Có ${state.newItems} bài viết mới · Nhấn để xem </button>`; }
       })
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'pz_community_comments'},payload=>{
-        const post=state.posts.find(x=>x.id===payload.new?.post_id);
+        const post=findPost(payload.new?.post_id);
         if(post && String(payload.new?.profile_id)!==String(state.profile?.id)){post.comment_count=(post.comment_count||0)+1; const card=document.querySelector(`[data-pzc-post="${CSS.escape(post.id)}"] [data-pzc-comments]`); if(card)card.textContent=`💬 Bình luận · ${post.comment_count}`;}
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'pz_community_reactions'},payload=>{
         const row=payload.new&&Object.keys(payload.new).length?payload.new:payload.old;
-        const post=state.posts.find(x=>x.id===row?.post_id);
+        const post=findPost(row?.post_id);
         if(!post || String(row?.profile_id)===String(state.profile?.id))return;
         // Counts per reaction are returned by the trusted feed endpoint; refresh one page to avoid stale counts on UPDATEs.
         refreshTop().catch(e=>console.warn('[PEAKZONE reaction refresh]',e));
@@ -367,7 +454,7 @@
     try{
       const media=[]; for(const f of files)media.push(await uploadFile(f));
       const data=await api('post_create',{content,category,media});
-      if(!state.posts.some(item=>item.id===data.post.id))state.posts.unshift(data.post); state.filter='all'; state.newItems=0; render();
+      if(!state.posts.some(item=>item.id===data.post.id))state.posts.unshift(data.post); state.filter='all'; state.searchQuery=''; state.searchResults=[]; state.searchError=''; state.searchSequence++; state.newItems=0; render();
       const body=document.querySelector('#'+ROOT_ID+' .pzc-body');if(body)body.scrollTop=0;
     }catch(e){alert('Chưa đăng được bài: '+e.message);}
     finally{state.busy=false;}
@@ -384,12 +471,13 @@
   async function onRootClick(event) {
     const target=event.target.closest('button'); if(!target)return;
     if(target.hasAttribute('data-pzc-close'))return close();
+    if(target.hasAttribute('data-pzc-search-clear')){state.searchQuery='';state.searchResults=[];state.searchError='';state.searchBusy=false;state.searchSequence++;if(state.searchTimer)window.clearTimeout(state.searchTimer);render();document.querySelector('#'+ROOT_ID+' [data-pzc-search]')?.focus();return;}
     if(target.hasAttribute('data-pzc-avatar')){document.getElementById('pzcAvatarFile')?.click();return;}
     if(target.dataset.pzcFilter){state.filter=target.dataset.pzcFilter;render();return;}
     if(target.hasAttribute('data-pzc-more')){await loadMore();return;}
     if(target.hasAttribute('data-pzc-new')){await refreshTop();return;}
     if(target.dataset.pzcReactionToggle){const postId=target.dataset.pzcReactionToggle;if(state.reactionOpen.has(postId))state.reactionOpen.delete(postId);else state.reactionOpen.add(postId);render();return;}
-    if(target.dataset.pzcReact){const post=state.posts.find(p=>p.id===target.dataset.pzcReact);const reaction=target.dataset.pzcReaction;if(!post||!REACTIONS.some(x=>x.id===reaction))return;try{const r=await api('react_toggle',{post_id:post.id,reaction});const before=post.my_reaction;if(before&&post.reaction_counts)post.reaction_counts[before]=Math.max(0,(post.reaction_counts[before]||0)-1);if(r.reaction){post.reaction_counts=post.reaction_counts||{};post.reaction_counts[r.reaction]=(post.reaction_counts[r.reaction]||0)+1;}post.my_reaction=r.reaction;post.reaction_count=Object.values(post.reaction_counts||{}).reduce((a,b)=>a+Number(b||0),0);state.reactionOpen.delete(post.id);render();}catch(e){alert('Chưa gửi được cảm xúc: '+e.message);}return;}
+    if(target.dataset.pzcReact){const post=findPost(target.dataset.pzcReact);const reaction=target.dataset.pzcReaction;if(!post||!REACTIONS.some(x=>x.id===reaction))return;try{const r=await api('react_toggle',{post_id:post.id,reaction});const before=post.my_reaction;if(before&&post.reaction_counts)post.reaction_counts[before]=Math.max(0,(post.reaction_counts[before]||0)-1);if(r.reaction){post.reaction_counts=post.reaction_counts||{};post.reaction_counts[r.reaction]=(post.reaction_counts[r.reaction]||0)+1;}post.my_reaction=r.reaction;post.reaction_count=Object.values(post.reaction_counts||{}).reduce((a,b)=>a+Number(b||0),0);state.reactionOpen.delete(post.id);render();}catch(e){alert('Chưa gửi được cảm xúc: '+e.message);}return;}
     if(target.dataset.pzcStickerToggle){
       const postId=target.dataset.pzcStickerToggle;
       const picker=document.querySelector(`[data-pzc-sticker-picker="${CSS.escape(postId)}"]`);
@@ -401,12 +489,12 @@
       return;
     }
     if(target.dataset.pzcSticker){const postId=target.dataset.pzcStickerPost;const form=document.querySelector(`[data-pzc-comment-form="${CSS.escape(postId)}"]`);const input=form?.elements.content;if(!input)return;input.value=`[[PZ_COMMUNITY_STICKER:${target.dataset.pzcSticker}]]`;input.focus();const picker=document.querySelector(`[data-pzc-sticker-picker="${CSS.escape(postId)}"]`);if(picker)picker.hidden=true;return;}
-    if(target.dataset.pzcEdit){const post=state.posts.find(p=>p.id===target.dataset.pzcEdit);if(!post)return;const content=prompt('Chỉnh sửa nội dung bài viết:',post.content||'');if(content===null)return;try{const updated=await api('post_update',{post_id:post.id,content});post.content=updated.post.content;post.updated_at=updated.post.updated_at;render();}catch(e){alert('Chưa sửa được bài viết: '+e.message);}return;}
+    if(target.dataset.pzcEdit){const post=findPost(target.dataset.pzcEdit);if(!post)return;const content=prompt('Chỉnh sửa nội dung bài viết:',post.content||'');if(content===null)return;try{const updated=await api('post_update',{post_id:post.id,content});post.content=updated.post.content;post.updated_at=updated.post.updated_at;render();}catch(e){alert('Chưa sửa được bài viết: '+e.message);}return;}
     if(target.dataset.pzcReport){const postId=target.dataset.pzcReport;const reason=prompt('Lý do báo cáo bài viết? (spam, không phù hợp, thông tin sai, khác)','không phù hợp');if(!reason)return;try{await api('post_report',{post_id:postId,reason:String(reason).slice(0,60)});alert('Đã gửi báo cáo cho quản trị viên.');}catch(e){alert('Chưa gửi được báo cáo: '+e.message);}return;}
     if(target.dataset.pzcReply){state.replyingTo={postId:target.dataset.pzcReply,commentId:target.dataset.pzcParent,authorName:target.dataset.pzcAuthor||'thành viên'};render();const input=document.querySelector(`[data-pzc-comment-form="${CSS.escape(state.replyingTo.postId)}"] input[name="content"]`);input?.focus();return;}
-    if(target.dataset.pzcShare){const post=state.posts.find(p=>p.id===target.dataset.pzcShare);if(!post)return;const shareUrl=location.origin+location.pathname+'#pz-community-post-'+post.id;try{if(navigator.share)await navigator.share({title:'Khoảnh khắc Vân Trì',text:post.content||'Bài viết PEAKZONE',url:shareUrl});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareUrl);alert('Đã sao chép liên kết bài viết.');}else alert(shareUrl);}catch(e){if(e?.name!=='AbortError')console.warn(e);}return;}
+    if(target.dataset.pzcShare){const post=findPost(target.dataset.pzcShare);if(!post)return;const shareUrl=location.origin+location.pathname+'#pz-community-post-'+post.id;try{if(navigator.share)await navigator.share({title:'Khoảnh khắc Vân Trì',text:post.content||'Bài viết PEAKZONE',url:shareUrl});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareUrl);alert('Đã sao chép liên kết bài viết.');}else alert(shareUrl);}catch(e){if(e?.name!=='AbortError')console.warn(e);}return;}
     if(target.dataset.pzcComments){
-      const postId=target.dataset.pzcComments, post=state.posts.find(p=>p.id===postId); if(!post)return;
+      const postId=target.dataset.pzcComments, post=findPost(postId); if(!post)return;
       const body=document.querySelector('#'+ROOT_ID+' .pzc-body'), scrollTop=body?.scrollTop||0;
       if(state.commentsOpen.has(postId)) state.commentsOpen.delete(postId);
       else { try { const data=await api('comments_list',{post_id:postId}); post.comments_all=data.comments||[]; state.commentsOpen.add(postId); }
@@ -415,12 +503,12 @@
       const area=document.querySelector(`[data-pzc-comment-area="${CSS.escape(postId)}"]`); if(area){area.scrollIntoView({block:'nearest',behavior:'smooth'});if(state.commentsOpen.has(postId))area.querySelector('input')?.focus();}
       return;
     }
-    if(target.dataset.pzcDelete){const postId=target.dataset.pzcDelete;if(!confirm('Xóa bài viết này?'))return;try{await api('post_delete',{post_id:postId});state.posts=state.posts.filter(p=>p.id!==postId);render();}catch(e){alert(e.message);}return;}
+    if(target.dataset.pzcDelete){const postId=target.dataset.pzcDelete;if(!confirm('Xóa bài viết này?'))return;try{await api('post_delete',{post_id:postId});state.posts=state.posts.filter(p=>p.id!==postId);state.searchResults=state.searchResults.filter(p=>p.id!==postId);render();}catch(e){alert(e.message);}return;}
   }
   async function onRootSubmit(event) {
     const form=event.target.closest('form');if(!form)return;
     if(form.hasAttribute('data-pzc-compose')){event.preventDefault();await submitPost(form);return;}
-    if(form.dataset.pzcCommentForm){event.preventDefault();const input=form.elements.content,content=input.value.trim();if(!content)return;const post=state.posts.find(p=>p.id===form.dataset.pzcCommentForm);if(!post)return;const button=form.querySelector('button');button.disabled=true;
+    if(form.dataset.pzcCommentForm){event.preventDefault();const input=form.elements.content,content=input.value.trim();if(!content)return;const post=findPost(form.dataset.pzcCommentForm);if(!post)return;const button=form.querySelector('button');button.disabled=true;
       try{const parent_comment_id=form.elements.parent_comment_id?.value||'';const result=await api('comment_create',{post_id:post.id,content,parent_comment_id});post.comment_count=(post.comment_count||0)+1;post.comments_preview=[...(post.comments_preview||[]),result.comment].slice(-2);if(state.commentsOpen.has(post.id))post.comments_all=[...(post.comments_all||[]),result.comment];state.replyingTo=null;render();}
       catch(e){alert(e.message);}finally{button.disabled=false;}
     }
@@ -435,7 +523,7 @@
     ensureStyles();const root=ensureRoot();root.classList.add('open');state.open=true;document.documentElement.classList.add('pzc-modal-open');document.body.classList.add('pzc-modal-open');state.commentsOpen.clear();state.replyingTo=null;
     const identityKey = c.isOwnerLounge ? `owner:${String(c.memberId || c.id || '')}` : String(c.phone||'').replace(/\D/g,'');
     const cacheKey=String(c.court||'')+'|'+identityKey;
-    if(state.cacheKey && state.cacheKey!==cacheKey){state.posts=[];state.profile=null;state.nextBefore=null;state.hasMore=false;state.lastLoadedAt=0;}
+    if(state.cacheKey && state.cacheKey!==cacheKey){state.posts=[];state.profile=null;state.nextBefore=null;state.hasMore=false;state.lastLoadedAt=0;state.searchQuery='';state.searchResults=[];state.searchError='';state.searchSequence++;if(state.searchTimer)window.clearTimeout(state.searchTimer);}
     state.cacheKey=cacheKey;
     if (state.posts.length && Date.now()-state.lastLoadedAt < 45000) {
       render();
@@ -453,7 +541,7 @@
       if(box)box.innerHTML=`<div class="pzc-error">${esc(e.message)}<br><br>Hãy kiểm tra migration 43, migration 49 và Edge Function pz-community đã được triển khai.</div>`;
     }
   }
-  function close(){const root=document.getElementById(ROOT_ID);root?.classList.remove('open');state.open=false;document.documentElement.classList.remove('pzc-modal-open');document.body.classList.remove('pzc-modal-open');if(state.channel){try{client()?.removeChannel(state.channel);}catch(_){}state.channel=null;}if(state.profileChannel){try{client()?.removeChannel(state.profileChannel);}catch(_){}state.profileChannel=null;}}
+  function close(){const root=document.getElementById(ROOT_ID);root?.classList.remove('open');state.open=false;state.searchSequence++;if(state.searchTimer)window.clearTimeout(state.searchTimer);document.documentElement.classList.remove('pzc-modal-open');document.body.classList.remove('pzc-modal-open');if(state.channel){try{client()?.removeChannel(state.channel);}catch(_){}state.channel=null;}if(state.profileChannel){try{client()?.removeChannel(state.profileChannel);}catch(_){}state.profileChannel=null;}}
   document.addEventListener('change',event=>{
     if(event.target?.id==='pzcAvatarFile'){changeAvatar(event.target.files?.[0]);event.target.value='';}
     if(event.target?.matches('#'+ROOT_ID+' input[name="media"]')){const files=[...(event.target.files||[])];const note=document.querySelector('#'+ROOT_ID+' [data-pzc-file-note]');if(note)note.textContent=files.length?files.map(f=>f.name).join(', ').slice(0,120):'Tối đa 10 ảnh hoặc 1 video (60 giây)';}
@@ -484,7 +572,7 @@
     const who = e.target.closest('[data-vt-author]');
     const head = who?.dataset.vtAuthor ? who.closest('[data-pzc-post]') : e.target.closest('.pzc-post-head');
     if (!head || e.target.closest('button,a,.vt-author')) return;
-    const post = state.posts.find(p => String(p.id) === head.closest('[data-pzc-post]')?.dataset.pzcPost);
+    const post = findPost(head.closest('[data-pzc-post]')?.dataset.pzcPost);
     const root = document.getElementById(ROOT_ID);
     let author = post?.author;
     if (who?.dataset.vtAuthor) {

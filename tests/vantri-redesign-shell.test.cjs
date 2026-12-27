@@ -92,3 +92,22 @@ test('21:00 / 00:00 rules remain on the existing Vietnam-time controller', () =>
   assert.doesNotMatch(night, /database\/37_peakzone_new_xeve_day\.sql/);
   assert.match(night, /Sau 21:00 chỉ khóa điểm danh, xé vé và gọi đồ[\s\S]*mở ngày mới từ 00:00 đến trước 21:00/);
 });
+
+
+test('Homepage waits for the authenticated lobby shell created after DOMContentLoaded', () => {
+  assert.match(home, /function bootWhenLobbyExists\(\)/);
+  assert.match(home, /new MutationObserver\(/);
+  assert.match(home, /shellObserver\.observe\(document\.documentElement/);
+  assert.match(home, /window\.addEventListener\('pz-lobby-ready', onLobbyReady\)/);
+  assert.match(home, /let mountedShell = null/);
+});
+
+test('Homepage follows the supplied home layout without an extra quick-link row', () => {
+  assert.match(home, /vt-checkin-banner/);
+  assert.match(home, /vt-queue-panel/);
+  assert.match(home, /vt-court-grid/);
+  assert.match(home, /vt-feed-panel/);
+  assert.match(home, /vt-online-panel/);
+  assert.doesNotMatch(home, /class=\"vt-quick-links\"/);
+  assert.match(mobileCss, /@media\(min-width:1024px\)[\s\S]*#pzl #vtHome\{display:block!important/);
+});

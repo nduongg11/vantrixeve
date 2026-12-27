@@ -69,7 +69,7 @@ test('Community client exposes profile, notification and court image APIs', () =
     'PZCommunityListNotifications', 'PZCommunityMarkNotificationRead',
     'PZCommunityUploadCourtImage'
   ]) assert.ok(js.includes(name), `missing bridge ${name}`);
-  assert.match(js, /2026-12-27-profile-notifications-video-global-06/);
+  assert.match(js, /2026-12-27-profile-notifications-video-global-07-search/);
 });
 
 test('Homepage shows notification list entry and stores court photo as Storage URL, not base64', () => {

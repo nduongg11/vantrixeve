@@ -4359,7 +4359,7 @@
     if (hint) hint.textContent = ownerLounge
       ? '👋 Chủ sân đang tham gia giao lưu cùng thành viên trong phòng. Tài khoản chủ sân không chiếm lượt điểm danh hoặc slot xé vé.'
       : (socialMode
-        ? '🍵 Trà đá Vân Trì đang mở xuyên đêm. Chủ sân đi ngủ rồi: điểm danh và xé vé tạm khóa; chat, xem và giao lưu vẫn hoạt động.'
+        ? '🍵 Trà đá Vân Trì đang mở xuyên đêm. Sau 21:00 chỉ tạm khóa điểm danh, xé vé và gọi đồ mới; chat, gọi thoại/video, xem và giao lưu vẫn hoạt động.'
         : (attendanceBlocked
           ? (me.dailyResetRequired ? '🌙 Điểm danh hôm qua đã tự kết thúc lúc 00:00. Bạn vẫn có thể ở lại sảnh để xem, chat và giao lưu; muốn chơi hôm nay hãy chọn Điểm danh hôm nay.' : '🍵 Bạn đã chọn KHÔNG ĐÁNH hôm nay. Bạn vẫn vào sảnh để xem, chat, chơi cờ và giao lưu; trạng thái này không tính điểm danh và không phát sinh tiền vé.')
           : (me.queueStatus === 'in_match' ? 'Bạn đang ở trong trận. Tạm dừng lúc này không hủy trận hiện tại; hệ thống chỉ ngừng ghép trận mới sau khi trận đang chơi kết thúc.'
@@ -4372,7 +4372,7 @@
       checkinState.textContent = socialMode ? 'SẢNH GIAO LƯU ĐANG MỞ' : (me.dailyResetRequired ? 'ĐIỂM DANH HÔM QUA ĐÃ HẾT HẠN' : (me.socialOnly ? 'HÔM NAY BẠN CHỌN KHÔNG ĐÁNH' : 'ĐÃ ĐIỂM DANH HÔM NAY'));
       checkinState.className = (socialMode || attendanceBlocked) ? 'pzl-checkin-state social' : 'pzl-checkin-state';
     }
-    if (checkinSlots) checkinSlots.textContent = socialMode ? 'Sảnh giao lưu vẫn mở; điểm danh/xé vé tạm khóa trong khung giờ này.' : (attendanceBlocked ? 'Không tính điểm danh hôm nay và không phát sinh tiền vé. Bạn vẫn được vào sảnh giao lưu.' : (Array.isArray(me.timeSlots) && me.timeSlots.length ? 'Khung giờ đã chọn: ' + me.timeSlots.join(' · ') : 'Điểm danh hôm nay đã được ghi nhận.'));
+    if (checkinSlots) checkinSlots.textContent = socialMode ? 'Sảnh giao lưu vẫn mở; điểm danh, xé vé và gọi đồ mới tạm khóa trong khung giờ này.' : (attendanceBlocked ? 'Không tính điểm danh hôm nay và không phát sinh tiền vé. Bạn vẫn được vào sảnh giao lưu.' : (Array.isArray(me.timeSlots) && me.timeSlots.length ? 'Khung giờ đã chọn: ' + me.timeSlots.join(' · ') : 'Điểm danh hôm nay đã được ghi nhận.'));
     if (checkinEdit) {
       checkinEdit.disabled = ownerLounge || socialMode;
       checkinEdit.hidden = ownerLounge;
@@ -4430,7 +4430,7 @@
  #pzl.pzl-call-mode #pzlVideos.pzl-meet-group-call figure.pzl-meet-tile{width:100%;height:auto;aspect-ratio:4/3;min-height:clamp(108px,18vh,170px);max-height:none}
 }
 #toastContainer{z-index:10050!important}
-/* Giao diện sảnh chờ sáng theo mẫu Vân Trì */
+/* Legacy light palette baseline; final premium navy override is applied at the end. */
 #pzl{background:linear-gradient(135deg,#eef8f4 0%,#f7f8fb 52%,#fff8ed 100%);color:#172033;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px}
 #pzl>*{max-width:1000px;padding-inline:18px}
 #pzl header{min-height:76px;border-bottom:1px solid rgba(100,116,139,.18);display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -5022,6 +5022,155 @@
 #pzl.pzl-direct-call-mode #pzlCallBar{background:linear-gradient(180deg,#0b1b2d,#081321)!important;border-top:1px solid #22384d!important;}
 #pzl.pzl-direct-call-mode .pzl-meet-end{background:#d6384b!important;}
 #pzl.pzl-direct-call-mode .pzl-meet-empty{background:transparent!important;color:#dbeafe!important;}
+
+/* FINAL VÂN TRÌ LOUNGE THEME — premium navy like the supplied home-screen concept.
+   The older light lounge palette above is intentionally superseded here. */
+#pzl{
+  width:100vw!important;max-width:100vw!important;min-width:0!important;
+  overflow-x:hidden!important;overscroll-behavior:contain;
+  background:
+    radial-gradient(ellipse at 12% -8%,#123f70 0%,transparent 38%),
+    radial-gradient(ellipse at 92% 14%,#0d3158 0%,transparent 34%),
+    linear-gradient(160deg,#06152b 0%,#081d38 52%,#061326 100%)!important;
+  color:#edf5ff!important;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif!important;
+}
+#pzl,#pzl *{box-sizing:border-box}
+#pzl>*{
+  width:min(100%,1320px)!important;max-width:1320px!important;min-width:0!important;
+  margin-inline:auto!important;padding-inline:clamp(12px,2vw,24px)!important;
+}
+#pzl>header{
+  flex:0 0 auto;min-height:78px!important;display:flex!important;align-items:center!important;
+  justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important;
+  background:linear-gradient(100deg,#071a33ee,#0d2c50ee)!important;
+  border-bottom:1px solid #31577d!important;box-shadow:0 8px 24px #0003;
+}
+#pzl header #pzlTitle{min-width:0;color:#fff!important;font-size:clamp(18px,2vw,25px)!important;font-weight:900!important;letter-spacing:-.02em;overflow-wrap:anywhere}
+#pzl header>span{display:flex!important;align-items:center;gap:8px;width:auto!important;flex:0 0 auto}
+#pzl header button{background:#183a60!important;color:#f3f8ff!important;border:1px solid #426487!important;border-radius:13px!important;min-height:42px!important;padding:9px 15px!important}
+#pzl header button.bad{background:#d83e51!important;color:#fff!important;border:0!important}
+#pzl #pzlLobbyStatus{flex:0 0 auto;min-width:0}
+#pzl #pzlHint{
+  margin:12px 0 10px!important;padding:13px 16px!important;
+  border:1px solid #31577c!important;border-radius:16px!important;
+  background:linear-gradient(110deg,#102d4d,#0d2543)!important;
+  color:#e4efff!important;font-size:clamp(13px,1.3vw,16px)!important;line-height:1.55;
+  white-space:normal!important;overflow-wrap:anywhere;box-shadow:0 5px 18px #0002;
+}
+#pzl #pzlStart{
+  min-height:58px!important;margin:7px 0 12px!important;padding:13px 18px!important;
+  border:1px solid #ffd36c!important;border-radius:16px!important;
+  background:linear-gradient(100deg,#ff9e0b,#ffbd24)!important;color:#10223b!important;
+  font-size:clamp(16px,2vw,20px)!important;font-weight:950!important;
+  box-shadow:0 8px 22px #f59e0b38!important;
+}
+#pzl #pzlStart.on{background:linear-gradient(100deg,#164f89,#2673b8)!important;border-color:#70baff!important;color:#fff!important}
+#pzl #pzlStart.locked,#pzl #pzlStart:disabled{background:linear-gradient(100deg,#405671,#627991)!important;border-color:#7088a1!important;color:#e7eff8!important;opacity:.78}
+#pzl #pzlConnectionStatus{background:#3a2a16!important;border-color:#d79b3f!important;color:#ffdda2!important}
+#pzl #pzlConnectionStatus button{background:#1766a5!important;color:#fff!important}
+#pzl nav{
+  flex:0 0 auto;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:9px!important;padding-top:9px!important;padding-bottom:11px!important;
+  border-bottom:1px solid #29496b;
+}
+#pzl nav button{
+  width:100%;min-width:0!important;min-height:50px!important;padding:9px 6px!important;
+  border-radius:14px!important;border:1px solid #315577!important;
+  background:linear-gradient(145deg,#132f50,#102642)!important;color:#dbeafe!important;
+  font-size:clamp(11px,1.1vw,14px)!important;line-height:1.25!important;
+  white-space:normal!important;overflow-wrap:anywhere;box-shadow:0 4px 12px #0002;
+}
+#pzl nav button.on{
+  background:linear-gradient(110deg,#1767a5,#2384c6)!important;
+  border-color:#56b4f0!important;color:#fff!important;box-shadow:0 6px 18px #0879bb44!important;
+}
+#pzl nav button.new::after{color:#ffb422!important}
+#pzl main{
+  flex:1 1 auto;min-width:0!important;width:100%!important;max-width:1320px!important;
+  overflow-x:hidden!important;overflow-y:auto!important;padding-top:8px!important;
+  padding-bottom:max(22px,env(safe-area-inset-bottom,0px))!important;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+}
+#pzl main>section{min-width:0!important;width:100%}
+#pzl #pzlPane-list{min-width:0!important}
+#pzl .pzl-rules{
+  background:linear-gradient(110deg,#342a1a,#302719)!important;
+  border:1px solid #a87934!important;border-left:4px solid #ffb52d!important;
+  border-radius:14px!important;color:#ffe9bf!important;
+  box-shadow:0 6px 18px #0003!important;
+}
+#pzl .pzl-rules>b{color:#ffd27d!important}
+#pzl .pzl-checkin-card{
+  margin:14px 0!important;padding:clamp(14px,2vw,21px)!important;
+  background:linear-gradient(135deg,#102d4d 0%,#102744 58%,#132f50 100%)!important;
+  border:1px solid #3277a9!important;border-left:4px solid #21c6b4!important;
+  border-radius:19px!important;color:#f1f7ff!important;
+  box-shadow:0 12px 30px #0003,inset 0 1px 0 #ffffff0a!important;
+}
+#pzl .pzl-checkin-top>b{color:#f2f7ff!important;font-size:clamp(14px,1.4vw,17px)!important;font-weight:950!important}
+#pzl .pzl-checkin-guide{color:#b9cde2!important;font-size:13px!important;line-height:1.55}
+#pzl .pzl-checkin-state{background:#123f4c!important;color:#6ce8d1!important;border:1px solid #237c7a}
+#pzl .pzl-checkin-state.social{background:#183e66!important;color:#9ed1ff!important;border:1px solid #3478b3}
+#pzl .pzl-checkin-slots{color:#d7e7f8!important;font-size:14px!important;line-height:1.6}
+#pzl .pzl-checkin-edit{
+  background:linear-gradient(100deg,#ff9d0a,#ffbf2c)!important;color:#14243c!important;
+  border:1px solid #ffe09a!important;border-radius:14px!important;
+  box-shadow:0 7px 18px #f59e0b2b!important;font-weight:950!important;
+}
+#pzl .pzl-checkin-edit:disabled{
+  background:linear-gradient(100deg,#405671,#627991)!important;border-color:#7088a1!important;
+  color:#e7eff8!important;opacity:.8!important;
+}
+#pzl .pzl-view{display:flex!important;align-items:center;gap:9px!important;flex-wrap:wrap;margin:13px 0!important}
+#pzl .pzl-view>b{color:#edf5ff!important;font-weight:900!important}
+#pzl .pzl-view button{background:#163657!important;color:#dcecff!important;border:1px solid #315b80!important;border-radius:999px!important}
+#pzl .pzl-view button.on{background:#176db0!important;color:#fff!important;border-color:#55b5ef!important}
+#pzl #pzlMembers{min-width:0!important}
+#pzl #pzlMembers>.row{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;
+  min-width:0!important;margin:8px 0!important;padding:14px 16px!important;
+  background:linear-gradient(110deg,#102c4b,#112944)!important;
+  color:#f1f7ff!important;border:1px solid #294e72!important;border-radius:14px!important;
+  box-shadow:0 5px 15px #0002!important;overflow-wrap:anywhere;
+}
+#pzl #pzlMembers>.row>span:first-child{min-width:0;color:#edf5ff!important;font-weight:750}
+#pzl #pzlMembers>.row>span:last-child{flex:0 1 auto;text-align:right}
+#pzl #pzlMembers>.row>span:last-child[style]{color:#6ee7c4!important}
+#pzl #pzlMembers>.row:last-child{border-bottom:1px solid #294e72!important}
+#pzl .pzl-time-group{
+  background:linear-gradient(135deg,#102c4b,#102541)!important;
+  border:1px solid #31587c!important;border-radius:15px!important;color:#eaf3ff!important;
+  box-shadow:0 6px 18px #0002!important;
+}
+#pzl .pzl-time-group h4{color:#6ee7d1!important}
+#pzl .pzl-time-group h4 small{color:#aac2dd!important}
+#pzl .pzl-queue-section{background:#102b49!important;border:1px solid #31587c!important;color:#eaf3ff!important}
+#pzl .pzl-queue-title{color:#71e5d3!important}
+#pzl .pzl-queue-item{border-top:1px solid #294b6e!important}
+#pzl .pzl-queue-name{color:#eff6ff!important}
+#pzl .pzl-queue-empty{color:#a9bfd7!important}
+#pzl .bar{background:linear-gradient(110deg,#3b2b17,#342819)!important;color:#ffe8c0!important;border:1px solid #926a31!important}
+#pzl .bar button{background:#176fae!important;color:#fff!important}
+#pzl p{color:#b8cbe0}
+@media(max-width:640px){
+  #pzl>*{padding-inline:12px!important}
+  #pzl>header{min-height:66px!important;padding-top:calc(8px + env(safe-area-inset-top,0px))!important;padding-bottom:8px!important}
+  #pzl header #pzlTitle{font-size:18px!important;line-height:1.2}
+  #pzl header button{min-height:40px!important;padding:8px 10px!important;font-size:12px!important}
+  #pzl #pzlHint{font-size:13px!important;padding:11px 12px!important}
+  #pzl nav{gap:6px!important;padding-top:7px!important;padding-bottom:8px!important}
+  #pzl nav button{min-height:48px!important;padding:7px 3px!important;font-size:11px!important;border-radius:11px!important}
+  #pzl main{padding-top:4px!important}
+  #pzl .pzl-checkin-card{padding:13px!important;border-radius:15px!important}
+  #pzl #pzlMembers>.row{padding:12px!important;gap:7px!important}
+  #pzl #pzlMembers>.row>span:last-child{font-size:11px!important}
+}
+@media(min-width:641px){
+  #pzl #pzlPane-list{max-width:1100px;margin-inline:auto}
+}
+@media(prefers-reduced-motion:reduce){#pzl *,#pzl *::before,#pzl *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+/* End premium lounge override */
+
 `;
     document.head.appendChild(css);
     const el = document.createElement('div'); el.id = 'pzl';

@@ -398,7 +398,12 @@
     const quick = box.querySelector('.pz-guest-main-actions');
     const lounge = $('pzLounge');
     const extra = [quick, lounge].filter(Boolean);
-    extra.forEach(node => { if (node.parentElement !== details) details.appendChild(node); });
+    if (document.body.classList.contains('pz-peakzone-main-home')) {
+      const live = box.querySelector('#gSecLive');
+      extra.forEach(node => { if (node && node.parentElement !== box && live) box.insertBefore(node, live); });
+    } else {
+      extra.forEach(node => { if (node.parentElement !== details) details.appendChild(node); });
+    }
   }
 
   function buildStickyAction(box) {

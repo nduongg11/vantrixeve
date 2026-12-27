@@ -9,6 +9,112 @@
 
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+  // The guest lounge redesign and the PeakZone main home share #tab-rooms.
+  // Keep two explicit presentation modes so the Home action can return to the
+  // real PeakZone guest dashboard (Live / Registration / Tournaments), rather
+  // than simply re-showing the Sảnh Trà Đá landing screen.
+  const PEAKZONE_MAIN_HOME_CLASS = 'pz-peakzone-main-home';
+  function installPeakZoneMainHomeStyles() {
+    if ($('pzPeakZoneMainHomeStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'pzPeakZoneMainHomeStyles';
+    style.textContent = `
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #pzLoungeHomeHeader,
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #pzHomeAttendance,
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #pzHomeQueue,
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #pzHomeFeed,
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #pzHomeOnline,
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #pzHomeUtilities,
+      body.pz-guest-mode.pz-peakzone-main-home #pzGuestStickyTicket,
+      body.pz-guest-mode.pz-peakzone-main-home #pzHomeBottomNav { display:none!important; }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-home-legacy-welcome { display:block!important; }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-bottom-nav,
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-home-legacy-nav {
+        position:fixed!important; z-index:10020!important; left:50%!important; right:auto!important;
+        bottom:calc(7px + env(safe-area-inset-bottom,0px))!important;
+        display:flex!important; visibility:visible!important; opacity:1!important; pointer-events:auto!important;
+        width:min(620px,calc(100% - 18px))!important; max-width:620px!important;
+        min-height:68px!important; margin:0!important; padding:7px 6px!important;
+        transform:translateX(-50%)!important; gap:3px!important;
+        border:1px solid rgba(121,171,227,.5)!important; border-radius:19px!important;
+        background:rgba(7,22,45,.98)!important; box-shadow:0 12px 32px rgba(0,0,0,.46)!important;
+        backdrop-filter:blur(14px)!important;
+      }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-bottom-nav button {
+        display:flex!important; flex:1 1 0!important; flex-direction:column!important;
+        align-items:center!important; justify-content:center!important; gap:3px!important;
+        min-width:0!important; min-height:52px!important; padding:4px 2px!important;
+        border:1px solid transparent!important; border-radius:11px!important;
+        background:transparent!important; color:#c6d5e8!important;
+      }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-bottom-nav button span { font-size:19px!important; line-height:1!important; }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-bottom-nav button small { display:block!important; color:inherit!important; font-size:9px!important; line-height:1.1!important; font-weight:800!important; white-space:nowrap!important; }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-bottom-nav button.pz-tab-on,
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-bottom-nav button.is-active { color:#ffbf2e!important; background:rgba(255,191,46,.08)!important; }
+      body.pz-guest-mode.pz-peakzone-main-home #mainApp main { padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important; }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard { display:block!important; max-width:760px!important; padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important; }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #gSecLive #gGuestLobbyQueue.pz-home-legacy-queue { display:block!important; }
+      html body.vt-profile-open.vt-profile-own #pzl #vtProfile.vt-personal-profile-screen {
+        display:block!important; visibility:visible!important; opacity:1!important; pointer-events:auto!important;
+        position:fixed!important; inset:0!important; z-index:10080!important; overflow-x:hidden!important; overflow-y:auto!important;
+      }
+      html body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav {
+        display:flex!important; visibility:visible!important; opacity:1!important; pointer-events:auto!important;
+        position:fixed!important; left:50%!important; right:auto!important;
+        bottom:calc(5px + env(safe-area-inset-bottom,0px))!important; z-index:10100!important;
+        transform:translateX(-50%)!important;
+      }
+      html body.vt-profile-open.vt-profile-own #pzl>.vt-chat-bottom-nav { display:none!important; visibility:hidden!important; pointer-events:none!important; }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  }
+  function restorePeakZoneGuestQuickActions() {
+    const box = $('guestHomeCard');
+    const live = box?.querySelector('#gSecLive');
+    if (!box || !live) return;
+    const utilities = $('pzHomeUtilities');
+    const quick = box.querySelector('.pz-guest-main-actions');
+    if (quick && utilities?.contains(quick)) box.insertBefore(quick, live);
+    const lounge = $('pzLounge');
+    if (lounge && utilities?.contains(lounge)) box.insertBefore(lounge, live);
+  }
+  function activatePeakZoneMainHome() {
+    if (!(window.session?.role === 'guest' || document.body.classList.contains('pz-guest-mode'))) return;
+    installPeakZoneMainHomeStyles();
+    document.body.classList.add(PEAKZONE_MAIN_HOME_CLASS);
+    restorePeakZoneGuestQuickActions();
+    window.pzApplyGuestTabs?.();
+    // Select the live section first (which also updates the original 5-tab nav),
+    // then return the viewport to the top of the true PeakZone home.
+    window.scrollGuestSection?.('gSecLive');
+    const personalTab = document.querySelector('#guestHomeCard .pz-guest-bottom-nav [data-tab="me"] small');
+    if (personalTab) personalTab.textContent = 'Cá nhân';
+    window.scrollTo?.({ top: 0, behavior: 'auto' });
+  }
+  function leavePeakZoneMainHome() {
+    document.body.classList.remove(PEAKZONE_MAIN_HOME_CLASS);
+  }
+  installPeakZoneMainHomeStyles();
+
+  // The legacy guest tab labelled "Cá nhân" should open the full profile screen,
+  // not merely the small match-statistics section. Capture it before the old
+  // tab handler so its five-item profile dock remains in control.
+  document.addEventListener('click', event => {
+    const button = event.target?.closest?.('#guestHomeCard .pz-guest-bottom-nav [data-tab="me"]');
+    if (!button) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    Promise.resolve(window.VTOpenMyProfile?.()).catch(error => console.warn('[PeakZone profile navigation]', error));
+  }, true);
+
+  // If a lounge/chat overlay is opened again from the main home, restore the
+  // Sảnh mode. The Home action will re-enter this mode on the next return.
+  document.addEventListener('click', event => {
+    if (event.target?.closest?.('#guestHomeCard [onclick*="PZLobbyOpen"], #guestHomeCard [data-home-lobby], #guestHomeCard [data-home-checkin]')) {
+      leavePeakZoneMainHome();
+    }
+  }, true);
   const ICONS = Object.freeze({
     bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
     chat: '<path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.7-.8L4 20l1.2-3.7A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.4 8 7.5Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
@@ -462,6 +568,7 @@
     // PeakZone's actual main application. It must never route back to the
     // lounge list (#pzlTab-list) because the user explicitly chose Trang chủ.
     closeProfile();
+    leavePeakZoneMainHome();
     document.body.classList.remove(
       'pz-board-ui', 'pz-games-overlay-open', 'vt-chat-screen-active',
       'vt-profile-open', 'vt-profile-own'
@@ -517,12 +624,9 @@
     const finishMainNavigation = () => {
       if (mainApp) mainApp.classList.remove('hidden');
       if (isGuestMain) {
-        window.pzApplyGuestTabs?.();
-        const liveTab = document.querySelector('#guestHomeCard .pz-guest-bottom-nav button[onclick*="gSecLive"]');
-        if (liveTab) liveTab.click();
-        else if (typeof window.scrollGuestSection === 'function') window.scrollGuestSection('gSecLive');
-        else $('gSecLive')?.scrollIntoView({ behavior: 'auto', block: 'start' });
+        activatePeakZoneMainHome();
       } else {
+        leavePeakZoneMainHome();
         window.scrollTo?.({ top: 0, behavior: 'auto' });
       }
     };

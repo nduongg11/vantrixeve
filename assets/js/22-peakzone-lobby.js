@@ -4325,6 +4325,8 @@
   window.addEventListener('orientationchange', syncChatMobileShell, { passive: true });
   function show(t) {
     tab = t; pick = -1;
+    const shell = $('pzl');
+    if (shell) { shell.hidden = false; shell.removeAttribute('aria-hidden'); }
     $('pzl')?.classList.toggle('pzl-call-mode', t === 'call');
     if (t === 'call') ensureLiveKitStyles();
     const isGame = t === 'chess' || t === 'xiangqi';
@@ -4334,6 +4336,7 @@
     $('pzl')?.classList.toggle('pzl-board-home-focus', t === 'boardrooms');
     $('pzl')?.classList.toggle('pzl-game-page-focus', isGame);
     document.body.classList.toggle('pz-board-ui', isBoardUi);
+    document.body.classList.toggle('pz-games-overlay-open', isBoardUi);
     const pane = isGame ? 'game' : t;
     const navTab = isGame ? 'boardrooms' : t;
     ['list', 'game', 'chat', 'call', 'boardrooms'].forEach(p => { const el=$('pzlPane-' + p); if(el) el.hidden = p !== pane; });
@@ -4362,6 +4365,92 @@
     renderGames();
     if (t === 'chat') { renderChat(); markCurrentThreadRead(); }
   }
+
+  // Open the games hub independently from the check-in / queue dashboard.
+  // The old navigation called PZLobbyOpen() first; for owners that opens the
+  // owner queue modal, and for guests with a join already in flight it may
+  // return false before the boardroom tab is available. Both cases left the
+  // homepage visible underneath its own controls. The board hub is safe to
+  // display without a queue membership; membership is only needed to invite
+  // another player into a live game.
+  let gamesHubJoinPromise = null;
+  async function ensureGameLobbyMember() {
+    if (me) return true;
+    if (session?.role !== 'guest') return false;
+    if (gamesHubJoinPromise) return gamesHubJoinPromise;
+    gamesHubJoinPromise = (async () => {
+      const until = Date.now() + 8000;
+      while (joining && !me && Date.now() < until) {
+        await new Promise(resolve => setTimeout(resolve, 120));
+      }
+      if (!me && !joining) {
+        blockedSession = '';
+        await join();
+      }
+      return !!me;
+    })().finally(() => { gamesHubJoinPromise = null; });
+    return gamesHubJoinPromise;
+  }
+
+  window.PZOpenGamesHub = function () {
+    try { build(); }
+    catch (error) { console.warn('[PeakZone games hub] build failed', error); return false; }
+    const root = $('pzl');
+    if (!root) return false;
+    // Always leave floating-chat mode before opening the full-screen games page.
+    // Otherwise a previous chat bubble can keep the shell transparent/small and
+    // make the old Sảnh Trà Đá page appear mixed with the board catalog.
+    root.classList.remove('pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode');
+    root.hidden = false;
+    root.removeAttribute('aria-hidden');
+    root.style.removeProperty('display');
+    document.body.classList.add('pz-board-ui', 'pz-games-overlay-open');
+    show('boardrooms');
+    const boardPane = $('pzlPane-boardrooms');
+    if (boardPane) boardPane.hidden = false;
+    syncChatFabVisibility();
+    // Reconnect a guest session in the background. Do not make opening the
+    // games page depend on a successful queue/check-in RPC.
+    if (session?.role === 'guest' && !me) {
+      ensureGameLobbyMember().then(ready => {
+        if (ready && root.isConnected && !root.hidden && tab === 'boardrooms') show('boardrooms');
+      }).catch(error => console.warn('[PeakZone games hub] lobby reconnect', error));
+    }
+    return true;
+  };
+
+  if (!window.__PZ_GAMES_NAV_CAPTURE_BOUND__) {
+    window.__PZ_GAMES_NAV_CAPTURE_BOUND__ = true;
+    document.addEventListener('click', event => {
+      const gameButton = event.target.closest('#vtNav [data-nav="game"], #pzHomeBottomNav [data-home-tab="games"]');
+      if (!gameButton) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const opened = window.PZOpenGamesHub?.();
+      if (!opened) console.warn('[PeakZone games hub] navigation could not open the isolated games page');
+    }, true);
+  }
+
+  async function openBoardGame(kind) {
+    if (kind !== 'chess' && kind !== 'xiangqi') return false;
+    if (!me) {
+      if (session?.role === 'admin') {
+        toast('Chủ sân hãy chọn một phòng giao lưu trước khi mời đối thủ chơi.', 'info');
+        openOwnerLobbyDashboard();
+        show('boardrooms');
+        return false;
+      }
+      const ready = await ensureGameLobbyMember();
+      if (!ready) {
+        show('boardrooms');
+        toast('Chưa kết nối được sảnh giao lưu. Bạn vẫn có thể xem danh mục trò chơi; hãy thử lại khi kết nối ổn định.', 'info');
+        return false;
+      }
+    }
+    show(kind);
+    return true;
+  }
+
   function renderPanel() {
     if (!$('pzl')) return false;
     if (!me && session?.role === 'guest') {
@@ -5269,9 +5358,14 @@
 #pzl .pz-board-public-entry b{font-size:14px;color:#fff}
 #pzl .pz-board-public-entry small{font-size:11px;color:#aac3df}
 #pzl .pz-board-public-entry>strong{font-size:25px;color:#d4e8ff}
-body.pz-board-ui #pzHomeBottomNav{z-index:10020!important}
-body.pz-board-ui #pzHomeBottomNav [data-home-tab="games"]{color:#ffba28!important}
-body.pz-board-ui #pzHomeBottomNav [data-home-tab="games"] small{font-weight:950}
+body.pz-board-ui #pzHomeBottomNav,
+body.pz-board-ui #pzMobileDock,
+body.pz-board-ui #pzGuestStickyTicket,
+body.pz-board-ui #pzGuestStickyTicketButton{display:none!important}
+/* A board page is a separate full-screen destination, never a layer mixed with Sảnh Trà Đá. */
+body.pz-board-ui #mainApp{visibility:hidden!important;pointer-events:none!important}
+body.pz-games-overlay-open #pzl{position:fixed!important;inset:0!important;z-index:10050!important;display:flex!important;visibility:visible!important;pointer-events:auto!important}
+body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:none!important}
 /* The invitation and live boards use the same navy shell; traditional board squares remain readable. */
 #pzl .pz-game-page-inner{padding-top:10px}
 #pzl .pz-game-head{background:linear-gradient(120deg,#0d3157,#0b2443)!important;border:1px solid #28649b!important;border-radius:20px!important;box-shadow:0 10px 24px #0004!important}
@@ -5498,6 +5592,9 @@ body.pz-board-ui #pzHomeBottomNav [data-home-tab="games"] small{font-weight:950}
           .finally(() => { if (retryButton.isConnected) { retryButton.disabled = false; retryButton.textContent = 'Thử kết nối lại'; } });
         return;
       }
+      // Phòng cờ là một trang độc lập, không cần phiên thành viên trong hàng chờ.
+      // Cho phép mở mục này ngay cả khi người dùng chưa điểm danh / chưa kết nối sảnh.
+      if (d.tab === 'boardrooms') { window.PZOpenGamesHub?.(); return; }
       if (!me) return;
       else if (d.tab) { show(d.tab); syncChatFabVisibility(); }
       else if (d.chatBubbleEnable !== undefined) { setChatFabDismissed(false); renderChatHeads(); syncChatFabVisibility(); toast('Đã bật bong bóng Trà đá Vân Trì. Biểu tượng sẽ nằm ở góc dưới màn hình.','success'); }
@@ -5557,7 +5654,7 @@ body.pz-board-ui #pzHomeBottomNav [data-home-tab="games"] small{font-weight:950}
       else if (b.dataset.voiceRetake!==undefined) { clearVoiceDraft(); startVoiceMessage(); }
       else if (b.dataset.voiceCancel!==undefined) { clearVoiceDraft(); setVoiceButtonState('idle'); }
       else if (d.chatRecall) { openChatMoreMessage = ''; recallChatMessage(d.chatRecall); }
-      else if (d.boardOpen === 'chess' || d.boardOpen === 'xiangqi') show(d.boardOpen);
+      else if (d.boardOpen === 'chess' || d.boardOpen === 'xiangqi') openBoardGame(d.boardOpen).catch(error => { console.warn('[PeakZone game entry]', error); show('boardrooms'); });
       else if (d.boardOpen === 'public') {
         $('pzlBoardHub').hidden = true; $('pzlPublicBoards').hidden = false;
         try { window.PZBoardRooms?.mount?.($('pzlPublicBoardsMount')); } catch (e) { console.warn('[PeakZone board rooms]', e); }
@@ -5569,7 +5666,19 @@ body.pz-board-ui #pzHomeBottomNav [data-home-tab="games"] small{font-weight:950}
         else editMyTimeSlots();
       }
       else if (d.ownerView) { ownerView = d.ownerView; renderOwner(); }
-      else if (d.do === 'hide') { el.hidden = true; document.body.classList.remove('pz-board-ui'); }
+      else if (d.do === 'hide') {
+        if (el.classList.contains('pzl-board-home-focus') || el.classList.contains('pzl-game-page-focus')) {
+          // Back from the board catalog/game returns to Sảnh Trà Đá, not to
+          // the legacy main homepage and not to a half-hidden overlay.
+          show('list');
+          el.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus');
+          document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+        } else {
+          el.hidden = true;
+          el.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus', 'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode');
+          document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+        }
+      }
       else if (d.do === 'leave') leave();
       else if (d.do === 'start') setReady(!me.ready);
       else if (d.callLobby !== undefined) show('list');

@@ -224,10 +224,21 @@
         <span class="pz-home-brand-title"><b>Sảnh Trà Đá</b><small>Cùng chơi · Cùng vui · Cùng phát triển</small></span>
       </div>
       <div class="pz-home-head-actions">
+        <button type="button" class="pz-home-icon-btn pz-home-main-btn" data-home-main aria-label="Về giao diện trang chủ chính" title="Về giao diện trang chủ chính">⌂</button>
         <button type="button" class="pz-home-icon-btn" data-home-community aria-label="Mở bảng tin cộng đồng" title="Bảng tin cộng đồng">✉</button>
         <button type="button" class="pz-home-user-avatar" data-home-profile aria-label="Mở hồ sơ cá nhân" title="Hồ sơ cá nhân">${avatarHtml}</button>
       </div>`;
     box.prepend(node);
+    node.querySelector('[data-home-main]')?.addEventListener('click', () => {
+      if (typeof window.PZReturnToMainInterface === 'function') window.PZReturnToMainInterface();
+      else {
+        const root = $('pzl');
+        if (root) root.hidden = true;
+        document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+        if (typeof window.scrollGuestSection === 'function') window.scrollGuestSection('gSecLive');
+        else $('gSecLive')?.scrollIntoView({ behavior:'smooth', block:'start' });
+      }
+    });
     node.querySelector('[data-home-community]')?.addEventListener('click', openCommunity);
     node.querySelector('[data-home-profile]')?.addEventListener('click', () => showSection('me'));
   }
@@ -495,11 +506,16 @@
     }
     if (tab === 'community') { if (pzl) pzl.hidden = true; document.body.classList.remove('pz-board-ui'); openCommunity(); return; }
     setActiveNav(tab);
+    if (tab === 'games') {
+      // Trò chơi không phải là trang xé vé: mở thẳng Phòng cờ, không gọi
+      // PZLobbyOpen() (vốn có thể mở dashboard chủ sân hoặc chờ check-in).
+      const opened = window.PZOpenGamesHub?.();
+      if (!opened) console.warn('[PZ home nav] games hub could not be opened');
+      return;
+    }
     try {
       const opened = await window.PZLobbyOpen?.();
-      if (tab === 'games' && opened) {
-        setTimeout(() => document.getElementById('pzlTab-boardrooms')?.click(), 80);
-      } else if (tab === 'lobby' && opened) {
+      if (tab === 'lobby' && opened) {
         setTimeout(() => document.getElementById('pzlTab-list')?.click(), 80);
       }
     } catch (error) { console.warn('[PZ home nav]', error); }

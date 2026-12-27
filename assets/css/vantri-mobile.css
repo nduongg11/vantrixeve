@@ -1127,3 +1127,95 @@ body.vt-profile-open #vtNav{display:none!important;visibility:hidden!important;p
   html body #pzl #vtHome .vt-top-actions>button:not(.vt-avatar){width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important}
   html body #pzl #vtHome .vt-top-actions .vt-header-avatar{width:37px!important;height:37px!important;min-height:37px!important}
 }
+
+/* 2026-12-28: waiting-room + personal profile alignment to the supplied references. */
+#pzl #vtHome .vt-wait-screen{gap:10px;padding:0 0 14px}
+#pzl #vtHome .vt-wait-topbar{
+  grid-template-columns:28px 44px minmax(0,1fr) 38px 38px;
+  gap:7px;align-items:center;padding:5px 0 10px;min-height:70px;
+}
+#pzl #vtHome .vt-wait-topbar>img{width:44px;height:44px}
+#pzl #vtHome .vt-wait-topbar>div b{font-size:14px}
+#pzl #vtHome .vt-wait-topbar>div small{font-size:10px}
+#pzl #vtHome .vt-wait-topbar .vt-back-button{width:28px;height:38px;min-height:38px;border:0;background:transparent;border-radius:8px}
+#pzl #vtHome .vt-wait-topbar .vt-wait-bell{position:relative;width:38px;height:38px;min-height:38px;border-radius:50%;background:#0c2d55}
+#pzl #vtHome .vt-wait-topbar .vt-wait-bell .vt-notif-badge{position:absolute;top:-5px;right:-4px;display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border:1px solid #082249;border-radius:999px;background:#f04444;color:#fff;font-size:9px;font-weight:950}
+#pzl #vtHome .vt-wait-topbar .vt-wait-own-avatar{width:38px;height:38px;min-height:38px;border:2px solid #d5eaff;background:#174b7b}
+#pzl #vtHome .vt-wait-hero{padding:14px;border-width:1px;border-radius:19px;background:radial-gradient(ellipse at 12% 8%,#0b4c94 0,#0b2c58 43%,#081c39 100%)}
+#pzl #vtHome .vt-wait-status-title>b{font-size:16px}
+#pzl #vtHome .vt-wait-hero-head>div>small{font-size:10px;line-height:1.35}
+#pzl #vtHome .vt-wait-count{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:4px;row-gap:0}
+#pzl #vtHome .vt-wait-count>.vt-icon{grid-row:1;grid-column:1;width:20px;height:20px}
+#pzl #vtHome .vt-wait-count>b{grid-row:1;grid-column:2;font-size:20px}
+#pzl #vtHome .vt-wait-count>small{grid-row:2;grid-column:1/3;text-align:center}
+#pzl #vtHome .vt-wait-avatar-strip{justify-content:flex-start;min-height:64px;margin:10px 0 9px;padding:0 5px;overflow:hidden}
+#pzl #vtHome .vt-wait-avatar-strip .vt-avatar{width:51px;height:51px;min-height:51px;margin-left:7px;border:2px solid #dceeff}
+#pzl #vtHome .vt-wait-avatar-strip .vt-avatar:first-child{margin-left:0}
+#pzl #vtHome .vt-wait-avatar-strip .vt-avatar-more{width:51px;height:51px;flex:0 0 51px;margin-left:7px;border:2px solid #1d73ef;background:#071c3a;font-size:17px}
+#pzl #vtHome .vt-wait-action{position:static;z-index:auto;margin:8px 0 0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none}
+#pzl #vtHome .vt-wait-action .vt-main-action{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;padding:10px 14px;border:1px solid #ffc94b;border-radius:999px;background:linear-gradient(100deg,#ffb20a,#ff7b00);color:#fff;font-size:15px;font-weight:950;box-shadow:0 5px 14px #f28b1238}
+#pzl #vtHome .vt-wait-action .vt-main-action.is-paused{border-color:#ffc94b;background:linear-gradient(100deg,#ffb20a,#ff7b00);color:#fff}
+#pzl #vtHome .vt-wait-action .vt-main-action .vt-icon{width:21px;height:21px;stroke-width:2.5}
+#pzl #vtHome .vt-wait-action-note{display:block;margin:6px 0 0;color:#e4efff;font-size:10px;text-align:center;line-height:1.3}
+#pzl #vtHome .vt-wait-current,#pzl #vtHome .vt-wait-members-panel{padding:13px;border:0;border-top:1px solid #1e4775;border-radius:0;background:transparent;box-shadow:none}
+#pzl #vtHome .vt-wait-section-head{margin-bottom:9px}
+#pzl #vtHome .vt-wait-section-head h2{font-size:14px}
+#pzl #vtHome .vt-wait-section-head h2>.vt-icon{width:21px;height:21px;color:#ffc52e}
+#pzl #vtHome .vt-wait-info-grid{gap:7px}
+#pzl #vtHome .vt-wait-info-card{
+  display:grid;grid-template-columns:28px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;
+  align-items:center;justify-items:start;column-gap:6px;row-gap:3px;min-height:72px;padding:9px 8px;
+  border:1px solid #285487;border-radius:13px;background:linear-gradient(145deg,#112f57,#0a2040);text-align:left;
+}
+#pzl #vtHome .vt-wait-info-card>span{grid-column:1;grid-row:1/3;display:grid;place-items:center;width:28px;height:28px;color:#23c9ff}
+#pzl #vtHome .vt-wait-info-card>span .vt-icon{width:25px;height:25px}
+#pzl #vtHome .vt-wait-info-card>b{grid-column:2;grid-row:1;max-width:100%;font-size:12px;line-height:1.1;white-space:normal;overflow-wrap:anywhere}
+#pzl #vtHome .vt-wait-info-card>small{grid-column:2;grid-row:2;font-size:9px;line-height:1.15}
+#pzl #vtHome .vt-wait-info-card.is-team>span{color:#12bcff}
+#pzl #vtHome .vt-wait-info-card.is-time>span{color:#ff9e21}
+#pzl #vtHome .vt-wait-members-panel{padding-top:8px;padding-bottom:10px}
+#pzl #vtHome .vt-wait-member-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 5px}
+#pzl #vtHome .vt-wait-member{min-height:83px;gap:5px;padding:2px 1px}
+#pzl #vtHome .vt-wait-member-face{position:relative;display:block;width:51px;height:51px;flex:0 0 51px}
+#pzl #vtHome .vt-wait-member-face>.vt-avatar{display:flex;width:51px;height:51px;min-height:51px;border:2px solid #dceeff;background:#174b7b}
+#pzl #vtHome .vt-wait-member-face>.vt-wait-online-dot{position:absolute;right:0;bottom:1px;width:13px;height:13px;border:2px solid #071b38;border-radius:50%;background:#15e77d;box-shadow:0 0 0 1px #0c5e44}
+#pzl #vtHome .vt-wait-member>b{font-size:10px}
+#pzl #vtHome .vt-wait-member>small{display:none}
+#pzl #vtHome .vt-wait-tip{gap:9px;padding:8px 10px;border-color:#2879cf;border-radius:13px;background:linear-gradient(100deg,#0b3d79,#092753)}
+#pzl #vtHome .vt-wait-tip>span{width:29px;height:29px;flex-basis:29px;background:#154da4;color:#ffdb32;font-size:18px}
+#pzl #vtHome .vt-wait-tip b{color:#f4f8ff;font-size:10px}
+#pzl #vtHome .vt-wait-tip small{color:#e1eeff;font-size:9px}
+
+/* Personal profile: brand-led fallback artwork appears only before a cover is uploaded. */
+#pzl #vtProfile .vt-personal-cover.is-default-cover{background:linear-gradient(122deg,#071a3a 0%,#0b4c98 52%,#082653 100%)!important}
+#pzl #vtProfile .vt-personal-cover-default{position:relative;display:flex;align-items:center;gap:10px;width:100%;min-width:0;max-width:100%;padding:8px 10px;color:#fff;text-shadow:0 3px 8px #00112caa}
+#pzl #vtProfile .vt-personal-cover-default>img{display:block;width:62px;height:62px;flex:0 0 62px;object-fit:contain}
+#pzl #vtProfile .vt-personal-cover-default>span{display:flex;min-width:0;flex-direction:column;gap:3px}
+#pzl #vtProfile .vt-personal-cover-default b{color:#fff;font-size:clamp(25px,7vw,38px);font-weight:1000;font-style:italic;line-height:1;letter-spacing:.04em}
+#pzl #vtProfile .vt-personal-cover-default small{color:#eff7ff;font-size:11px;font-weight:950;letter-spacing:.07em}
+#pzl #vtProfile .vt-personal-cover-default em{margin-top:4px;color:#ffd43b;font-size:10px;font-weight:900;font-style:italic}
+#pzl #vtProfile .vt-personal-cover-default>i{display:grid;place-items:center;position:absolute;right:18px;bottom:17px;width:49px;height:49px;border:2px solid #fff5;border-radius:50%;background:#f7cf16;color:#f7cf16;font-size:0;box-shadow:inset -6px -6px 0 #d9a20c,0 3px 12px #00112c88}
+#pzl #vtProfile .vt-personal-cover-default>i::before{content:"🏓";font-size:35px;transform:rotate(17deg)}
+#pzl #vtProfile .vt-personal-cover.has-cover .vt-personal-cover-default{display:none!important}
+#pzl #vtProfile .vt-personal-cover.has-cover{background-color:#071a32!important}
+#pzl #vtProfile .vt-personal-stats{margin:12px 0 14px}
+#pzl #vtProfile .vt-personal-highlights{margin-top:0}
+#pzl #vtProfile .vt-personal-menu{margin-top:12px}
+@media(max-width:420px){
+  #pzl #vtHome .vt-wait-topbar{grid-template-columns:25px 40px minmax(0,1fr) 35px 35px;gap:5px}
+  #pzl #vtHome .vt-wait-topbar>img{width:40px;height:40px}
+  #pzl #vtHome .vt-wait-topbar .vt-wait-own-avatar{width:35px;height:35px;min-height:35px}
+  #pzl #vtHome .vt-wait-topbar .vt-wait-bell{width:35px;height:35px;min-height:35px}
+  #pzl #vtHome .vt-wait-avatar-strip .vt-avatar{width:46px;height:46px;min-height:46px;margin-left:4px}
+  #pzl #vtHome .vt-wait-avatar-strip .vt-avatar-more{width:46px;height:46px;flex-basis:46px;margin-left:4px}
+  #pzl #vtHome .vt-wait-info-grid{gap:5px}
+  #pzl #vtHome .vt-wait-info-card{grid-template-columns:24px minmax(0,1fr);column-gap:4px;padding-inline:6px}
+  #pzl #vtHome .vt-wait-info-card>span{width:24px}
+  #pzl #vtHome .vt-wait-info-card>span .vt-icon{width:22px;height:22px}
+  #pzl #vtHome .vt-wait-info-card>b{font-size:10px}
+  #pzl #vtHome .vt-wait-info-card>small{font-size:8px}
+  #pzl #vtHome .vt-wait-member-face,#pzl #vtHome .vt-wait-member-face>.vt-avatar{width:46px;height:46px;flex-basis:46px;min-height:46px}
+  #pzl #vtProfile .vt-personal-cover-default>img{width:52px;height:52px;flex-basis:52px}
+  #pzl #vtProfile .vt-personal-cover-default>i{right:12px;bottom:12px;width:40px;height:40px}
+  #pzl #vtProfile .vt-personal-cover-default>i::before{font-size:29px}
+}

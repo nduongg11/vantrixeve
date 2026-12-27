@@ -237,8 +237,8 @@
             <button type="button" class="vt-personal-settings" data-profile-settings aria-label="Cài đặt thông báo" title="Cài đặt">⚙</button>
           </header>
           <section class="vt-personal-hero">
-            <div class="vt-personal-cover${coverUrl ? ' has-cover' : ''}"${coverStyle}>
-              ${coverUrl ? '' : '<span class="vt-personal-cover-hint">Thêm ảnh bìa của bạn</span>'}
+            <div class="vt-personal-cover${coverUrl ? ' has-cover' : ' is-default-cover'}"${coverStyle}>
+              ${coverUrl ? '' : `<div class="vt-personal-cover-default"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt=""><span><b>VÂN TRÌ</b><small>PICKLEBALL CLUB</small><em>Kết nối · Giao lưu · Cùng chơi vui!</em></span><i aria-hidden="true">●</i></div>`}
               <button type="button" class="vt-personal-cover-edit" data-profile-cover aria-label="Đổi ảnh bìa" title="Tải ảnh bìa lên">▧</button>
             </div>
             <div class="vt-personal-identity">
@@ -368,6 +368,9 @@
   }
   function returnToMainInterface() {
     closeProfile();
+    document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+    const shell = $('pzl');
+    shell?.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus', 'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode');
     const guestLive = $('gSecLive');
     if (guestLive) {
       // The requested destination is the original guest dashboard with its
@@ -385,6 +388,10 @@
     $('pzlTab-list')?.click();
     render();
   }
+  // Explicit navigation target: legacy main homepage (Trực tiếp / Đăng ký /
+  // Giải đấu / Hồ sơ cá nhân), kept separate from Sảnh Trà Đá.
+  window.PZReturnToMainInterface = returnToMainInterface;
+
   function openConversation(id) {
     $('pzlTab-chat')?.click();
     const tryOpen = () => {
@@ -570,11 +577,12 @@
       : `<div class="vt-queue-empty">Chưa có thành viên trong hàng chờ.</div>`;
     return `
       <header class="vt-topbar">
-        <button type="button" class="vt-brand vt-brand-main" data-vt="main-interface" aria-label="Giao diện chính" title="Giao diện chính">
-          <img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Về giao diện chính Vân Trì" width="64" height="64">
-        </button>
+        <div class="vt-brand vt-brand-main" aria-label="Vân Trì Pickleball Club">
+          <img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" width="64" height="64">
+        </div>
         <div class="vt-top-title"><b>Sảnh Trà Đá</b><small>Cùng chơi · Cùng vui · Cùng phát triển</small></div>
         <div class="vt-top-actions">
+          <button type="button" data-vt="main-interface" aria-label="Về giao diện trang chủ chính" title="Về giao diện trang chủ chính">${iconSvg('home')}</button>
           <button type="button" data-vt="bell" aria-label="Thông báo" title="Thông báo">${iconSvg('bell')}</button>
           ${avatar(me || {}, 'vt-header-avatar')}
         </div>
@@ -628,37 +636,41 @@
     const firstCourt = firstMatch?.courtName || courts[0] || 'Chưa phân sân';
     const matchPlayers = firstMatch ? [...asArray(firstMatch.teamA), ...asArray(firstMatch.teamB)].length : 0;
     const waitStart = currentQueueStart();
-    const waitClock = waitStart ? `<span data-since="${waitStart}">00:00:00</span>` : (status.ready ? 'Đang chờ' : 'Chưa bắt đầu');
-    const waitingMembers = waiting.length ? waiting.map((person, index) => {
+    const waitingMembers = waiting.length ? waiting.map(person => {
       const online = isOnline(person) || person.lobbyOnline === true;
-      return `<button type="button" class="vt-wait-member" data-user="${esc(person.id)}" aria-label="Xem hồ sơ ${esc(getName(person))}">${avatarStatic(person)}<b>${esc(getName(person))}${String(person.id) === String(me?.id) ? ' · Bạn' : ''}</b><small>${online ? '<i></i>Online' : 'Đang chờ'}</small></button>`;
+      return `<button type="button" class="vt-wait-member" data-user="${esc(person.id)}" aria-label="Xem hồ sơ ${esc(getName(person))}"><span class="vt-wait-member-face">${avatarStatic(person)}${online ? '<i class="vt-wait-online-dot" aria-label="Đang online"></i>' : ''}</span><b>${esc(getName(person))}${String(person.id) === String(me?.id) ? ' · Bạn' : ''}</b></button>`;
     }).join('') : `<div class="vt-wait-empty"><span>${iconSvg('users')}</span><b>Chưa có thành viên trong hàng chờ</b><small>Người chơi sẽ xuất hiện ở đây khi bắt đầu xé vé.</small></div>`;
+    const waitMinutes = waitStart ? `${Math.floor(Math.max(0, Date.now() - waitStart) / 60000)} phút` : (status.ready ? 'Đang chờ' : '—');
+    const room = safeRoom() || {};
+    const teamSize = Math.max(1, Math.min(8, Number(room.playersPerTeam || room.players_per_team || room.teamSize) || 4));
     return `<div class="vt-wait-screen">
       <header class="vt-wait-topbar">
         <button type="button" class="vt-back-button" data-vt="home" aria-label="Về trang chủ">${iconSvg('back')}</button>
         <img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" width="48" height="48">
         <div><b>Vân Trì Pickleball</b><small>Phòng chờ ghép trận</small></div>
         <button type="button" class="vt-wait-bell" data-vt="bell" aria-label="Thông báo">${iconSvg('bell')}</button>
+        ${avatar(me || {}, 'vt-wait-own-avatar')}
       </header>
       <section class="vt-wait-hero">
         <div class="vt-wait-hero-head"><div><div class="vt-wait-status-title"><i class="vt-status-dot ${status.ready ? 'is-on' : ''}"></i><b>${status.ready ? 'Đang chờ ghép trận' : (status.blocked ? 'Sảnh giao lưu đang mở' : 'Sẵn sàng ghép trận')}</b></div><small>${status.ready ? 'Cùng tìm đồng đội, tạo trận đấu vui vẻ!' : status.blocked ? 'Điểm danh, xé vé và gọi đồ mới đang tạm khóa.' : 'Bắt đầu xé vé khi bạn đã sẵn sàng.'}</small></div><span class="vt-wait-count">${iconSvg('users')}<b>${waiting.length}</b><small>người</small></span></div>
         <div class="vt-wait-avatar-strip">${waiting.length ? `${waitingAvatarMarkup(waiting, 5)}${waiting.length > 5 ? `<span class="vt-avatar-more">+${waiting.length - 5}</span>` : ''}` : '<span class="vt-wait-avatar-empty">Chưa có người trong hàng chờ</span>'}</div>
         ${actionMarkup('vt-wait-action')}
+        <small class="vt-wait-action-note">${esc(status.sub)}</small>
       </section>
       <section class="vt-wait-current">
-        <div class="vt-wait-section-head"><h2>${iconSvg('clock')} Thông tin hiện tại</h2><button type="button" data-vt="toggle-wait-info" aria-expanded="false">Xem chi tiết ${iconSvg('chevron')}</button></div>
+        <div class="vt-wait-section-head"><h2>${iconSvg('trophy')} Thông tin hiện tại</h2><button type="button" data-vt="toggle-wait-info" aria-expanded="false">Xem chi tiết ${iconSvg('chevron')}</button></div>
         <div class="vt-wait-info-grid">
-          <div class="vt-wait-info-card"><span>${iconSvg('court')}</span><b>${esc(firstCourt)}</b><small>${firstMatch ? 'Sân đang thi đấu' : (courts.length ? 'Sân sẵn sàng' : 'Chưa có dữ liệu sân')}</small></div>
-          <div class="vt-wait-info-card"><span>${iconSvg('users')}</span><b>${firstMatch ? matchPlayers : waiting.length}</b><small>${firstMatch ? 'Người đang thi đấu' : 'Người đang chờ'}</small></div>
-          <div class="vt-wait-info-card"><span>${iconSvg('clock')}</span><b>${waitClock}</b><small>Thời gian chờ</small></div>
+          <div class="vt-wait-info-card is-court"><span>${iconSvg('court')}</span><b>${esc(firstCourt)}</b><small>${firstMatch ? 'Sân thi đấu' : (courts.length ? 'Sân sẵn sàng' : 'Sân thi đấu')}</small></div>
+          <div class="vt-wait-info-card is-team"><span>${iconSvg('users')}</span><b>${teamSize} người</b><small>/ đội</small></div>
+          <div class="vt-wait-info-card is-time"><span>${iconSvg('clock')}</span><b>${esc(waitMinutes)}</b><small>Đang chờ</small></div>
         </div>
-        <div class="vt-wait-more-info" hidden><div><span>Phòng</span><b>${esc(me?.room || 'Trà đá Vân Trì')}</b></div><div><span>Tên sảnh</span><b>${esc(safeRoom()?.name || 'Vân Trì Pickleball')}</b></div><div><span>Trận đang diễn ra</span><b>${matches.length}</b></div></div>
+        <div class="vt-wait-more-info" hidden><div><span>Phòng</span><b>${esc(me?.room || 'Trà đá Vân Trì')}</b></div><div><span>Tên sảnh</span><b>${esc(room.name || 'Vân Trì Pickleball')}</b></div><div><span>Trận đang diễn ra</span><b>${matches.length}</b></div><div><span>Người đang chờ</span><b>${waiting.length}</b></div></div>
       </section>
       <section class="vt-wait-members-panel">
         <div class="vt-wait-section-head"><h2>${iconSvg('users')} Thành viên chờ (${waiting.length})</h2><button type="button" data-vt="members">Xem tất cả ${iconSvg('chevron')}</button></div>
         <div class="vt-wait-member-grid">${waitingMembers}</div>
       </section>
-      <aside class="vt-wait-tip"><span>${iconSvg('ball')}</span><div><b>Mẹo nhỏ:</b><small>Hãy giữ kết nối để không bỏ lỡ lượt ghép trận nhé!</small></div></aside>
+      <aside class="vt-wait-tip"><span>💡</span><div><b>Mẹo nhỏ:</b><small>Hãy giữ kết nối để không bỏ lỡ cơ hội ghép trận nhé!</small></div></aside>
     </div>`;
   }
 
@@ -774,7 +786,7 @@
       const key = button.dataset.nav;
       if (key==='me') return openProfile(getMe()?.id);
       if (key==='new') return window.PZOpenCommunity?.();
-      if (key==='game') { $('pzlTab-boardrooms')?.click(); return; }
+      if (key==='game') { window.PZOpenGamesHub?.(); return; }
       view = key==='wait' ? 'wait' : 'home'; lastMarkup='';
       $('pzlTab-list')?.click(); render();
     });

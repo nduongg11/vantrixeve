@@ -2192,7 +2192,7 @@
     const markers = `${m.edited ? '<small class="pzl-chat-edited">· đã sửa</small>' : ''}${m.pinned ? '<small class="pzl-chat-pinned">📌 Đã ghim</small>' : ''}${favorite ? '<small class="pzl-chat-favorite">⭐ Quan trọng</small>' : ''}`;
     const sendState = m.pending ? '<span class="pzl-chat-pending">· Đang gửi…</span>' : '';
     const senderAvatar = !mine ? window.PZCommunityProfileForMember?.(m.from)?.avatar_url : '';
-    return `<article class="pzl-chat-row${ownClass}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" aria-hidden="true">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender">${h(m.name)}</div>` : ''}<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
+    return `<article class="pzl-chat-row${ownClass}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
   }
   function chatMessageInActiveThread(m) {
     if (activeChatPeer === 'group') return !m.directTo;
@@ -2261,8 +2261,14 @@
     const avatar = $('pzlChatHeaderAvatar'); if (avatar) {
       const src = activeChatPeer === 'group' ? '' : chatHeadAvatarUrl(peer);
       avatar.innerHTML = src ? `<img src="${h(src)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%" loading="lazy">` : (activeChatPeer === 'group' ? '👥' : h(chatInitial(title)));
+      if (activeChatPeer === 'group') { delete avatar.dataset.vtProfilePeer; avatar.removeAttribute('role'); avatar.removeAttribute('tabindex'); }
+      else { avatar.dataset.vtProfilePeer = String(activeChatPeer); avatar.setAttribute('role','button'); avatar.tabIndex = 0; avatar.setAttribute('aria-label',`Xem hồ sơ ${title}`); }
     }
-    const titleEl = $('pzlChatHeaderTitle'); if (titleEl) titleEl.textContent = title;
+    const titleEl = $('pzlChatHeaderTitle'); if (titleEl) {
+      titleEl.textContent = title;
+      if (activeChatPeer === 'group') { delete titleEl.dataset.vtProfilePeer; titleEl.removeAttribute('role'); titleEl.removeAttribute('tabindex'); }
+      else { titleEl.dataset.vtProfilePeer = String(activeChatPeer); titleEl.setAttribute('role','button'); titleEl.tabIndex = 0; titleEl.setAttribute('aria-label',`Xem hồ sơ ${title}`); }
+    }
     const headerCallActions = $('pzlChatHeaderActions');
     if (headerCallActions) {
       const callPeer = activeChatPeer === 'group' ? null : member(activeChatPeer);

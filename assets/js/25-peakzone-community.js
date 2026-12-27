@@ -13,7 +13,7 @@
   const baseUrl = () => (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : window.SUPABASE_URL || '').replace(/\/$/, '');
   const anonKey = () => typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : window.SUPABASE_KEY || '';
   const client = () => typeof sbClient !== 'undefined' ? sbClient : window.sbClient;
-  const COMMUNITY_BUILD = '2026-12-26-owner-lounge-auth-health-03';
+  const COMMUNITY_BUILD = '2026-12-26-owner-lounge-auth-health-04';
   async function resolveContext() {
     const base = ctx();
     if (!base?.token) return base;
@@ -31,9 +31,11 @@
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok || data.version !== COMMUNITY_BUILD) {
       const failed = Object.entries(data.checks || {}).filter(([,ok]) => !ok).map(([name]) => name);
-      throw new Error(data.error || (data.version !== COMMUNITY_BUILD
-        ? 'Edge Function pz-community chưa được deploy bản mới. Hãy deploy function rồi thử lại.'
-        : `Thiếu cấu hình Cộng đồng: ${failed.join(', ') || 'health check chưa đạt'}. Kiểm tra migration 43, migration 49 và migration 67 (owner heartbeat).`));
+      if (!response.ok || !data.ok) {
+        const details = failed.length ? ` Các mục chưa đạt: ${failed.join(', ')}.` : '';
+        throw new Error(`${data.error || `Health Check pz-community thất bại (HTTP ${response.status}).`}${details} Kiểm tra migration 43, migration 49, migration 66 và migration 67.`);
+      }
+      throw new Error(`Phiên bản Cộng đồng không đồng bộ: frontend yêu cầu ${COMMUNITY_BUILD}, nhưng máy chủ trả ${data.version || 'không có version'}. Hãy cập nhật đúng assets/js/25-peakzone-community.js và deploy lại Netlify.`);
     }
     return data;
   }
@@ -244,6 +246,52 @@
     }
     state.lastLoadedAt=Date.now(); state.newItems=0; render();
   }
+  let homeWarmPromise = null;
+  function profileMember(profileId) {
+    return [...state.profiles.values()].find(x => String(x.profile_id || '') === String(profileId || '')) || null;
+  }
+  function homePreview() {
+    if (!state.posts.length) return '';
+    return state.posts.slice(0, 2).map(post => {
+      const author = post.author || {};
+      const profile = profileMember(post.author_profile_id || author.id);
+      const memberId = profile?.member_id || '';
+      const name = author.display_name || 'Thành viên';
+      const initials = String(name || 'VT').trim().split(/\s+/).slice(-2).map(part => part[0] || '').join('').toUpperCase() || 'VT';
+      const face = `<button type="button" class="vt-feed-avatar" ${memberId ? `data-user="${esc(memberId)}"` : 'disabled'} aria-label="Xem hồ sơ ${esc(name)}">${author.avatar_url ? `<img src="${esc(author.avatar_url)}" alt="" loading="lazy" decoding="async">` : `<span>${esc(initials)}</span>`}</button>`;
+      const text = String(post.content || '').trim();
+      const media = mediaHtml(post.media);
+      const reactions = Object.values(post.reaction_counts || {}).reduce((sum, n) => sum + Number(n || 0), 0);
+      return `<article class="vt-feed-card"><div class="vt-feed-head">${face}<div><b>${esc(name)}</b><small>${esc(timeLabel(post.created_at))} · ${esc(({checkin:'Check-in',achievement:'Thành tích',gathering:'Giao lưu',moment:'Khoảnh khắc'})[post.category] || 'Khoảnh khắc')}</small></div></div><p>${esc(text.length > 190 ? text.slice(0,187) + '…' : text)}</p>${media}<div class="vt-feed-meta"><span>❤️ ${reactions}</span><span>💬 ${Number(post.comment_count) || 0}</span><button type="button" data-vt="community">Xem bài viết ›</button></div></article>`;
+    }).join('');
+  }
+  async function warmHome(force = false) {
+    if (homeWarmPromise) return homeWarmPromise;
+    if (!force && state.posts.length && Date.now() - state.lastLoadedAt < 45000) return true;
+    homeWarmPromise = (async () => {
+      const c = await resolveContext();
+      if (!c?.token) return false;
+      const identityKey = c.isOwnerLounge ? `owner:${String(c.memberId || c.id || '')}` : String(c.phone || '').replace(/\D/g, '');
+      const cacheKey = String(c.court || '') + '|' + identityKey;
+      if (state.cacheKey && state.cacheKey !== cacheKey) {
+        state.posts = []; state.profile = null; state.nextBefore = null; state.hasMore = false; state.lastLoadedAt = 0;
+      }
+      state.cacheKey = cacheKey;
+      const data = await api('bootstrap', { limit: 6 });
+      state.profile = data.profile;
+      state.posts = data.items || [];
+      state.nextBefore = data.next_before;
+      state.hasMore = !!data.has_more;
+      state.lastLoadedAt = Date.now();
+      await loadRoomProfiles();
+      window.dispatchEvent(new CustomEvent('pz-community-home-updated'));
+      return true;
+    })().catch(error => {
+      console.warn('[PEAKZONE Community home preview]', error);
+      return false;
+    }).finally(() => { homeWarmPromise = null; });
+    return homeWarmPromise;
+  }
   async function loadFirst() {
     state.busy=true;
     if (!state.posts.length) renderLoading();
@@ -381,8 +429,10 @@
   const observer = new MutationObserver(() => { if(!state.open)injectEntryButtons(); });
   const start = () => { injectEntryButtons(); observer.observe(document.body,{childList:true,subtree:true,characterData:true}); };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
-  window.addEventListener('pz-lobby-ready',()=>{loadRoomProfiles();subscribeProfileRealtime();injectEntryButtons();});
+  window.addEventListener('pz-lobby-ready',()=>{loadRoomProfiles();subscribeProfileRealtime();injectEntryButtons();void warmHome(true);});
   window.PZCommunityProfileForMember = id => state.profiles.get(String(id)) || null;
+  window.PZCommunityWarmHome = warmHome;
+  window.PZCommunityHomePreview = homePreview;
   window.PZCommunityPostsBy = id => {
     const m = state.profiles.get(String(id)), pid = m?.profile_id || m?.id;
     return pid ? state.posts.filter(p => p.author_profile_id === pid).slice(0, 5).map(renderPost).join('') : '';
@@ -400,6 +450,11 @@
       author = c && { id: c.profile_id, display_name: c.author_name, avatar_url: c.avatar_url };
     }
     if (!author?.id || !root?.contains(head)) return;
+    const mapped = profileMember(author.id);
+    if (typeof window.VTCommunityProfile === 'function') {
+      window.VTCommunityProfile({ id: author.id, member_id: mapped?.member_id || '', display_name: author.display_name, avatar_url: author.avatar_url });
+      return;
+    }
     const d = document.createElement('div');
     d.className = 'vt-author';
     d.style.cssText = 'position:fixed;inset:0;z-index:2147483000;overflow:auto;background:#f1f5f9;color:#0f172a;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 30px';

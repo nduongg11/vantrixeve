@@ -179,7 +179,7 @@
       } catch (rpcError) {
         const msg = String(rpcError?.message || rpcError || '');
         if (/pz_lobby_set_social_mode|could not find|does not exist|schema cache/i.test(msg)) {
-          throw new Error('Supabase chưa có RPC pz_lobby_set_social_mode. Hãy chạy database/37_peakzone_new_xeve_day.sql trong SQL Editor sau các migration phụ thuộc.');
+          throw new Error('Supabase chưa có RPC pz_lobby_set_social_mode. ZIP hiện tại không kèm migration định nghĩa RPC này; hãy kiểm tra lịch sử migration/bản SQL gốc của dự án trước khi bổ sung. Không dùng database/37_peakzone_lobby_voice_turn_auth.sql thay thế vì đó là migration thoại.');
         }
         throw rpcError;
       }

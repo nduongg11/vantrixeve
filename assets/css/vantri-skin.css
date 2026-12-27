@@ -36,3 +36,86 @@ html body #pzl #vtModes button.sel{background:#2f80ed}
 }
 html body #pzl :has(>[data-call="end"]){display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 html body #pzl :has(>[data-call="end"])>button{min-width:56px;min-height:56px;border-radius:999px}
+
+/* Premium communication/community visual polish – preserves existing actions. */
+html body #pzCommunityRoot{background:#06152c}
+html body #pzCommunityRoot .pzc-shell{width:min(100%,980px);height:min(96dvh,1000px);border:1px solid #244b76;border-radius:20px;background:#081a32;color:#eaf4ff;box-shadow:0 28px 90px #000a}
+html body #pzCommunityRoot .pzc-top{min-height:64px;padding:12px 16px;background:#061a33;border-bottom:2px solid #e87512}
+html body #pzCommunityRoot .pzc-top h2{font-size:18px;letter-spacing:.025em}
+html body #pzCommunityRoot .pzc-top small{color:#9ebcdb}
+html body #pzCommunityRoot .pzc-body{padding:16px;background:#081a32}
+html body #pzCommunityRoot .pzc-profile-bar{padding:12px;border:1px solid #244a72;border-radius:15px;background:#102b4b;color:#f2f8ff}
+html body #pzCommunityRoot .pzc-profile-meta b{color:#fff;font-size:14px}
+html body #pzCommunityRoot .pzc-profile-meta small{color:#9bb8d8}
+html body #pzCommunityRoot .pzc-compose{border-color:#2a4e73;background:#102844;box-shadow:0 4px 14px #0002}
+html body #pzCommunityRoot .pzc-compose textarea{min-height:90px;background:#091d36;color:#fff;border-color:#315779;border-radius:12px}
+html body #pzCommunityRoot .pzc-compose textarea::placeholder{color:#88a6c7}
+html body #pzCommunityRoot .pzc-compose select{width:auto;min-width:130px;max-width:100%;background:#0b213c;color:#e7f2ff;border-color:#315779}
+html body #pzCommunityRoot .pzc-file-label{min-height:40px;background:#173a60;color:#d4eaff}
+html body #pzCommunityRoot .pzc-primary{min-height:42px;padding:9px 18px;border-radius:11px;background:linear-gradient(110deg,#bd4a08,#ed7a12);color:#fff}
+html body #pzCommunityRoot .pzc-filter{padding:8px 0 13px}
+html body #pzCommunityRoot .pzc-filter button{min-height:38px;padding:8px 14px;border-color:#2b5279;background:#102a49;color:#c3d8ef;font-size:11px}
+html body #pzCommunityRoot .pzc-filter button.active{border-color:#6ab8f5;background:#15558c;color:#fff}
+html body #pzCommunityRoot .pzc-post{padding:14px;border-color:#d7e1eb;border-radius:16px;background:#fff;color:#14243a;box-shadow:0 5px 20px #0002}
+html body #pzCommunityRoot .pzc-post-head{min-height:48px;cursor:pointer}
+html body #pzCommunityRoot .pzc-post-head img{flex:0 0 auto}
+html body #pzCommunityRoot .pzc-post-author b{color:#102845;font-weight:900}
+html body #pzCommunityRoot .pzc-post-author small{color:#667d95}
+html body #pzCommunityRoot .pzc-post p{color:#1e293b;font-size:14px;line-height:1.6}
+html body #pzCommunityRoot .pzc-post-actions{gap:5px;margin-top:10px;padding-top:6px;border-top:1px solid #e3eaf1}
+html body #pzCommunityRoot .pzc-post-actions button{border-radius:9px;background:#f4f7fa;color:#3d5269;font-size:11px;font-weight:800}
+html body #pzCommunityRoot .pzc-post-actions button:hover{background:#e6f1fc;color:#14548b}
+html body #pzCommunityRoot .pzc-reactions{margin-top:5px}
+html body #pzCommunityRoot .pzc-reaction-trigger{border-radius:999px;background:#f1f5f9;color:#465d74;font-size:11px}
+html body #pzCommunityRoot .pzc-comment{gap:8px!important;margin:7px 0!important}
+html body #pzCommunityRoot .pzc-comment>span{border-radius:12px;background:#f1f4f7;color:#26374b;font-size:12px}
+html body #pzCommunityRoot .pzc-comment b{color:#163a5e}
+html body #pzCommunityRoot .pzc-comment-form input{min-height:42px;background:#f4f7fa;color:#1e293b;border-color:#d8e1eb}
+html body #pzCommunityRoot .pzc-comment-form button{min-height:42px}
+html body #pzCommunityRoot .pzc-empty,html body #pzCommunityRoot .pzc-error{padding:24px;border:1px dashed #385b7f;border-radius:14px;background:#102844;color:#b9d2ec;text-align:center}
+html body #pzl #pzlPane-chat{background:#071a32;color:#eaf4ff}
+html body #pzl #pzlPane-chat .pzl-messenger{background:#081b32}
+html body #pzl #pzlPane-chat .pzl-conversations{background:#0a203a;border-right:1px solid #244564}
+html body #pzl #pzlPane-chat .pzl-conv-head{background:#071a32;border-bottom:1px solid #244564}
+html body #pzl #pzlPane-chat .pzl-conv-head :is(b,small){color:#edf6ff}
+html body #pzl #pzlPane-chat .pzl-conv-search,html body #pzl #pzlPane-chat .pzl-message-search{background:#0c2542;border-bottom:1px solid #1f4164}
+html body #pzl #pzlPane-chat .pzl-conv-search input,html body #pzl #pzlPane-chat .pzl-message-search input{background:#071a32;color:#eaf4ff;border-color:#2a5278}
+html body #pzl #pzlPane-chat .pzl-conversation{border-bottom:1px solid #1b3b5a;background:#0a203a;color:#e7f2ff}
+html body #pzl #pzlPane-chat .pzl-conversation:hover,html body #pzl #pzlPane-chat .pzl-conversation.active{background:#12355a}
+html body #pzl #pzlPane-chat .pzl-conv-copy b{color:#f0f7ff}
+html body #pzl #pzlPane-chat .pzl-conv-copy small{color:#99b5d4}
+html body #pzl #pzlPane-chat .pzl-chat-main{background:#081b32}
+html body #pzl #pzlPane-chat .pzl-chat-header{background:#0b2543;border-bottom:1px solid #264c70}
+html body #pzl #pzlPane-chat .pzl-chat-header :is(b,small){color:#f0f7ff}
+html body #pzl #pzlPane-chat #pzlLog{background:radial-gradient(ellipse at top,#102d4b 0%,#081b32 60%)}
+html body #pzl #pzlPane-chat .pzl-chat-bubble{border:1px solid #294b6b;border-radius:17px;background:#153453;color:#edf6ff}
+html body #pzl #pzlPane-chat .pzl-chat-row.mine .pzl-chat-bubble{border-color:#1d5790;background:#15518a;color:#fff}
+html body #pzl #pzlPane-chat #pzlForm{background:#0b2543;border-top:1px solid #244664}
+html body #pzl #pzlPane-chat #pzlForm input,html body #pzl #pzlPane-chat #pzlForm textarea{background:#071a32;color:#fff;border-color:#315579}
+html body #pzl #pzlPane-chat #pzlForm .pzl-chat-send{background:#1877c7;color:#fff;border-radius:13px}
+html body #pzl #pzlPane-call{background:#06152c;color:#fff}
+html body #pzl #pzlPane-call .pzl-meet-head{background:#0a203a;border-bottom:1px solid #264664}
+html body #pzl #pzlPane-call .pzl-meet-stage{background:radial-gradient(ellipse at 50% 0%,#14395a,#06152c 66%)}
+html body #pzl #pzlPane-call #pzlVideos{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:start}
+html body #pzl #pzlPane-call #pzlVideos figure{min-width:0;border:1px solid #2a4e71;border-radius:16px;background:#0a1c34;overflow:hidden}
+html body #pzl #pzlPane-call #pzlVideos video{width:100%;aspect-ratio:3/4;object-fit:cover;background:#000}
+html body #pzl #pzlPane-call #pzlCallBar{padding:12px;background:#081b32;border-top:1px solid #244664}
+html body #pzl #pzlPane-call #pzlCallBar button{min-width:54px;min-height:54px;border-radius:50%;border:1px solid #355b7e;background:#163a5b;color:#f4f9ff}
+html body #pzl #pzlPane-call #pzlCallBar [data-call="end"]{background:#c62d47;border-color:#e15b6d}
+@media(max-width:767px){
+ html body #pzCommunityRoot{padding:0!important}
+ html body #pzCommunityRoot .pzc-shell{width:100%;height:100%;max-height:100%;border:0;border-radius:0}
+ html body #pzCommunityRoot .pzc-top{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+ html body #pzCommunityRoot .pzc-body{padding:10px 10px calc(14px + env(safe-area-inset-bottom,0px))}
+ html body #pzCommunityRoot .pzc-post{padding:11px;border-radius:13px}
+ html body #pzCommunityRoot .pzc-compose-row{align-items:stretch}
+ html body #pzCommunityRoot .pzc-compose-row>*{min-height:40px}
+ html body #pzCommunityRoot .pzc-compose-row .pzc-primary{margin-left:auto}
+ html body #pzl #pzlPane-call #pzlVideos{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ html body #pzl #pzlPane-call #pzlVideos figure{aspect-ratio:3/4}
+}
+@media(min-width:768px){html body #pzCommunityRoot .pzc-shell{width:min(94vw,980px)}}
+@media(min-width:1024px){
+ html body #pzCommunityRoot .pzc-body{max-width:none;width:min(100%,1040px);margin-inline:auto}
+ html body #pzl #pzlPane-call #pzlVideos{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1320px;margin:0 auto}
+}

@@ -73,3 +73,263 @@ html body #pzl #vtHome .vt-post{pointer-events:none}
 @media (max-width:767px){html body #pzl #vtHome{margin-inline:0}}
 html body #pzl #vtHome :is(p,span,small,i),html body #pzl #vtProfile :is(p,i){color:#e6efff}
 html body #pzl #vtHome .vt-checkin small{color:#fff}
+@media (max-width:767px){
+html body #pzl #pzlPane-list:not(.vt-old)>:not(#vtHome){display:none!important}
+html body #pzl:has(#pzlPane-list:not([hidden]))>#pzlLobbyStatus #pzlHint{display:none}
+html body #pzl #vtHome .vt-oldbtn{width:100%;margin-top:12px;background:#173a66}
+}
+
+/* -------------------------------------------------------------------------
+   Vân Trì premium redesign – latest home / waiting room shell.
+   Scoped to the existing PeakZone lobby; no global app styles are replaced.
+   ------------------------------------------------------------------------- */
+#pzl #vtHome,
+#pzl #vtHome *{box-sizing:border-box}
+#pzl #vtHome{display:block!important;width:100%;min-width:0;color:#eef5ff;background:#06152c;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+#pzl #vtHome button{font:inherit;touch-action:manipulation;cursor:pointer}
+#pzl #vtHome :is(h1,h2,h3,p){margin-top:0}
+#pzl #vtHome .vt-topbar{display:flex;align-items:center;gap:12px;padding:6px 2px 16px;min-width:0}
+#pzl #vtHome .vt-brand{display:flex;align-items:center;gap:9px;flex:0 0 auto;min-width:0}
+#pzl #vtHome .vt-brand img{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 2px 7px #0007)}
+#pzl #vtHome .vt-brand span{display:flex;flex-direction:column;line-height:1}
+#pzl #vtHome .vt-brand b{font-size:17px;letter-spacing:.035em;color:#fff;font-weight:950}
+#pzl #vtHome .vt-brand small{font-size:9px;letter-spacing:.12em;color:#b6d4f4;margin-top:4px}
+#pzl #vtHome .vt-top-title{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+#pzl #vtHome .vt-top-title b{font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pzl #vtHome .vt-top-title small{font-size:10px;color:#a8c2e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pzl #vtHome .vt-top-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+#pzl #vtHome .vt-top-actions>button:not(.vt-avatar){width:38px;min-width:38px;height:38px;min-height:38px;padding:0;border:1px solid #29476c;border-radius:13px;background:#102b4e;color:#dceeff;font-size:20px}
+#pzl #vtHome .vt-avatar{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:40px;height:40px;min-height:40px;overflow:hidden;padding:0;border:2px solid #5ba8ff;border-radius:50%;background:#174a80;color:#fff;font-weight:900}
+#pzl #vtHome .vt-avatar img{display:block;width:100%;height:100%;object-fit:cover}
+#pzl #vtHome .vt-avatar span{color:#fff;font-size:12px}
+#pzl #vtHome .vt-home-content{max-width:1480px;margin:0 auto;min-width:0;padding-bottom:8px}
+#pzl #vtHome .vt-checkin-banner{display:flex;align-items:center;gap:12px;min-width:0;padding:14px;border:1px solid #ffb64c;border-radius:18px;background:linear-gradient(105deg,#b94808 0%,#ec7810 60%,#f59b1b 100%);box-shadow:0 10px 24px #0003}
+#pzl #vtHome .vt-checkin-symbol{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:13px;background:#fff2d9;color:#a43d07;font-size:25px;font-weight:950;box-shadow:inset 0 0 0 1px #fff8}
+#pzl #vtHome .vt-checkin-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+#pzl #vtHome .vt-checkin-copy b{font-size:14px;font-weight:950;letter-spacing:.025em;color:#fff}
+#pzl #vtHome .vt-checkin-copy span{font-size:12px;color:#fff7eb;line-height:1.35}
+#pzl #vtHome .vt-checkin-copy small{font-size:10px;color:#ffebc8;line-height:1.35}
+#pzl #vtHome .vt-checkin-banner>button{flex:0 0 auto;max-width:43%;min-height:42px;padding:8px 11px;border:0;border-radius:999px;background:#fff3df;color:#a43d07;font-size:11px;font-weight:950;white-space:nowrap}
+#pzl #vtHome .vt-checkin-banner>button:disabled{opacity:.55}
+#pzl #vtHome .vt-quick-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+#pzl #vtHome .vt-quick-links button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;padding:7px 5px;border:1px solid #214976;border-radius:13px;background:#0d2849;color:#ddecff;font-size:11px;font-weight:800}
+#pzl #vtHome .vt-quick-links button span{color:#70c8ff;font-size:17px}
+#pzl #vtHome .vt-home-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+#pzl #vtHome .vt-home-main,#pzl #vtHome .vt-home-aside{display:grid;align-content:start;gap:12px;min-width:0}
+#pzl #vtHome .vt-panel{min-width:0;padding:14px;border:1px solid #1d4775;border-radius:17px;background:linear-gradient(145deg,#0d2545 0%,#0a1e39 100%);box-shadow:0 7px 22px #0002}
+#pzl #vtHome .vt-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin-bottom:12px}
+#pzl #vtHome .vt-panel-heading>div{min-width:0}
+#pzl #vtHome .vt-eyebrow{display:block;margin-bottom:4px;color:#70b8ed;font-size:9px;font-weight:900;letter-spacing:.13em}
+#pzl #vtHome .vt-panel-heading h2,#pzl #vtHome .vt-room-info h2{margin:0;color:#fff;font-size:16px;font-weight:900;line-height:1.25}
+#pzl #vtHome .vt-panel-heading small{display:block;margin-top:4px;color:#a9c0de;font-size:10px;line-height:1.4}
+#pzl #vtHome .vt-count-pill,#pzl #vtHome .vt-panel-count,#pzl #vtHome .vt-online-total{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;min-height:28px;padding:4px 10px;border:1px solid #285982;border-radius:999px;background:#12345a;color:#d7ecff;font-size:11px;font-weight:850}
+#pzl #vtHome .vt-count-pill i{width:7px;height:7px;border-radius:50%;background:#20d68b;box-shadow:0 0 0 3px #20d68b22}
+#pzl #vtHome .vt-queue-people{display:flex;align-items:center;gap:0;min-height:48px;overflow:hidden;padding:3px 0}
+#pzl #vtHome .vt-queue-people .vt-avatar{margin-right:-7px;border:2px solid #0e2748}
+#pzl #vtHome .vt-queue-people .vt-avatar-more{display:grid;place-items:center;width:40px;height:40px;margin-left:6px;border:2px solid #0e2748;border-radius:50%;background:#1c4c7a;color:#fff;font-size:11px;font-weight:900}
+#pzl #vtHome .vt-no-queue{color:#a9c0de;font-size:11px}
+#pzl #vtHome .vt-queue-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid #1d3b5d}
+#pzl #vtHome .vt-queue-foot>div{min-width:0}
+#pzl #vtHome .vt-queue-foot small{display:block;color:#7699bd;font-size:9px;font-weight:850;letter-spacing:.1em}
+#pzl #vtHome .vt-queue-foot b{display:block;margin-top:3px;color:#fff;font-size:14px;font-variant-numeric:tabular-nums}
+#pzl #vtHome .vt-queue-foot button{min-height:36px;padding:6px 10px;border:1px solid #2b5f8e;border-radius:999px;background:#14365b;color:#cfe7ff;font-size:10px;font-weight:850}
+#pzl #vtHome .vt-action-inline{display:none!important}
+#pzl #vtHome .vt-action-dock{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin-top:12px;padding:10px;border:1px solid #2b5682;border-radius:15px;background:#0a1b33;box-shadow:0 8px 22px #0003}
+#pzl #vtHome .vt-action-dock>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+#pzl #vtHome .vt-action-dot{width:8px;height:8px;margin-bottom:2px;border-radius:50%;background:#70849d}
+#pzl #vtHome .vt-action-dot.on{background:#24d78a;box-shadow:0 0 0 4px #24d78a22}
+#pzl #vtHome .vt-action-dock b{color:#e8f3ff;font-size:11px;line-height:1.3}
+#pzl #vtHome .vt-action-dock small{color:#91acc9;font-size:9px;line-height:1.3}
+#pzl #vtHome .vt-main-action{display:flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;min-width:150px;min-height:46px;padding:9px 12px;border:1px solid #ffbf58;border-radius:13px;background:linear-gradient(110deg,#bf4c08,#ed7910);color:#fff;font-size:12px;font-weight:950;box-shadow:0 4px 14px #b9480844}
+#pzl #vtHome .vt-main-action.is-paused{border-color:#70bdff;background:linear-gradient(110deg,#1757a0,#2479c8)}
+#pzl #vtHome .vt-main-action:disabled{opacity:.62;cursor:wait}
+#pzl #vtHome .vt-spinner{width:15px;height:15px;border:2px solid #ffffff65;border-top-color:#fff;border-radius:50%;animation:vt-spin .8s linear infinite}
+@keyframes vt-spin{to{transform:rotate(360deg)}}
+#pzl #vtHome .vt-court-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#pzl #vtHome .vt-court-card{min-width:0;overflow:hidden;border:1px solid #234c78;border-radius:13px;background:#0b203d}
+#pzl #vtHome .vt-court-photo{position:relative;display:flex;align-items:flex-end;min-height:100px;padding:10px;background:linear-gradient(135deg,#155c8d,#12345c 50%,#0a2742);background-size:cover;background-position:center}
+#pzl #vtHome .vt-court-photo:before{position:absolute;inset:0;content:"";background:linear-gradient(0deg,#031326ce,transparent 80%)}
+#pzl #vtHome .vt-court-photo b{position:relative;color:#fff;font-size:13px;font-weight:950}
+#pzl #vtHome .vt-live-pill{position:absolute;top:8px;left:8px;z-index:1;padding:4px 7px;border:1px solid #ffffff40;border-radius:999px;background:#061b32c9;color:#eaf5ff;font-size:8px;font-weight:900}
+#pzl #vtHome .vt-live-pill i{display:inline-block;width:6px;height:6px;margin-right:3px;border-radius:50%;background:#24d78a}
+#pzl #vtHome .vt-court-meta{display:flex;flex-direction:column;gap:3px;padding:9px}
+#pzl #vtHome .vt-court-meta span{color:#dcecff;font-size:10px;font-weight:850}
+#pzl #vtHome .vt-court-meta small{color:#8eaccd;font-size:9px;line-height:1.35;overflow-wrap:anywhere}
+#pzl #vtHome .vt-photo-edit{display:block;margin:0 8px 8px;padding:6px;border:1px solid #32628e;border-radius:9px;color:#bce0ff;text-align:center;font-size:10px;font-weight:800}
+#pzl #vtHome .vt-see-all{flex:0 0 auto;min-height:36px;padding:6px 10px;border:1px solid #2f6797;border-radius:999px;background:#123a62;color:#a9d7ff;font-size:10px;font-weight:950}
+#pzl #vtHome .vt-home-feed{display:grid;gap:9px;min-width:0}
+#pzl #vtHome .vt-feed-card{min-width:0;padding:11px;border:1px solid #284c72;border-radius:13px;background:#0a1c35}
+#pzl #vtHome .vt-feed-head{display:flex;align-items:center;gap:9px;min-width:0}
+#pzl #vtHome .vt-feed-avatar{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;min-height:38px;padding:0;overflow:hidden;border:1px solid #3a78aa;border-radius:50%;background:#143e6d}
+#pzl #vtHome .vt-feed-avatar img{width:100%!important;height:100%!important}
+#pzl #vtHome .vt-feed-head>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+#pzl #vtHome .vt-feed-head b{overflow:hidden;color:#f1f7ff;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+#pzl #vtHome .vt-feed-head small{color:#83a5c9;font-size:9px}
+#pzl #vtHome .vt-feed-card p{margin:8px 0;color:#dbeaff;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#pzl #vtHome .vt-feed-media-label{color:#89bdeb;font-size:9px}
+#pzl #vtHome .vt-feed-meta{display:flex;align-items:center;gap:12px;padding-top:8px;border-top:1px solid #1b3858;color:#96b4d2;font-size:10px}
+#pzl #vtHome .vt-feed-meta button{margin-left:auto;min-height:30px;padding:4px 8px;border:0;background:transparent;color:#78c4ff;font-size:10px;font-weight:850}
+#pzl #vtHome .vt-empty{display:flex;align-items:center;flex-direction:column;gap:5px;padding:20px 10px;border:1px dashed #315579;border-radius:13px;color:#a6bfdc;text-align:center}
+#pzl #vtHome .vt-empty>span{font-size:24px}
+#pzl #vtHome .vt-empty b{color:#e4f1ff;font-size:12px}
+#pzl #vtHome .vt-empty small{color:#8faecc;font-size:10px;line-height:1.4}
+#pzl #vtHome .vt-empty button{margin-top:5px;min-height:36px;padding:6px 12px;border:1px solid #326c9f;border-radius:999px;background:#123b62;color:#c9e5ff;font-size:10px;font-weight:850}
+#pzl #vtHome .vt-online-list{display:grid;gap:6px}
+#pzl #vtHome .vt-online-person{display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:52px;padding:5px;border:0;border-radius:11px;background:transparent;text-align:left}
+#pzl #vtHome .vt-online-person:hover{background:#123253}
+#pzl #vtHome .vt-online-person .vt-avatar{width:36px;height:36px;min-height:36px}
+#pzl #vtHome .vt-online-person>span{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+#pzl #vtHome .vt-online-person b{overflow:hidden;color:#eaf4ff;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+#pzl #vtHome .vt-online-person small{display:flex;align-items:center;gap:5px;color:#83a5c9;font-size:9px}
+#pzl #vtHome .vt-online-person small i{width:6px;height:6px;border-radius:50%;background:#27d68b}
+#pzl #vtHome .vt-outline-wide{width:100%;min-height:40px;margin-top:8px;border:1px solid #2d6596;border-radius:11px;background:#102f51;color:#bde1ff;font-size:10px;font-weight:850}
+#pzl #vtHome .vt-room-info p{margin:8px 0;color:#9cb7d4;font-size:11px;line-height:1.45}
+#pzl #vtHome .vt-info-line{display:flex;justify-content:space-between;gap:9px;padding:8px 0;border-top:1px solid #1d3b5d;color:#9db8d6;font-size:10px}
+#pzl #vtHome .vt-info-line b{color:#e9f5ff}
+#pzl #vtHome .vt-room-info>button{width:100%;min-height:39px;margin-top:6px;border:1px solid #2d6596;border-radius:10px;background:#12365b;color:#c9e5ff;font-size:10px;font-weight:850}
+#pzl #vtHome .vt-wait-head{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 0}
+#pzl #vtHome .vt-wait-head>button{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border:1px solid #2b5b87;border-radius:12px;background:#12375d;color:#fff;font-size:25px}
+#pzl #vtHome .vt-wait-head h1{margin:0;color:#fff;font-size:19px;font-weight:950}
+#pzl #vtHome .vt-wait-head small{display:block;margin-top:3px;color:#91b5d9;font-size:10px}
+#pzl #vtHome .vt-wait-status{display:flex;align-items:center;gap:10px}
+#pzl #vtHome .vt-wait-status>i{width:11px;height:11px;border-radius:50%;background:#24d78a;box-shadow:0 0 0 5px #24d78a22}
+#pzl #vtHome .vt-wait-status>div{display:flex;flex-direction:column;gap:3px}
+#pzl #vtHome .vt-wait-status b{color:#f2f8ff;font-size:13px}
+#pzl #vtHome .vt-wait-status small{color:#91b1d1;font-size:10px}
+#pzl #vtHome .vt-wait-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:14px}
+#pzl #vtHome .vt-wait-stats>div{display:flex;align-items:center;flex-direction:column;gap:3px;padding:10px 4px;border:1px solid #24486f;border-radius:11px;background:#0a1d36}
+#pzl #vtHome .vt-wait-stats b{color:#fff;font-size:19px;font-variant-numeric:tabular-nums}
+#pzl #vtHome .vt-wait-stats small{color:#91afd0;font-size:9px;text-align:center}
+#pzl #vtHome .vt-wait-list{display:grid;gap:4px}
+#pzl #vtHome .vt-wait-row{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 0;border-bottom:1px solid #1b3a5c}
+#pzl #vtHome .vt-wait-number{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border-radius:8px;background:#173d65;color:#c7e4ff;font-size:10px;font-weight:900}
+#pzl #vtHome .vt-wait-row>span:nth-last-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+#pzl #vtHome .vt-wait-row>span b{overflow:hidden;color:#eef6ff;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+#pzl #vtHome .vt-wait-row>span small{color:#8faecc;font-size:9px}
+#pzl #vtHome .vt-wait-live{padding:4px 7px;border-radius:999px;background:#0d473e;color:#65e2b2;font-size:8px;font-weight:900}
+#pzl #vtProfile.vt-profile-screen,#pzl #vtProfile.vt-members-screen{position:fixed;inset:0;z-index:10070;overflow:auto;background:#07162d;color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) 14px calc(22px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain}
+#pzl #vtProfile .vt-profile-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-8px -14px 12px;padding:9px 14px;background:#07162df2;border-bottom:1px solid #203f63}
+#pzl #vtProfile .vt-profile-top button{width:40px;height:40px;min-height:40px;padding:0;border:1px solid #2a5682;border-radius:11px;background:#11365b;color:#fff;font-size:24px}
+#pzl #vtProfile .vt-profile-top b{color:#e6f2ff;font-size:11px;letter-spacing:.08em}
+#pzl #vtProfile .vt-profile-top span{width:40px}
+#pzl #vtProfile .vt-profile-cover{display:flex;align-items:flex-end;flex-direction:column;justify-content:center;height:136px;padding:16px;border:1px solid #32618f;border-radius:16px;background:linear-gradient(120deg,#123b68,#0e2949 55%,#193f62);text-align:right}
+#pzl #vtProfile .vt-profile-cover span{color:#fff;font-size:22px;font-weight:950;letter-spacing:.05em}
+#pzl #vtProfile .vt-profile-cover small{color:#b7d6f4;font-size:10px;letter-spacing:.14em}
+#pzl #vtProfile .vt-profile-summary{display:flex;align-items:flex-end;gap:12px;margin:-42px 0 12px;padding:0 12px}
+#pzl #vtProfile .vt-profile-avatar{width:88px;height:88px;min-height:88px;border:4px solid #07162d;box-shadow:0 4px 15px #0007}
+#pzl #vtProfile .vt-profile-name{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px;padding-bottom:8px}
+#pzl #vtProfile .vt-profile-name h2{margin:0;color:#fff;font-size:18px;font-weight:950;overflow-wrap:anywhere}
+#pzl #vtProfile .vt-online{display:flex;align-items:center;gap:6px;color:#8ba9c9;font-size:10px}
+#pzl #vtProfile .vt-online i{width:7px;height:7px;border-radius:50%;background:#70849d}
+#pzl #vtProfile .vt-online.is-online i{background:#22d68c}
+#pzl #vtProfile .vt-profile-actions{display:flex;gap:8px;margin:12px 0}
+#pzl #vtProfile .vt-profile-actions button{flex:1;min-height:44px;padding:8px;border:1px solid #2c5a86;border-radius:11px;background:#12375c;color:#d8ecff;font-size:11px;font-weight:850}
+#pzl #vtProfile .vt-profile-actions button.primary{border-color:#ffb352;background:#c95c0c;color:#fff}
+#pzl #vtProfile .vt-profile-facts{display:grid;gap:7px;margin:12px 0}
+#pzl #vtProfile .vt-profile-facts>div{display:flex;flex-direction:column;gap:4px;padding:11px;border:1px solid #24496f;border-radius:12px;background:#0c2341}
+#pzl #vtProfile .vt-profile-facts small{color:#81a7cc;font-size:9px;font-weight:900;letter-spacing:.1em}
+#pzl #vtProfile .vt-profile-facts b{color:#eaf4ff;font-size:12px}
+#pzl #vtProfile .vt-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #244564}
+#pzl #vtProfile .vt-section-heading h3{margin:0;color:#fff;font-size:14px}
+#pzl #vtProfile .vt-section-heading small{color:#86a8ca;font-size:9px}
+#pzl #vtProfile .vt-profile-posts .pzc-post{margin:9px 0}
+#pzl #vtProfile .vt-members-intro h2{margin:4px 0;color:#fff;font-size:19px}
+#pzl #vtProfile .vt-members-intro p{color:#94b3d2;font-size:11px}
+#pzl #vtProfile .vt-search-box{display:flex;align-items:center;gap:8px;margin:12px 0;padding:0 12px;border:1px solid #2c5680;border-radius:12px;background:#0d2747}
+#pzl #vtProfile .vt-search-box span{color:#83c6fa;font-size:22px}
+#pzl #vtProfile .vt-search-box input{flex:1;min-width:0;height:44px;border:0;outline:0;background:transparent;color:#fff;font:inherit;font-size:14px}
+#pzl #vtProfile .vt-filter-row{display:flex;gap:7px;overflow:auto;padding:2px 0 10px}
+#pzl #vtProfile .vt-filter-row button{min-height:36px;padding:6px 12px;border:1px solid #315d87;border-radius:999px;background:#102e50;color:#b8d4f0;font-size:10px;font-weight:850;white-space:nowrap}
+#pzl #vtProfile .vt-filter-row button.active{border-color:#58a9ef;background:#17538b;color:#fff}
+#pzl #vtProfile .vt-member-results{display:grid;gap:4px}
+#pzl #vtProfile .vt-member-row{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:7px;border:0;border-bottom:1px solid #1d3d60;border-radius:9px;background:transparent;text-align:left}
+#pzl #vtProfile .vt-member-row>span:nth-of-type(1){display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+#pzl #vtProfile .vt-member-row b{color:#f0f7ff;font-size:11px}
+#pzl #vtProfile .vt-member-row small{color:#92b0cf;font-size:9px}
+#pzl #vtProfile .vt-online-dot{width:8px;height:8px;border-radius:50%;background:#64748b}
+#pzl #vtProfile .vt-online-dot.on{background:#1ed38b}
+#pzl #vtHome .vt-row-chevron{color:#7ba8cf;font-size:20px}
+#pzl #vtProfile .vt-community-search-results .pzc-post{margin:8px 0}
+#pzl #vtNav{display:none}
+@media(max-width:767px){
+  html body #pzl{background:#06152c!important;color:#edf6ff!important;padding-top:env(safe-area-inset-top,0px);padding-bottom:0;overflow:hidden}
+  html body #pzl>header,html body #pzl>#pzlLobbyStatus,html body #pzl>nav:not(#vtNav){display:none!important}
+  html body #pzl>main{display:block!important;width:100%!important;max-width:none!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;overflow:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  html body #pzl #pzlPane-list:not([hidden]){display:block!important;min-height:100%;padding:0!important;margin:0!important;background:#06152c}
+  html body #pzl #pzlPane-list:not(.vt-old)>:not(#vtHome){display:none!important}
+  html body #pzl #vtHome{display:block!important;margin:0!important;padding:10px 12px calc(156px + env(safe-area-inset-bottom,0px))!important;background:#06152c!important;min-height:100%;}
+  html body #pzl #vtHome .vt-topbar{gap:8px;padding:4px 0 13px}
+  html body #pzl #vtHome .vt-brand img{width:39px;height:39px}
+  html body #pzl #vtHome .vt-brand b{font-size:15px}
+  html body #pzl #vtHome .vt-brand span{display:none}
+  html body #pzl #vtHome .vt-top-title{display:flex;gap:2px}
+  html body #pzl #vtHome .vt-top-title b{font-size:12px}
+  html body #pzl #vtHome .vt-top-title small{font-size:8px}
+  html body #pzl #vtHome .vt-top-actions{margin-left:auto}
+  html body #pzl #vtHome .vt-checkin-banner{gap:9px;padding:11px;border-radius:16px}
+  html body #pzl #vtHome .vt-checkin-symbol{flex-basis:36px;width:36px;height:36px;font-size:21px}
+  html body #pzl #vtHome .vt-checkin-copy b{font-size:12px}
+  html body #pzl #vtHome .vt-checkin-copy span{font-size:10px}
+  html body #pzl #vtHome .vt-checkin-copy small{font-size:9px}
+  html body #pzl #vtHome .vt-checkin-banner>button{max-width:36%;min-height:38px;padding:7px 8px;font-size:9px}
+  html body #pzl #vtHome .vt-quick-links{gap:6px;margin:9px 0 11px}
+  html body #pzl #vtHome .vt-quick-links button{min-height:42px;gap:4px;font-size:9px}
+  html body #pzl #vtHome .vt-quick-links button span{font-size:14px}
+  html body #pzl #vtHome .vt-panel{padding:11px;border-radius:15px}
+  html body #pzl #vtHome .vt-panel-heading h2{font-size:14px}
+  html body #pzl #vtHome .vt-panel-heading{margin-bottom:9px}
+  html body #pzl #vtHome .vt-court-photo{min-height:86px}
+  html body #pzl #vtHome .vt-court-meta{padding:7px}
+  html body #pzl #vtHome .vt-court-meta span{font-size:9px}
+  html body #pzl #vtHome .vt-court-meta small{font-size:8px}
+  html body #pzl #vtHome .vt-action-dock{position:fixed;left:10px;right:10px;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:10025;width:auto;max-width:680px;margin:0 auto;padding:8px;box-shadow:0 8px 28px #0009}
+  html body #pzl #vtHome .vt-action-dock b{font-size:10px}
+  html body #pzl #vtHome .vt-action-dock small{font-size:8px}
+  html body #pzl #vtHome .vt-main-action{min-width:132px;min-height:44px;padding:8px;font-size:10px}
+  html body #pzl>#vtNav{position:fixed!important;left:0;right:0;bottom:0;z-index:10020;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;width:100%!important;max-width:none!important;height:calc(62px + env(safe-area-inset-bottom,0px));margin:0!important;padding:5px 6px calc(5px + env(safe-area-inset-bottom,0px))!important;border-top:1px solid #24496f;background:#07172f!important;box-shadow:0 -8px 24px #0004}
+  html body #pzl>#vtNav button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;min-width:0;min-height:48px;padding:2px 0;border:0;border-radius:10px;background:transparent;color:#91abc8;font-size:9px;font-weight:800}
+  html body #pzl>#vtNav button i{display:grid;place-items:center;width:27px;height:26px;font-style:normal;font-size:21px;line-height:1}
+  html body #pzl>#vtNav button.sel{color:#ffbd67}
+  html body #pzl>#vtNav [data-nav=new] i{width:43px;height:43px;margin-top:-17px;border:3px solid #07172f;border-radius:50%;background:linear-gradient(120deg,#e56b0d,#f69a19);color:#fff;font-size:28px;line-height:1;box-shadow:0 4px 12px #0007}
+  html body #pzl #vtProfile.vt-profile-screen,html body #pzl #vtProfile.vt-members-screen{padding-top:calc(8px + env(safe-area-inset-top,0px))}
+  html body #pzl #vtProfile .vt-profile-top{margin-top:calc(-8px - env(safe-area-inset-top,0px));padding-top:calc(9px + env(safe-area-inset-top,0px))}
+}
+@media(min-width:768px) and (max-width:1023px){
+  html body #pzl #vtHome{display:block!important;padding:16px 18px 120px!important}
+  html body #pzl #vtHome .vt-home-columns{grid-template-columns:minmax(0,1fr) 260px}
+  html body #pzl #vtHome .vt-top-title{display:flex}
+  html body #pzl #vtNav{position:fixed!important;left:0;right:0;bottom:0;z-index:10020;display:grid!important;grid-template-columns:repeat(5,1fr);max-width:none!important;width:100%!important;margin:0!important;padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px))!important;background:#07172f!important;border-top:1px solid #24496f}
+  html body #pzl #vtHome .vt-action-dock{position:fixed;left:14px;right:14px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:10015;max-width:720px;margin-inline:auto}
+}
+@media(min-width:1024px){
+  html body #pzl{display:grid!important;grid-template-columns:224px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;background:#06152c!important;overflow:hidden}
+  html body #pzl>header,html body #pzl>#pzlLobbyStatus,html body #pzl>nav:not(#vtNav){display:none!important}
+  html body #pzl>main{grid-column:2;grid-row:1;width:100%!important;max-width:none!important;height:100%;margin:0!important;padding:0!important;overflow:auto!important;background:#071a33}
+  html body #pzl #pzlPane-list:not([hidden]){display:block!important;min-height:100%;padding:0!important;background:#071a33}
+  html body #pzl #pzlPane-list:not(.vt-old)>:not(#vtHome){display:none!important}
+  html body #pzl #vtHome{display:block!important;max-width:none!important;min-height:100%;margin:0!important;padding:20px 24px 35px!important;background:#071a33!important}
+  html body #pzl #vtHome .vt-home-content{max-width:1480px}
+  html body #pzl #vtHome .vt-topbar{padding:3px 0 20px}
+  html body #pzl #vtHome .vt-home-columns{grid-template-columns:minmax(0,1fr) 290px;gap:16px}
+  html body #pzl #vtHome .vt-panel{padding:16px}
+  html body #pzl #vtNav{position:relative!important;grid-column:1;grid-row:1;display:flex!important;align-items:stretch;flex-direction:column;gap:8px;width:224px!important;max-width:none!important;height:100%;margin:0!important;padding:22px 13px!important;border-right:1px solid #1e3d60;background:#06152c!important}
+  html body #pzl>#vtNav:before{content:"VÂN TRÌ PICKLEBALL";display:block;margin:0 4px 24px;padding:0 5px 18px;border-bottom:1px solid #1d3d60;color:#d7eaff;font-size:14px;font-weight:950;letter-spacing:.04em}
+  html body #pzl>#vtNav button{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:48px;padding:8px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:#9bb5d3;font-size:12px;font-weight:800;text-align:left}
+  html body #pzl>#vtNav button i{display:grid;place-items:center;width:24px;height:24px;font-style:normal;font-size:20px}
+  html body #pzl>#vtNav button.sel{border-color:#254e76;background:#102e50;color:#ffc06c}
+  html body #pzl>#vtNav [data-nav=new]{margin:14px 0;border-color:#9e4b15;background:linear-gradient(110deg,#b84809,#e97810);color:#fff}
+  html body #pzl>#vtNav [data-nav=new] i{font-size:22px}
+  html body #pzl #vtHome .vt-action-dock{position:sticky;bottom:12px;z-index:10;max-width:650px;margin:14px auto 0}
+  html body #pzl #vtHome .vt-court-photo{min-height:132px}
+  html body #pzl #vtHome .vt-top-title{display:flex}
+}
+@media(min-width:1600px){
+  html body #pzl{grid-template-columns:250px minmax(0,1fr)}
+  html body #pzl #vtNav{width:250px!important;padding-inline:18px!important}
+  html body #pzl #vtHome .vt-home-columns{grid-template-columns:minmax(0,1fr) 330px}
+}
+@media(prefers-reduced-motion:reduce){#pzl #vtHome *,#pzl #vtNav *{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+
+#pzl #vtHome .vt-feed-card .pzc-media{margin:7px 0 2px;border-radius:10px;overflow:hidden}
+#pzl #vtHome .vt-feed-card .pzc-media img{width:100%;max-height:190px;object-fit:cover;border-radius:10px}
+#pzl #vtHome .vt-feed-card .pzc-media video{width:100%;max-height:190px;border-radius:10px;background:#000}

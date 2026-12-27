@@ -111,6 +111,16 @@
 #pzl #pzlForm .pzl-chat-input-wrap input#pzlText{height:46px!important;min-height:46px!important;padding:10px 45px 10px 14px!important;border:1px solid #2e5580!important;border-radius:999px!important;background:#132b4d!important;color:#fff!important;font-size:14px!important;box-shadow:none!important;}
 #pzl #pzlForm .pzl-chat-input-wrap input#pzlText::placeholder{color:#9cb6d6!important;}
 #pzl #pzlForm .pzl-chat-emoji-infield{color:#d6eaff!important;}
+/* Keep voice recording and emoji selection beside the message input on every screen. */
+#pzl #pzlForm #pzlVoice.pzl-chat-voice-adjacent{display:grid!important;place-items:center!important;position:relative!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;padding:0!important;border:1px solid #2b8c83!important;border-radius:50%!important;background:linear-gradient(145deg,#e7fbf5,#c9f0e6)!important;color:#087a69!important;box-shadow:0 3px 10px #002c2522!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;}
+#pzl #pzlForm #pzlVoice.pzl-chat-voice-adjacent .pzl-chat-tool-label{display:none!important;}
+#pzl #pzlForm #pzlVoice.pzl-chat-voice-adjacent svg{display:block!important;width:21px!important;height:21px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.9!important;stroke-linecap:round!important;stroke-linejoin:round!important;}
+#pzl #pzlForm #pzlVoice.pzl-chat-voice-adjacent[data-voice-state="recording"]{background:linear-gradient(145deg,#ffe2df,#ffc9c3)!important;border-color:#e56a5f!important;color:#bd3028!important;box-shadow:0 0 0 4px #ee766622!important;}
+#pzl #pzlForm #pzlVoice.pzl-chat-voice-adjacent[data-voice-state="draft"]{background:linear-gradient(145deg,#fff1cf,#ffe2a2)!important;border-color:#d89b30!important;color:#8d5a00!important;}
+#pzl #pzlForm #pzlEmojiToggle.pzl-chat-emoji-adjacent{display:grid!important;place-items:center!important;position:relative!important;inset:auto!important;transform:none!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;margin:0!important;padding:0!important;border:1px solid #2e5b88!important;border-radius:50%!important;background:#102d50!important;color:#e1efff!important;line-height:1!important;}
+#pzl #pzlForm #pzlEmojiToggle.pzl-chat-emoji-adjacent svg{display:block!important;width:22px!important;height:22px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.9!important;stroke-linecap:round!important;stroke-linejoin:round!important;}
+#pzl #pzlForm .pzl-chat-input-wrap{flex:1 1 auto!important;min-width:0!important;}
+#pzl #pzlForm .pzl-chat-input-wrap input#pzlText{padding-left:14px!important;padding-right:13px!important;}
 #pzl #pzlForm .pzl-chat-send{flex:0 0 46px!important;width:46px!important;min-width:46px!important;height:46px!important;min-height:46px!important;border:1px solid #3ca0ff!important;border-radius:50%!important;background:linear-gradient(140deg,#178bff,#075ddc)!important;color:#fff!important;box-shadow:0 4px 12px #006eff45!important;}
 #pzl .pzl-composer-more-menu{left:8px!important;bottom:calc(100% + 8px)!important;border-color:#31577e!important;background:#0c2444!important;}
 #pzl .pzl-composer-more-menu button{background:#15365c!important;color:#f0f7ff!important;}
@@ -191,7 +201,12 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
  #pzl.chat-mobile-mode #pzlForm{padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px))!important;}
  #pzl.chat-mobile-mode #pzlForm .pzl-chat-input-wrap input#pzlText{height:43px!important;min-height:43px!important;font-size:14px!important;}
  #pzl.chat-mobile-mode #pzlMoreToggle{width:40px!important;min-width:40px!important;flex-basis:40px!important;height:40px!important;min-height:40px!important;}
- #pzl.chat-mobile-mode #pzlForm .pzl-chat-send{width:43px!important;min-width:43px!important;flex-basis:43px!important;height:43px!important;min-height:43px!important;}
+ #pzl.chat-mobile-mode #pzlForm .pzl-chat-send{width:40px!important;min-width:40px!important;flex-basis:40px!important;height:42px!important;min-height:42px!important;}
+ #pzl.chat-mobile-mode #pzlForm #pzlVoice.pzl-chat-voice-adjacent,
+ #pzl.chat-mobile-mode #pzlForm #pzlEmojiToggle.pzl-chat-emoji-adjacent{width:38px!important;min-width:38px!important;flex-basis:38px!important;height:40px!important;min-height:40px!important;}
+ #pzl.chat-mobile-mode #pzlForm #pzlVoice.pzl-chat-voice-adjacent svg,
+ #pzl.chat-mobile-mode #pzlForm #pzlEmojiToggle.pzl-chat-emoji-adjacent svg{width:20px!important;height:20px!important;}
+ #pzl.chat-mobile-mode #pzlForm #pzlMoreToggle{width:36px!important;min-width:36px!important;flex-basis:36px!important;height:40px!important;min-height:40px!important;}
 }
 
 /* ---------- Audio / video call layouts ---------- */
@@ -580,6 +595,25 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
       const quick = document.createElement('div'); quick.className = 'vt-chat-quick-actions';
       quick.innerHTML = `<button type="button" data-chat-image-pick="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg> Gửi ảnh</button><button type="button" data-chat-call="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8 3l3 4-2 2c1.1 2.2 2.8 3.9 5 5l2-2 4 3-1.5 3c-.4.8-1.3 1.2-2.2 1-6.6-1.5-11.3-6.2-12.8-12.8-.2-.9.2-1.8 1-2.2Z"/></svg> Gọi thoại</button><button type="button" data-chat-call="video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg> Gọi video</button><button type="button" data-chat-sticker-toggle="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8"/><path d="M15 4h5v5M20 4l-8 8M8 16h3"/></svg> Gửi quà</button>`;
       form.before(quick);
+    }
+    // Promote the existing recording and emoji controls into the composer row.
+    // The core lobby script owns their click handlers, MediaRecorder lifecycle and sending.
+    const voiceButton = form.querySelector('#pzlVoice');
+    const inputWrap = form.querySelector('.pzl-chat-input-wrap');
+    const emojiButton = form.querySelector('#pzlEmojiToggle');
+    const sendButton = form.querySelector('#pzlSend');
+    if (voiceButton && inputWrap) {
+      voiceButton.classList.add('pzl-chat-voice-adjacent');
+      voiceButton.setAttribute('aria-label', 'Ghi tin nhắn thoại');
+      voiceButton.title = 'Chạm để ghi tin nhắn thoại';
+      if (voiceButton.nextElementSibling !== inputWrap) form.insertBefore(voiceButton, inputWrap);
+    }
+    if (emojiButton && sendButton) {
+      emojiButton.classList.remove('pzl-chat-emoji-infield');
+      emojiButton.classList.add('pzl-chat-emoji-adjacent');
+      emojiButton.setAttribute('aria-label', 'Mở bảng biểu tượng cảm xúc');
+      emojiButton.title = 'Biểu tượng cảm xúc';
+      if (emojiButton.parentElement !== form || emojiButton.nextElementSibling !== sendButton) form.insertBefore(emojiButton, sendButton);
     }
     const voiceMenu = main.querySelector('#pzlChatMoreMenu');
     if (voiceMenu && !voiceMenu.querySelector('[data-vt-trigger-voice]')) {

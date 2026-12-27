@@ -339,7 +339,7 @@
   }
   function homePreview() {
     if (!state.posts.length) return '';
-    return state.posts.slice(0, 2).map(post => {
+    return state.posts.slice(0, 1).map(post => {
       const author = post.author || {};
       const profile = profileMember(post.author_profile_id || author.id);
       const memberId = profile?.member_id || '';
@@ -349,7 +349,8 @@
       const text = String(post.content || '').trim();
       const media = mediaHtml(post.media);
       const reactions = Object.values(post.reaction_counts || {}).reduce((sum, n) => sum + Number(n || 0), 0);
-      return `<article class="vt-feed-card"><div class="vt-feed-head">${face}<div><b>${esc(name)}</b><small>${esc(timeLabel(post.created_at))} · ${esc(({checkin:'Check-in',achievement:'Thành tích',gathering:'Giao lưu',moment:'Khoảnh khắc'})[post.category] || 'Khoảnh khắc')}</small></div></div><p>${esc(text.length > 190 ? text.slice(0,187) + '…' : text)}</p>${media}<div class="vt-feed-meta"><span>❤️ ${reactions}</span><span>💬 ${Number(post.comment_count) || 0}</span><button type="button" data-vt="community">Xem bài viết ›</button></div></article>`;
+      const icon = (name, extra = '') => window.VTIconSvg?.(name, extra) || '';
+      return `<article class="vt-feed-card"><div class="vt-feed-head">${face}<div><b>${esc(name)}</b><small>${esc(timeLabel(post.created_at))} · ${esc(({checkin:'Check-in',achievement:'Thành tích',gathering:'Giao lưu',moment:'Khoảnh khắc'})[post.category] || 'Khoảnh khắc')}</small></div></div><p>${esc(text.length > 190 ? text.slice(0,187) + '…' : text)}</p>${media}<div class="vt-feed-meta"><span class="vt-feed-reactions"><i>${icon('thumb')}</i><i>${icon('heart')}</i> ${reactions}</span><span>${icon('message')} ${Number(post.comment_count) || 0}</span><button type="button" data-vt="community">Xem bài viết ›</button></div></article>`;
     }).join('');
   }
   async function warmHome(force = false) {

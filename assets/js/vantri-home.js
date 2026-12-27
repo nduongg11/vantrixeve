@@ -9,6 +9,33 @@
 
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const ICONS = Object.freeze({
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+    chat: '<path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.7-.8L4 20l1.2-3.7A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.4 8 7.5Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
+    ticket: '<path d="M4 7.5A2.5 2.5 0 0 0 6.5 5h11A2.5 2.5 0 0 0 20 7.5v1a2.5 2.5 0 0 0 0 5v1a2.5 2.5 0 0 0-2.5 2.5h-11A2.5 2.5 0 0 0 4 14.5v-1a2.5 2.5 0 0 0 0-5Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/><path d="M8 8.5v.01M8 16v.01"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/>',
+    message: '<path d="M21 11.5a8.4 8.4 0 0 1-9 8.2 9.7 9.7 0 0 1-4.2-.9L3 20l1.3-4.1A7.9 7.9 0 0 1 3 11.5a8.4 8.4 0 0 1 9-8.2 8.4 8.4 0 0 1 9 8.2Z"/>',
+    home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/><path d="M17 11a4 4 0 0 0 0-8M21 21v-2a4 4 0 0 0-3-3.9"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    gamepad: '<path d="M6 9h12a4 4 0 0 1 3.8 5l-1 3.5a2.5 2.5 0 0 1-4.2 1.1L14 16h-4l-2.6 2.6a2.5 2.5 0 0 1-4.2-1.1l-1-3.5A4 4 0 0 1 6 9Z"/><path d="M7 12v4M5 14h4M16.5 13.5h.01M18.5 15.5h.01"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    chevron: '<path d="m9 18 6-6-6-6"/>',
+    back: '<path d="m15 18-6-6 6-6"/>',
+    play: '<path d="m8 5 11 7-11 7Z" fill="currentColor" stroke="none"/>',
+    pause: '<path d="M8 5h3v14H8zM15 5h3v14h-3z" fill="currentColor" stroke="none"/>',
+    court: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18M7 4v16M17 4v16"/>',
+    search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.5 4.5"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
+    sparkle: '<path d="m12 3 1.6 6.4L20 11l-6.4 1.6L12 19l-1.6-6.4L4 11l6.4-1.6Z"/>',
+    heart: '<path d="M20.8 8.7c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"/>',
+    thumb: '<path d="M7 10v10H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Zm0 0 4-7a3 3 0 0 1 2 3v3h5.2a2.8 2.8 0 0 1 2.7 3.5l-1.5 6A3.2 3.2 0 0 1 16.3 21H7"/>',
+    share: '<path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+    ball: '<circle cx="12" cy="12" r="9"/><path d="M8 5.5c2 2 2 4.5 0 6.5M16 5.5c-2 2-2 4.5 0 6.5M8 18.5c2-2 2-4.5 0-6.5M16 18.5c-2-2-2-4.5 0-6.5"/>'
+  });
+  const iconSvg = (name, extra = '') => `<svg class="vt-icon ${extra}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.sparkle}</svg>`;
+  window.VTIconSvg = iconSvg;
   const cleanId = value => String(value ?? '').trim();
   let view = 'home';
   let lastMarkup = '';
@@ -74,8 +101,10 @@
     const disabled = !retry && (!me || blocked || !original || original.disabled || original.hidden);
     return {
       retry, owner, blocked, ready,
-      label: retry ? 'Thử kết nối lại sảnh' : blocked ? 'Xé vé đang tạm khóa' : ready ? 'Ⅱ  TẠM DỪNG XÉ VÉ' : paused ? '▶  TIẾP TỤC XÉ VÉ' : '▶  BẮT ĐẦU XÉ VÉ',
-      sub: retry ? 'Khôi phục kết nối sảnh chờ' : blocked ? 'Sảnh giao lưu vẫn mở' : ready ? 'Đang tham gia hàng chờ' : paused ? 'Bạn đã tạm dừng' : 'Chủ động bắt đầu khi sẵn sàng',
+      label: retry ? 'THỬ KẾT NỐI LẠI SẢNH' : blocked ? 'XÉ VÉ ĐANG TẠM KHÓA' : ready ? 'TẠM DỪNG XÉ VÉ' : paused ? 'TIẾP TỤC XÉ VÉ' : 'BẮT ĐẦU XÉ VÉ',
+      icon: ready ? 'pause' : 'play',
+      sub: retry ? 'Khôi phục kết nối sảnh chờ' : blocked ? 'Sảnh giao lưu vẫn mở' : ready ? 'Bạn đang trong danh sách chờ ghép trận.' : paused ? 'Bạn đã tạm dừng ghép trận.' : 'Chủ động bắt đầu xé vé khi sẵn sàng.',
+      paused,
       disabled: disabled || actionBusy
     };
   };
@@ -108,15 +137,18 @@
     const match = matches.find(m => String(m.courtName) === String(court));
     const image = courtImage(court);
     const names = match ? [...asArray(match.teamA), ...asArray(match.teamB)].map(playerName) : [];
-    return `<article class="vt-court-card">
-      <div class="vt-court-photo ${image ? 'has-photo' : ''}" ${image ? `style="background-image:url('${image}')"` : ''} aria-label="${esc(court)}">
-        <span class="vt-live-pill">${match ? '<i></i> ĐANG ĐẤU' : 'SÂN TRỐNG'}</span>
+    const people = names.length ? `${names.length} người` : 'Chưa có trận đấu';
+    const photoStyle = image ? ` style="background-image:url('${esc(image)}')"` : '';
+    return `<article class="vt-court-card ${match ? 'is-live' : 'is-empty'}">
+      <div class="vt-court-photo ${image ? 'has-photo' : 'vt-court-art'}"${photoStyle} aria-label="${esc(court)}">
+        <span class="vt-live-pill ${match ? 'is-live' : ''}">${match ? `<i></i> ĐANG THI ĐẤU` : 'SÂN TRỐNG'}</span>
         <b>${esc(court)}</b>
       </div>
-      <div class="vt-court-meta"><span>${match ? `${names.length} thành viên` : 'Chưa có trận đấu'}</span>${match ? `<small>${esc(names.slice(0,4).join(' · '))}</small>` : '<small>Sẵn sàng cho lượt tiếp theo</small>'}</div>
-      ${canEdit ? `<label class="vt-photo-edit">Đổi ảnh sân<input type="file" accept="image/jpeg,image/png,image/webp" data-court="${esc(court)}" hidden></label>` : ''}
+      <div class="vt-court-meta"><span>${esc(people)}</span>${match ? `<small>${esc(names.slice(0,4).join(' · '))}</small>` : '<small>Sẵn sàng cho lượt tiếp theo</small>'}</div>
+      ${canEdit ? `<label class="vt-photo-edit">${image ? 'Đổi ảnh sân' : 'Thêm ảnh sân'}<input type="file" accept="image/jpeg,image/png,image/webp" data-court="${esc(court)}" hidden></label>` : ''}
     </article>`;
   };
+
   const communityPreview = () => {
     const html = window.PZCommunityHomePreview?.();
     if (html) return html;
@@ -264,7 +296,7 @@
   function updateNotificationBadge() {
     const bell = document.querySelector('#vtHome [data-vt="bell"]');
     if (!bell) return;
-    bell.innerHTML = `♧${notificationUnreadCount ? `<span class="vt-notif-badge">${notificationUnreadCount > 99 ? '99+' : notificationUnreadCount}</span>` : ''}`;
+    bell.innerHTML = `${iconSvg('bell')} ${notificationUnreadCount ? `<span class="vt-notif-badge">${notificationUnreadCount > 99 ? '99+' : notificationUnreadCount}</span>` : ''}`;
     bell.setAttribute('aria-label', notificationUnreadCount ? `${notificationUnreadCount} thông báo chưa đọc` : 'Thông báo');
   }
   async function refreshNotificationCount(force = false) {
@@ -334,10 +366,12 @@
     }
   }
 
-  function actionMarkup() {
+  function actionMarkup(extraClass = '') {
     const status = actionState();
-    return `<div class="vt-action-dock"><div><span class="vt-action-dot ${status.ready ? 'on' : ''}"></span><b>${esc(status.sub)}</b><small>${status.blocked ? 'Bạn vẫn có thể trò chuyện và giao lưu.' : 'Trạng thái được xác nhận từ sảnh.'}</small></div><button type="button" class="vt-main-action ${status.ready ? 'is-paused' : ''}" data-vt-action ${status.disabled ? 'disabled' : ''} aria-busy="${actionBusy ? 'true' : 'false'}">${actionBusy ? '<span class="vt-spinner"></span> ĐANG XỬ LÝ…' : esc(status.label)}</button></div>`;
+    const icon = status.blocked ? 'ticket' : status.icon;
+    return `<div class="vt-action-dock ${extraClass}"><button type="button" class="vt-main-action ${status.ready ? 'is-paused' : ''} ${status.blocked ? 'is-locked' : ''}" data-vt-action ${status.disabled ? 'disabled' : ''} aria-busy="${actionBusy ? 'true' : 'false'}">${actionBusy ? '<span class="vt-spinner"></span>' : iconSvg(icon)}<span>${actionBusy ? 'ĐANG XỬ LÝ…' : esc(status.label)}</span></button></div>`;
   }
+
   function renderMembersSearch() {
     const members = getMembers();
     $('vtProfile')?.remove();
@@ -384,6 +418,22 @@
       ${avatarStatic(p)}<span><b>${esc(name)}</b><small>${esc(slots.join(' · ') || (online ? 'Đang hoạt động' : 'Thành viên phòng'))}</small></span><i class="vt-online-dot ${online ? 'on' : ''}"></i><span class="vt-row-chevron">›</span></button>`;
   };
 
+  const currentQueueStart = () => {
+    const me = getMe();
+    const own = waitingPlayers().find(p => String(p.lobbyMemberId || p.id) === String(me?.id));
+    const ticketStart = Number(own?.ticketStartedAt) || 0;
+    return ticketStart > 0 ? ticketStart : (actionState().ready ? sinceLastMatch() : 0);
+  };
+  const queueClockMarkup = () => {
+    const start = currentQueueStart();
+    return start ? `<span data-since="${start}">00:00:00</span>` : (actionState().ready ? 'Đang chờ' : 'Chưa bắt đầu');
+  };
+  const waitingAvatarMarkup = (list, limit = 4) => {
+    const shown = list.slice(0, limit).map(p => avatar(p)).join('');
+    const more = list.length > limit ? `<span class="vt-avatar-more">+${list.length - limit}</span>` : '';
+    return shown + more;
+  };
+
   function homeMarkup() {
     const me = getMe();
     const members = getMembers();
@@ -392,51 +442,64 @@
     const courts = roomCourts();
     const online = members.filter(isOnline);
     const owner = me?.isOwnerLounge === true;
-    const room = safeRoom();
-    const start = $('pzlStart');
     const checkin = $('pzlCheckinState')?.textContent || 'Đang đồng bộ điểm danh';
     const slots = $('pzlCheckinSlots')?.textContent || 'Chưa có thông tin khung giờ';
-    const lastMatch = sinceLastMatch();
-    const clock = lastMatch ? `<span data-since="${lastMatch}">00:00:00</span>` : '';
-    const names = courts.length ? courts : [...new Set(matches.map(match => match.courtName).filter(Boolean))];
+    const checkinButton = $('pzlCheckinEdit');
+    const checkinLocked = !checkinButton || checkinButton.disabled || checkinButton.hidden;
+    const courtNames = courts.length ? courts : [...new Set(matches.map(match => match.courtName).filter(Boolean))];
+    const liveCount = matches.length;
     const queueStatus = actionState();
+    const waitingStarted = currentQueueStart();
+    const checkinLabel = checkinLocked ? 'ĐIỂM DANH TẠM KHÓA' : 'ĐIỂM DANH NGAY';
+    const queuePeople = waiting.length
+      ? `<div class="vt-queue-avatars">${waitingAvatarMarkup(waiting, 4)}</div><b class="vt-queue-count-text">${waiting.length} người đang chờ</b>`
+      : `<div class="vt-queue-empty">Chưa có thành viên trong hàng chờ.</div>`;
     return `
-      <div class="vt-topbar">
-        <div class="vt-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" width="52" height="52"><span><b>VÂN TRÌ</b><small>PICKLEBALL CLUB</small></span></div>
+      <header class="vt-topbar">
+        <div class="vt-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" width="64" height="64"></div>
         <div class="vt-top-title"><b>Sảnh Trà Đá</b><small>Kết nối · Giao lưu · Cùng phát triển</small></div>
-        <div class="vt-top-actions"><button type="button" data-vt="members" aria-label="Tìm thành viên" title="Tìm thành viên">⌕</button><button type="button" data-vt="chat" aria-label="Phòng Chat Vân Trì" title="Phòng Chat Vân Trì">✉</button><button type="button" data-vt="bell" aria-label="Thông báo" title="Thông báo">♧</button>${avatar(me || {}, 'vt-header-avatar')}</div>
-      </div>
+        <div class="vt-top-actions">
+          <button type="button" data-vt="chat" aria-label="Phòng Chat Vân Trì" title="Phòng Chat Vân Trì">${iconSvg('chat')}</button>
+          <button type="button" data-vt="bell" aria-label="Thông báo" title="Thông báo">${iconSvg('bell')}</button>
+          ${avatar(me || {}, 'vt-header-avatar')}
+        </div>
+      </header>
       <div class="vt-home-content">
-        <section class="vt-checkin-banner">
-          <div class="vt-checkin-symbol">✓</div><div class="vt-checkin-copy"><b>ĐIỂM DANH XÉ VÉ</b><span>${esc(checkin)}</span><small>${esc(slots)}</small></div>
-          <button type="button" data-vt="pzlCheckinEdit" ${!$('pzlCheckinEdit') || $('pzlCheckinEdit').disabled ? 'disabled' : ''}>${esc($('pzlCheckinEdit')?.textContent || 'Điểm danh')}</button>
+        <section class="vt-checkin-banner" aria-label="Điểm danh xé vé">
+          <div class="vt-checkin-symbol">${iconSvg('ticket')}</div>
+          <div class="vt-checkin-copy"><b>ĐIỂM DANH XÉ VÉ</b><span>${esc(checkin)}</span><small>${esc(slots)}</small></div>
+          <button type="button" data-vt="pzlCheckinEdit" ${checkinLocked ? 'disabled' : ''}>${checkinLabel}</button>
         </section>
         <div class="vt-home-columns">
           <div class="vt-home-main">
             <section class="vt-panel vt-queue-panel">
-              <div class="vt-panel-heading"><div><span class="vt-eyebrow">HÀNG CHỜ TRỰC TUYẾN</span><h2>Đang chờ ghép trận</h2><small>${queueStatus.ready ? 'Bạn đang tham gia hàng chờ ghép trận.' : 'Chủ động bắt đầu xé vé khi sẵn sàng.'}</small></div><span class="vt-count-pill"><i></i>${waiting.length} người</span></div>
-              <div class="vt-queue-people">${waiting.slice(0,7).map(p => avatar(p)).join('')}${waiting.length > 7 ? `<span class="vt-avatar-more">+${waiting.length - 7}</span>` : ''}${!waiting.length ? '<span class="vt-no-queue">Chưa có thành viên trong hàng chờ.</span>' : ''}</div>
-              <div class="vt-queue-foot"><div><small>THỜI GIAN CHỜ</small><b>${clock || (queueStatus.ready ? 'Đang chờ' : 'Chưa bắt đầu')}</b></div><button type="button" data-vt="wait">Xem phòng chờ ›</button></div>
-              <div class="vt-action-inline">${actionMarkup()}</div>
+              <div class="vt-queue-heading">
+                <div class="vt-queue-title"><i class="vt-status-dot ${queueStatus.ready ? 'is-on' : ''}"></i><div><h2>Đang chờ ghép trận</h2><small>${queueStatus.ready ? 'Bạn đang trong danh sách chờ ghép trận…' : 'Chủ động bắt đầu xé vé khi sẵn sàng.'}</small></div></div>
+                <button type="button" class="vt-detail-button" data-vt="wait">Xem tất cả ${iconSvg('chevron')}</button>
+              </div>
+              <div class="vt-queue-main">
+                <div class="vt-queue-members">${queuePeople}</div>
+                <div class="vt-queue-time"><span class="vt-clock-icon">${iconSvg('clock')}</span><b>${waitingStarted ? `<span data-since="${waitingStarted}">00:00:00</span>` : (queueStatus.ready ? 'Đang chờ' : 'Chưa bắt đầu')}</b><small>Thời gian chờ</small></div>
+              </div>
+              ${actionMarkup('vt-home-action')}
             </section>
-            <section class="vt-panel">
-              <div class="vt-panel-heading"><div><span class="vt-eyebrow">SÂN VÀ TRẬN ĐẤU</span><h2>Trận đấu đang diễn ra</h2></div><span class="vt-panel-count">${matches.length} trận</span></div>
-              <div class="vt-court-grid">${names.map(name => matchCard(name, matches, owner)).join('') || '<div class="vt-empty"><span>🏓</span><b>Chưa có trận đấu đang diễn ra</b><small>Danh sách được lấy từ trạng thái trận hiện tại.</small></div>'}</div>
+            <section class="vt-panel vt-matches-panel">
+              <div class="vt-panel-heading"><div class="vt-title-with-icon">${iconSvg('trophy')}<h2>Trận đấu đang diễn ra</h2></div>${liveCount ? '<span class="vt-live-label">LIVE</span>' : '<span class="vt-panel-count">0 trận</span>'}</div>
+              <div class="vt-court-grid">${courtNames.map(name => matchCard(name, matches, owner)).join('') || `<div class="vt-empty"><span>${iconSvg('court')}</span><b>Chưa có sân được tải</b><small>Thông tin sân sẽ xuất hiện khi dữ liệu phòng được đồng bộ.</small></div>`}</div>
             </section>
             <section class="vt-panel vt-feed-panel">
-              <div class="vt-panel-heading"><div><span class="vt-eyebrow">KẾT NỐI CỘNG ĐỒNG</span><h2>Bảng tin cộng đồng</h2></div><button type="button" class="vt-see-all" data-vt="community">XEM TẤT CẢ ›</button></div>
+              <div class="vt-panel-heading"><div class="vt-title-with-icon">${iconSvg('message')}<h2>Bảng tin cộng đồng</h2></div><button type="button" class="vt-see-all" data-vt="community">XEM TẤT CẢ ${iconSvg('chevron')}</button></div>
               <div class="vt-home-feed">${communityPreview()}</div>
             </section>
           </div>
           <aside class="vt-home-aside">
-            <section class="vt-panel vt-online-panel"><div class="vt-panel-heading"><div><span class="vt-eyebrow">ĐANG HOẠT ĐỘNG</span><h2>Thành viên online</h2></div><span class="vt-online-total">${online.length}</span></div>
-              <div class="vt-online-list">${online.slice(0,9).map(p => `<button type="button" class="vt-online-person" data-user="${esc(p.id)}">${avatarStatic(p)}<span><b>${esc(getName(p))}</b><small><i></i>Đang online</small></span></button>`).join('') || '<div class="vt-empty compact"><small>Chưa có trạng thái online được đồng bộ.</small></div>'}</div>
-              <button type="button" class="vt-outline-wide" data-vt="members">Xem thêm ›</button>
+            <section class="vt-panel vt-online-panel"><div class="vt-panel-heading"><div class="vt-title-with-icon"><i class="vt-online-heading-dot"></i><h2>Thành viên online</h2></div><span class="vt-online-total">${online.length}</span></div>
+              <div class="vt-online-list">${online.slice(0,5).map(p => `<button type="button" class="vt-online-person" data-user="${esc(p.id)}">${avatarStatic(p)}<span><b>${esc(getName(p))}</b></span><i class="vt-online-person-dot"></i></button>`).join('') || '<div class="vt-empty compact"><small>Chưa có trạng thái online được đồng bộ.</small></div>'}</div>
+              <button type="button" class="vt-outline-wide" data-vt="members">Xem thêm ${iconSvg('chevron')}</button>
             </section>
-            <section class="vt-panel vt-room-info"><span class="vt-eyebrow">THÔNG TIN SẢNH</span><h2>${esc(me?.room ? `Phòng ${me.room}` : 'Trà đá Vân Trì')}</h2><p>${esc(room?.name || 'Kết nối và giao lưu cùng cộng đồng Vân Trì.')}</p><div class="vt-info-line"><span>Thành viên phòng</span><b>${members.length}</b></div><div class="vt-info-line"><span>Sân trong phòng</span><b>${courts.length}</b></div><button type="button" data-vt="wait">Mở phòng chờ ›</button></section>
+            <section class="vt-panel vt-room-info"><span class="vt-eyebrow">THÔNG TIN SẢNH</span><h2>${esc(me?.room ? `Phòng ${me.room}` : 'Trà đá Vân Trì')}</h2><p>${esc(safeRoom()?.name || 'Kết nối và giao lưu cùng cộng đồng Vân Trì.')}</p><div class="vt-info-line"><span>Thành viên phòng</span><b>${members.length}</b></div><div class="vt-info-line"><span>Sân trong phòng</span><b>${courts.length}</b></div><button type="button" data-vt="wait">Mở phòng chờ ${iconSvg('chevron')}</button></section>
           </aside>
         </div>
-        ${actionMarkup()}
       </div>`;
   }
 
@@ -445,12 +508,43 @@
     const waiting = waitingPlayers();
     const courts = roomCourts();
     const matches = roomMatches();
-    const since = sinceLastMatch();
-    return `<div class="vt-wait-head"><button type="button" data-vt="home" aria-label="Về trang chủ">‹</button><div><span class="vt-eyebrow">VÂN TRÌ PICKLEBALL CLUB</span><h1>Phòng chờ ghép trận</h1><small>Phòng ${esc(me?.room || '')} · ${esc(safeRoom()?.name || 'Sảnh chờ')}</small></div></div>
-      <section class="vt-panel vt-wait-summary"><div class="vt-wait-status"><i></i><div><b>${actionState().ready ? 'Bạn đang chờ ghép trận' : 'Theo dõi lượt chờ'}</b><small>Danh sách người chơi lấy trực tiếp từ sảnh hiện tại.</small></div></div><div class="vt-wait-stats"><div><b>${waiting.length}</b><small>Người đang chờ</small></div><div><b>${matches.length}</b><small>Trận đang đấu</small></div><div><b>${since ? `<span data-since="${since}">00:00:00</span>` : '—'}</b><small>Từ trận cuối của bạn</small></div></div></section>
-      <section class="vt-panel"><div class="vt-panel-heading"><div><span class="vt-eyebrow">NGƯỜI CHƠI</span><h2>Thành viên đang chờ</h2></div><span class="vt-count-pill">${waiting.length} người</span></div><div class="vt-wait-list">${waiting.map((p,i) => `<div class="vt-wait-row"><span class="vt-wait-number">${i+1}</span>${avatar(p)}<span><b>${esc(getName(p))}${String(p.id)===String(me?.id)?' · Bạn':''}</b><small>${esc(asArray(p.time_slots || p.timeSlots).join(' · ') || 'Đã vào hàng chờ')}</small></span><span class="vt-wait-live">ĐANG CHỜ</span></div>`).join('') || '<div class="vt-empty"><span>⌛</span><b>Chưa có ai trong hàng chờ</b><small>Khi thành viên bắt đầu xé vé, họ sẽ xuất hiện tại đây.</small></div>'}</div></section>
-      <section class="vt-panel"><div class="vt-panel-heading"><div><span class="vt-eyebrow">ĐIỀU PHỐI SÂN</span><h2>Tình trạng các sân</h2></div></div><div class="vt-court-grid">${courts.map(name => matchCard(name,matches,me?.isOwnerLounge === true)).join('') || '<div class="vt-empty"><small>Chưa có thông tin sân được tải.</small></div>'}</div></section>
-      ${actionMarkup()}`;
+    const status = actionState();
+    const firstMatch = matches[0] || null;
+    const firstCourt = firstMatch?.courtName || courts[0] || 'Chưa phân sân';
+    const matchPlayers = firstMatch ? [...asArray(firstMatch.teamA), ...asArray(firstMatch.teamB)].length : 0;
+    const waitStart = currentQueueStart();
+    const waitClock = waitStart ? `<span data-since="${waitStart}">00:00:00</span>` : (status.ready ? 'Đang chờ' : 'Chưa bắt đầu');
+    const waitingMembers = waiting.length ? waiting.map((person, index) => {
+      const online = isOnline(person) || person.lobbyOnline === true;
+      return `<button type="button" class="vt-wait-member" data-user="${esc(person.id)}" aria-label="Xem hồ sơ ${esc(getName(person))}">${avatarStatic(person)}<b>${esc(getName(person))}${String(person.id) === String(me?.id) ? ' · Bạn' : ''}</b><small>${online ? '<i></i>Online' : 'Đang chờ'}</small></button>`;
+    }).join('') : `<div class="vt-wait-empty"><span>${iconSvg('users')}</span><b>Chưa có thành viên trong hàng chờ</b><small>Người chơi sẽ xuất hiện ở đây khi bắt đầu xé vé.</small></div>`;
+    return `<div class="vt-wait-screen">
+      <header class="vt-wait-topbar">
+        <button type="button" class="vt-back-button" data-vt="home" aria-label="Về trang chủ">${iconSvg('back')}</button>
+        <img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club" width="48" height="48">
+        <div><b>Vân Trì Pickleball</b><small>Phòng chờ ghép trận</small></div>
+        <button type="button" class="vt-wait-bell" data-vt="bell" aria-label="Thông báo">${iconSvg('bell')}</button>
+      </header>
+      <section class="vt-wait-hero">
+        <div class="vt-wait-hero-head"><div><div class="vt-wait-status-title"><i class="vt-status-dot ${status.ready ? 'is-on' : ''}"></i><b>${status.ready ? 'Đang chờ ghép trận' : (status.blocked ? 'Sảnh giao lưu đang mở' : 'Sẵn sàng ghép trận')}</b></div><small>${status.ready ? 'Cùng tìm đồng đội, tạo trận đấu vui vẻ!' : status.blocked ? 'Điểm danh, xé vé và gọi đồ mới đang tạm khóa.' : 'Bắt đầu xé vé khi bạn đã sẵn sàng.'}</small></div><span class="vt-wait-count">${iconSvg('users')}<b>${waiting.length}</b><small>người</small></span></div>
+        <div class="vt-wait-avatar-strip">${waiting.length ? `${waitingAvatarMarkup(waiting, 5)}${waiting.length > 5 ? `<span class="vt-avatar-more">+${waiting.length - 5}</span>` : ''}` : '<span class="vt-wait-avatar-empty">Chưa có người trong hàng chờ</span>'}</div>
+        ${actionMarkup('vt-wait-action')}
+      </section>
+      <section class="vt-wait-current">
+        <div class="vt-wait-section-head"><h2>${iconSvg('clock')} Thông tin hiện tại</h2><button type="button" data-vt="toggle-wait-info" aria-expanded="false">Xem chi tiết ${iconSvg('chevron')}</button></div>
+        <div class="vt-wait-info-grid">
+          <div class="vt-wait-info-card"><span>${iconSvg('court')}</span><b>${esc(firstCourt)}</b><small>${firstMatch ? 'Sân đang thi đấu' : (courts.length ? 'Sân sẵn sàng' : 'Chưa có dữ liệu sân')}</small></div>
+          <div class="vt-wait-info-card"><span>${iconSvg('users')}</span><b>${firstMatch ? matchPlayers : waiting.length}</b><small>${firstMatch ? 'Người đang thi đấu' : 'Người đang chờ'}</small></div>
+          <div class="vt-wait-info-card"><span>${iconSvg('clock')}</span><b>${waitClock}</b><small>Thời gian chờ</small></div>
+        </div>
+        <div class="vt-wait-more-info" hidden><div><span>Phòng</span><b>${esc(me?.room || 'Trà đá Vân Trì')}</b></div><div><span>Tên sảnh</span><b>${esc(safeRoom()?.name || 'Vân Trì Pickleball')}</b></div><div><span>Trận đang diễn ra</span><b>${matches.length}</b></div></div>
+      </section>
+      <section class="vt-wait-members-panel">
+        <div class="vt-wait-section-head"><h2>${iconSvg('users')} Thành viên chờ (${waiting.length})</h2><button type="button" data-vt="members">Xem tất cả ${iconSvg('chevron')}</button></div>
+        <div class="vt-wait-member-grid">${waitingMembers}</div>
+      </section>
+      <aside class="vt-wait-tip"><span>${iconSvg('ball')}</span><div><b>Mẹo nhỏ:</b><small>Hãy giữ kết nối để không bỏ lỡ lượt ghép trận nhé!</small></div></aside>
+    </div>`;
   }
 
   function render() {
@@ -524,6 +618,10 @@
       else if (key === 'chat') $('pzlTab-chat')?.click();
       else if (key === 'video') $('pzlTab-call')?.click();
       else if (key === 'game') $('pzlTab-boardrooms')?.click();
+      else if (key === 'toggle-wait-info') {
+        const panel = document.querySelector('#vtHome .vt-wait-more-info');
+        if (panel) { panel.hidden = !panel.hidden; target.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true'); }
+      }
       else if (key === 'pzlCheckinEdit') $('pzlCheckinEdit')?.click();
       return;
     }
@@ -551,9 +649,10 @@
   function createNavigation() {
     if ($('vtNav') || !$('pzl')) return;
     const nav = document.createElement('nav'); nav.id='vtNav'; nav.setAttribute('aria-label','Điều hướng chính');
-    nav.innerHTML = [
-      ['home','⌂','Trang chủ'],['wait','♧','Phòng chờ'],['new','＋','Tạo mới'],['game','♟','Trò chơi'],['me','◉','Cá nhân']
-    ].map(([key,icon,label])=>`<button type="button" data-nav="${key}" aria-label="${label}" ${key==='home'?'aria-current="page"':''}><i>${icon}</i><span>${label}</span></button>`).join('');
+    const items = [
+      ['home','home','Trang chủ'],['wait','users','Phòng chờ'],['new','plus','Tạo mới'],['game','gamepad','Trò chơi'],['me','user','Cá nhân']
+    ];
+    nav.innerHTML = items.map(([key, icon, label]) => `<button type="button" data-nav="${key}" aria-label="${label}" ${key==='home'?'aria-current="page"':''}><i>${iconSvg(icon)}</i><span>${label}</span></button>`).join('');
     nav.addEventListener('click', event => {
       const button = event.target.closest('[data-nav]'); if (!button) return;
       const key = button.dataset.nav;

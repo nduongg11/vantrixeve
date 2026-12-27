@@ -14,7 +14,8 @@
 #pzl #pzlPane-chat .pzl-conversations{position:relative;background:linear-gradient(165deg,#071b39,#081a35 62%,#06142b)!important;border-right:1px solid #173d67!important;}
 #pzl .vt-chat-list-header{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:calc(9px + env(safe-area-inset-top,0px)) 14px 12px;background:linear-gradient(105deg,#061b3c 0%,#092c56 62%,#071a36 100%);border-bottom:1px solid #1d5790;box-shadow:0 6px 18px #0003;color:#fff;}
 #pzl .vt-chat-list-back{width:34px;height:42px;min-width:34px!important;min-height:42px!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:#fff!important;font-size:35px!important;line-height:1!important;}
-#pzl .vt-chat-list-logo{width:54px;height:54px;flex:0 0 54px;object-fit:contain;filter:drop-shadow(0 2px 5px #0007);}
+#pzl .vt-chat-list-logo{display:grid;place-items:center;width:62px;height:68px;flex:0 0 62px;overflow:hidden;filter:drop-shadow(0 2px 5px #0007);}
+#pzl .vt-chat-list-logo svg{display:block;width:100%;height:100%;overflow:visible;}
 #pzl .vt-chat-list-brand{display:grid;gap:3px;flex:1;min-width:0;}
 #pzl .vt-chat-list-brand b{color:#fff;font-size:clamp(17px,2.2vw,22px);line-height:1.15;font-weight:950;letter-spacing:-.025em;}
 #pzl .vt-chat-list-brand small{color:#b7d0eb;font-size:11px;line-height:1.35;}
@@ -22,6 +23,12 @@
 #pzl .vt-chat-online i{width:9px;height:9px;border-radius:50%;background:#16d67b;box-shadow:0 0 0 3px #16d67b24;}
 #pzl .vt-chat-list-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto;}
 #pzl .vt-chat-list-actions button{display:grid;place-items:center;width:42px;height:42px;min-width:42px!important;min-height:42px!important;padding:0!important;border:1px solid #37628b!important;border-radius:50%!important;background:#102d53!important;color:#fff!important;font-size:20px!important;box-shadow:0 3px 12px #0003;}
+#pzl .vt-chat-list-actions button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+#pzl .vt-chat-filter-icon{display:inline-grid;place-items:center;width:18px;height:18px;flex:0 0 18px;}
+#pzl .vt-chat-filter-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+#pzl .vt-chat-search-row .pzl-conv-search>span{display:grid;place-items:center;width:22px;height:22px;font-size:0!important;}
+#pzl .vt-chat-search-row .pzl-conv-search>span svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+#pzl .vt-chat-compose svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 #pzl .vt-chat-list-more{font-size:23px!important;}
 #pzl .vt-chat-more-menu{position:absolute;z-index:30;right:12px;top:74px;display:grid;gap:5px;width:min(250px,80vw);padding:8px;border:1px solid #2d5680;border-radius:14px;background:#0b2342;box-shadow:0 14px 30px #0008;}
 #pzl .vt-chat-more-menu[hidden]{display:none!important;}
@@ -109,13 +116,22 @@
 #pzl .pzl-composer-more-menu button{background:#15365c!important;color:#f0f7ff!important;}
 #pzl .pzl-sticker-picker,#pzl .pzl-emoji-picker{background:#0b2240!important;border-color:#31577e!important;color:#fff!important;}
 
-/* ---------- Bottom tabs, only the four real routes available in this app shell ---------- */
+/* ---------- Five-destination navigation matching the Vân Trì app reference ---------- */
 #pzl.chat-mobile-mode{height:100dvh!important;max-height:100dvh!important;min-height:0!important;padding-top:env(safe-area-inset-top,0px)!important;padding-bottom:0!important;overflow:hidden!important;gap:0!important;}
 #pzl.chat-mobile-mode>header,#pzl.chat-mobile-mode>#pzlLobbyStatus{display:none!important;}
 #pzl.chat-mobile-mode>main{order:1!important;display:flex!important;flex:1 1 0!important;width:100%!important;height:0!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;overflow:hidden!important;}
-#pzl.chat-mobile-mode>nav{order:2!important;position:relative!important;z-index:25!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;flex:0 0 auto!important;width:100%!important;max-width:none!important;margin:0!important;padding:7px 8px calc(8px + env(safe-area-inset-bottom,0px))!important;border-top:1px solid #28537e!important;border-bottom:0!important;background:linear-gradient(180deg,#0b2343f5,#06152cfb)!important;box-shadow:0 -7px 22px #0003!important;}
-#pzl.chat-mobile-mode>nav button{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:48px!important;padding:6px 3px!important;border:1px solid transparent!important;border-radius:12px!important;background:transparent!important;color:#c1d7ef!important;font-size:11px!important;font-weight:850!important;white-space:normal!important;}
-#pzl.chat-mobile-mode>nav button.on{border-color:#2d77b8!important;background:#12365f!important;color:#ffbd30!important;box-shadow:inset 0 2px #ffb321!important;}
+#pzl.chat-mobile-mode>nav:not(.vt-chat-bottom-nav),#pzl.chat-mobile-mode>#vtNav{display:none!important;}
+#pzl.chat-mobile-mode>.vt-chat-bottom-nav{position:fixed!important;z-index:95!important;left:0!important;right:0!important;bottom:0!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:end!important;gap:3px!important;width:100%!important;max-width:none!important;min-height:88px!important;margin:0!important;padding:9px 9px calc(10px + env(safe-area-inset-bottom,0px))!important;border-top:1px solid #2b5f9d!important;border-bottom:0!important;border-radius:20px 20px 0 0!important;background:linear-gradient(180deg,rgba(8,34,68,.97),rgba(4,17,39,.99))!important;box-shadow:0 -8px 25px #0006!important;backdrop-filter:blur(14px);}
+#pzl.chat-mobile-mode>.vt-chat-bottom-nav button{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;min-width:0!important;min-height:59px!important;padding:4px 2px!important;border:0!important;border-radius:12px!important;background:transparent!important;color:#d6e5f8!important;font-size:10px!important;font-weight:750!important;white-space:normal!important;}
+#pzl.chat-mobile-mode>.vt-chat-bottom-nav .vt-chat-nav-icon{display:grid;place-items:center;width:27px;height:27px;color:#dcecff;}
+#pzl.chat-mobile-mode>.vt-chat-bottom-nav .vt-chat-nav-icon svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+#pzl.chat-mobile-mode>.vt-chat-bottom-nav button.is-active{color:#ffc32f!important;}
+#pzl.chat-mobile-mode>.vt-chat-bottom-nav button[data-vt-chat-nav="chat"]{transform:translateY(-10px);gap:4px;color:#ffbd2c!important;font-size:10px!important;font-weight:950!important;}
+#pzl.chat-mobile-mode>.vt-chat-bottom-nav button[data-vt-chat-nav="chat"] .vt-chat-nav-icon{width:58px;height:58px;margin-bottom:-2px;border:4px solid #0e3972;border-radius:50%;background:linear-gradient(145deg,#ffcf45,#f28b05);color:#fff;box-shadow:0 0 0 2px #2e79cc,0 7px 16px #0006;}
+#pzl.chat-mobile-mode>.vt-chat-bottom-nav button[data-vt-chat-nav="chat"] .vt-chat-nav-icon svg{width:31px;height:31px;stroke-width:2.1;}
+body.vt-chat-screen-active #pzHomeBottomNav{display:none!important;}
+#pzl.chat-mobile-mode .vt-chat-compose{bottom:calc(102px + env(safe-area-inset-bottom,0px))!important;}
+#pzl.chat-mobile-mode #pzlChatConversations{padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))!important;}
 #pzl.chat-mobile-mode #pzlPane-chat{display:flex!important;flex:1 1 auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;border:0!important;overflow:hidden!important;}
 #pzl.chat-mobile-mode #pzlPane-chat .pzl-messenger{height:100%!important;min-height:0!important;overflow:hidden!important;}
 #pzl.chat-mobile-mode #pzlPane-chat .pzl-conversations{display:flex!important;flex-direction:column!important;min-height:0!important;max-height:none!important;padding:0!important;}
@@ -241,6 +257,84 @@
  #pzl.pzl-call-mode.pzl-video-call-mode.pzl-group-video-mode #pzlVideos.pzl-meet-group-call .pzl-meet-name{font-size:9px!important;}
 }
 @media(prefers-reduced-motion:reduce){#pzl.pzl-call-mode.pzl-audio-call-mode #pzlVideos figure::after{animation:none!important;}}
+
+/* ---------- Conversation list reference layout ---------- */
+#pzl .vt-chat-bottom-nav{display:none!important;}
+#pzl .vt-chat-list-header{gap:12px;min-height:104px;padding:calc(10px + env(safe-area-inset-top,0px)) 15px 13px;background:linear-gradient(110deg,#041936 0%,#062b56 68%,#041a39 100%);}
+#pzl .vt-chat-list-logo{box-sizing:content-box;width:66px;height:76px;flex:0 0 66px;padding-right:13px;border-right:1px solid #4c86c0;}
+#pzl .vt-chat-list-logo svg{width:62px;height:72px;}
+#pzl .vt-chat-list-brand{padding-left:1px;gap:5px;}
+#pzl .vt-chat-list-brand b{font-size:clamp(18px,4.6vw,23px);letter-spacing:-.03em;}
+#pzl .vt-chat-list-brand small{font-size:12px;}
+#pzl .vt-chat-online{font-size:12px!important;}
+#pzl .vt-chat-list-actions{gap:7px;}
+#pzl .vt-chat-list-actions button{width:39px;height:39px;min-width:39px!important;min-height:39px!important;border-color:#3b6d9e!important;background:#0c2b53!important;font-size:19px!important;}
+#pzl .vt-chat-list-actions button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+#pzl .vt-chat-community-banner{position:relative;overflow:hidden;min-height:76px;margin:12px 12px 11px!important;padding:12px 16px!important;border:1.5px solid #2e98e2!important;border-radius:17px!important;background:linear-gradient(90deg,rgba(5,34,72,.92),rgba(6,42,87,.55)),url('/assets/images/vantri-poster-court-background.webp') center 54%/cover no-repeat!important;}
+#pzl .vt-chat-community-banner::after{content:none!important;}
+#pzl .vt-chat-community-art{position:absolute;right:46px;bottom:-15px;z-index:1;width:83px;height:83px;pointer-events:none;transform:rotate(-13deg);filter:drop-shadow(0 4px 5px #001a36);}
+#pzl .vt-chat-community-art svg{display:block;width:100%;height:100%;}
+#pzl .vt-chat-community-banner>strong{display:grid;place-items:center;width:22px;height:30px;font-size:0!important;}
+#pzl .vt-chat-community-banner>strong svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;}
+#pzl .vt-chat-community-banner span{position:relative;z-index:1;gap:5px;}
+#pzl .vt-chat-community-banner b{font-size:19px;}
+#pzl .vt-chat-community-banner small{font-size:13px;}
+#pzl .vt-chat-community-banner strong{position:relative;z-index:1;font-size:31px;}
+#pzl .vt-chat-filters{gap:7px;padding:3px 12px 11px;}
+#pzl .vt-chat-filters button{min-height:42px!important;padding:7px 14px!important;font-size:13px!important;}
+#pzl .vt-chat-search-row{display:flex;align-items:stretch;gap:9px;flex:0 0 auto;margin:0 12px 10px;}
+#pzl .vt-chat-search-row .pzl-conv-search{flex:1 1 auto;min-width:0;margin:0!important;padding:0 13px!important;}
+#pzl .vt-chat-filter-toggle{display:grid;place-items:center;flex:0 0 48px;width:48px;min-width:48px!important;height:48px;min-height:48px!important;padding:0!important;border:1px solid #2b5686!important;border-radius:50%!important;background:linear-gradient(145deg,#112f58,#0b2343)!important;color:#eaf4ff!important;}
+#pzl .vt-chat-filter-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+#pzl .vt-chat-thread-modes button svg,#pzl .vt-chat-quick-actions button svg,#pzl .vt-chat-announcement span svg,#pzl [data-vt-trigger-voice] svg{width:17px;height:17px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+#pzl .vt-chat-filters[hidden]{display:none!important;}
+#pzl .pzl-conversation-line{padding:7px 2px;border-bottom:1px solid #173859!important;}
+#pzl .pzl-conversation-line .pzl-conversation{min-height:79px!important;gap:13px;padding:8px!important;}
+#pzl .pzl-conv-avatar{width:58px;height:58px;flex-basis:58px;border:2px solid #45a7df!important;}
+#pzl .pzl-conv-avatar.group img{object-fit:cover;padding:0;background:#0a2b53;}
+#pzl .pzl-conv-avatar i:not(.online){display:none!important;}
+#pzl .pzl-conv-avatar i.online{display:block!important;}
+#pzl .pzl-conv-copy{gap:6px;}
+#pzl .pzl-conv-copy b{font-size:16px!important;}
+#pzl .pzl-conv-copy small{font-size:13px!important;line-height:1.38;}
+#pzl .pzl-conv-meta{font-size:12px!important;}
+#pzl .pzl-conv-meta i{min-width:26px;height:26px;font-size:13px;}
+#pzl .pzl-conv-delete{opacity:0;transition:opacity .15s ease;}
+#pzl .pzl-conversation-line:hover .pzl-conv-delete,#pzl .pzl-conversation-line:focus-within .pzl-conv-delete{opacity:.8;}
+#pzl .pzl-conversation-line[data-chat-kind="group"]{margin:3px 1px 9px!important;padding:4px!important;border:1px solid #0879ed!important;border-radius:17px!important;background:linear-gradient(100deg,#0c3972,#0b2d5d)!important;box-shadow:inset 0 1px #ffffff16,0 5px 15px #0003;}
+#pzl .pzl-conversation-line[data-chat-kind="group"] .pzl-conversation{min-height:78px!important;border-radius:13px!important;}
+#pzl .vt-chat-compose{right:22px;bottom:calc(101px + env(safe-area-inset-bottom,0px));width:58px;height:58px;min-width:58px!important;min-height:58px!important;}
+@media(max-width:640px){
+ #pzl.chat-mobile-mode .vt-chat-list-header{min-height:110px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 11px;gap:10px;}
+ #pzl.chat-mobile-mode .vt-chat-list-logo{width:57px;height:70px;flex-basis:57px;padding-right:10px;}
+ #pzl.chat-mobile-mode .vt-chat-list-logo svg{width:54px;height:66px;}
+ #pzl.chat-mobile-mode .vt-chat-list-brand b{font-size:18px;}
+ #pzl.chat-mobile-mode .vt-chat-list-brand small{font-size:11px;}
+ #pzl.chat-mobile-mode .vt-chat-online{font-size:11px!important;}
+ #pzl.chat-mobile-mode .vt-chat-list-actions{gap:5px;}
+ #pzl.chat-mobile-mode .vt-chat-list-actions button{width:35px;height:35px;min-width:35px!important;min-height:35px!important;}
+ #pzl.chat-mobile-mode .vt-chat-community-banner{min-height:76px;margin:10px 10px 9px!important;padding:10px 13px!important;}
+ #pzl.chat-mobile-mode .vt-chat-community-banner b{font-size:16px;}
+ #pzl.chat-mobile-mode .vt-chat-community-banner small{font-size:11px;}
+ #pzl.chat-mobile-mode .vt-chat-community-art{right:37px;width:75px;height:75px;}
+ #pzl.chat-mobile-mode .vt-chat-filters{gap:6px;padding:3px 10px 9px;}
+ #pzl.chat-mobile-mode .vt-chat-filters button{min-height:38px!important;padding:6px 12px!important;font-size:12px!important;}
+ #pzl.chat-mobile-mode .vt-chat-search-row{gap:8px;margin:0 10px 8px;}
+ #pzl.chat-mobile-mode .vt-chat-search-row .pzl-conv-search{min-height:44px!important;}
+ #pzl.chat-mobile-mode .vt-chat-filter-toggle{flex-basis:44px;width:44px;min-width:44px!important;height:44px;min-height:44px!important;}
+ #pzl.chat-mobile-mode #pzlChatConversations{padding:0 8px calc(126px + env(safe-area-inset-bottom,0px))!important;}
+ #pzl.chat-mobile-mode .pzl-conversation-line .pzl-conversation{min-height:73px!important;gap:10px;padding:7px!important;}
+ #pzl.chat-mobile-mode .pzl-conv-avatar{width:53px;height:53px;flex-basis:53px;}
+ #pzl.chat-mobile-mode .pzl-conv-copy b{font-size:14px!important;}
+ #pzl.chat-mobile-mode .pzl-conv-copy small{font-size:12px!important;}
+ #pzl.chat-mobile-mode>.vt-chat-bottom-nav{min-height:83px!important;padding:7px 6px calc(8px + env(safe-area-inset-bottom,0px))!important;}
+ #pzl.chat-mobile-mode>.vt-chat-bottom-nav button{min-height:55px!important;font-size:9px!important;}
+ #pzl.chat-mobile-mode>.vt-chat-bottom-nav .vt-chat-nav-icon{width:25px;height:25px;}
+ #pzl.chat-mobile-mode>.vt-chat-bottom-nav .vt-chat-nav-icon svg{width:24px;height:24px;}
+ #pzl.chat-mobile-mode>.vt-chat-bottom-nav button[data-vt-chat-nav="chat"]{transform:translateY(-9px);font-size:9px!important;}
+ #pzl.chat-mobile-mode>.vt-chat-bottom-nav button[data-vt-chat-nav="chat"] .vt-chat-nav-icon{width:53px;height:53px;}
+ #pzl.chat-mobile-mode .vt-chat-compose{right:15px;bottom:calc(97px + env(safe-area-inset-bottom,0px));width:54px;height:54px;min-width:54px!important;min-height:54px!important;}
+}
 `;
   document.head.appendChild(style);
   const headOrderObserver = new MutationObserver(() => {
@@ -252,6 +346,7 @@
   let decoratedRoot = null;
   let listObserver = null;
   let callObserver = null;
+  let shellStateObserver = null;
   let lastNavMode = false;
 
   const onlineCount = () => {
@@ -268,13 +363,17 @@
       const header = document.createElement('div');
       header.className = 'vt-chat-list-header';
       header.innerHTML = `
-        <button type="button" class="vt-chat-list-back" data-chat-exit aria-label="Quay về sảnh">‹</button>
-        <img class="vt-chat-list-logo" src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club">
+        <div class="vt-chat-list-logo" role="img" aria-label="Vân Trì Pickleball Club"><svg viewBox="0 0 82 88" aria-hidden="true">
+          <path d="M15 9 29 3c4-2 9 0 11 4l12 20c2 4 1 9-3 12L34 48c-4 2-9 1-11-3L11 25C8 19 10 12 15 9Z" fill="#07518f" stroke="#36c9ff" stroke-width="3"/>
+          <path d="m30 43 10 13-8 7-10-13" fill="#145c9d" stroke="#48caff" stroke-width="2.5" stroke-linejoin="round"/>
+          <circle cx="60" cy="17" r="12" fill="#ffd329" stroke="#f6a900" stroke-width="1.5"/><g fill="#b77a00"><circle cx="56" cy="12" r="1.6"/><circle cx="64" cy="12" r="1.5"/><circle cx="59" cy="20" r="1.5"/><circle cx="67" cy="19" r="1.4"/><circle cx="53" cy="21" r="1.4"/></g>
+          <text x="41" y="73" text-anchor="middle" fill="#fff" font-size="13" font-weight="900" letter-spacing=".3">VÂN TRÌ</text><text x="41" y="83" text-anchor="middle" fill="#d9edff" font-size="5.2" font-weight="800" letter-spacing=".35">PICKLEBALL CLUB</text>
+        </svg></div>
         <div class="vt-chat-list-brand"><b>Phòng Chat Vân Trì</b><small>Kết nối · Giao lưu · Cùng chơi vui</small><small class="vt-chat-online"><i></i><span data-vt-online-count>Đang hoạt động</span></small></div>
         <div class="vt-chat-list-actions">
-          <button type="button" data-chat-call="mic" aria-label="Gọi thoại" title="Gọi thoại">☎</button>
-          <button type="button" data-chat-call="video" aria-label="Gọi video" title="Gọi video">▣</button>
-          <button type="button" class="vt-chat-list-more" data-vt-chat-more aria-label="Thêm lựa chọn">⋮</button>
+          <button type="button" data-chat-call="mic" aria-label="Gọi thoại" title="Gọi thoại"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8 3l3 4-2 2c1.1 2.2 2.8 3.9 5 5l2-2 4 3-1.5 3c-.4.8-1.3 1.2-2.2 1-6.6-1.5-11.3-6.2-12.8-12.8-.2-.9.2-1.8 1-2.2Z"/></svg></button>
+          <button type="button" data-chat-call="video" aria-label="Gọi video" title="Gọi video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg></button>
+          <button type="button" class="vt-chat-list-more" data-vt-chat-more aria-label="Thêm lựa chọn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg></button>
         </div>`;
       aside.insertBefore(header, aside.firstChild);
       const menu = document.createElement('div');
@@ -282,27 +381,39 @@
       menu.innerHTML = `<button type="button" data-pz-install-app>＋ Đưa ứng dụng ra màn hình chính</button><button type="button" data-chat-bubble-enable>◉ Hiện bong bóng chat</button>`;
       aside.insertBefore(menu, header.nextSibling);
       const banner = document.createElement('button');
-      banner.type = 'button'; banner.className = 'vt-chat-community-banner'; banner.dataset.chatPeer = 'group';
-      banner.innerHTML = `<span><b>Cộng đồng Vân Trì</b><small>Cùng nhau lan tỏa đam mê Pickleball!</small></span><strong>›</strong>`;
+      banner.type = 'button'; banner.className = 'vt-chat-community-banner'; banner.dataset.vtChatCommunity = '1';
+      banner.innerHTML = `<span><b>Cộng đồng Vân Trì</b><small>Cùng nhau lan tỏa đam mê Pickleball!</small></span><span class="vt-chat-community-art" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="51" cy="48" r="39" fill="#ffd52c" stroke="#f3ad00" stroke-width="3"/><g fill="#b77b00"><circle cx="37" cy="32" r="4"/><circle cx="55" cy="25" r="3.6"/><circle cx="68" cy="39" r="4"/><circle cx="44" cy="53" r="3.8"/><circle cx="63" cy="60" r="4"/><circle cx="31" cy="68" r="3.2"/><circle cx="78" cy="58" r="3"/></g></svg></span><strong aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></strong>`;
       aside.insertBefore(banner, menu.nextSibling);
       const filters = document.createElement('div');
       filters.className = 'vt-chat-filters'; filters.setAttribute('role','tablist'); filters.setAttribute('aria-label','Lọc hội thoại');
       filters.innerHTML = `
-        <button type="button" data-vt-chat-filter="all" aria-pressed="true">● Tất cả</button>
-        <button type="button" data-vt-chat-filter="groups" aria-pressed="false">♣ Nhóm</button>
-        <button type="button" data-vt-chat-filter="friends" aria-pressed="false">♙ Bạn bè</button>
-        <button type="button" data-vt-chat-filter="calls" aria-pressed="false">☎ Cuộc gọi</button>`;
+        <button type="button" data-vt-chat-filter="all" aria-pressed="true"><span class="vt-chat-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5A2.5 2.5 0 0 1 4 13z"/><path d="M8 8h.01M12 8h.01M16 8h.01"/></svg></span>Tất cả</button>
+        <button type="button" data-vt-chat-filter="groups" aria-pressed="false"><span class="vt-chat-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-1.8a4.2 4.2 0 0 0-4.2-4.2H6.2A4.2 4.2 0 0 0 2 19.2V21M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1.8a4.2 4.2 0 0 0-3.2-4.1M16 3.2a4 4 0 0 1 0 7.6"/></svg></span>Nhóm</button>
+        <button type="button" data-vt-chat-filter="friends" aria-pressed="false"><span class="vt-chat-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 21v-1.8A5.2 5.2 0 0 1 9.7 14h4.6a5.2 5.2 0 0 1 5.2 5.2V21z"/></svg></span>Bạn bè</button>
+        <button type="button" data-vt-chat-filter="calls" aria-pressed="false"><span class="vt-chat-filter-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8 3l3 4-2 2c1.1 2.2 2.8 3.9 5 5l2-2 4 3-1.5 3c-.4.8-1.3 1.2-2.2 1-6.6-1.5-11.3-6.2-12.8-12.8-.2-.9.2-1.8 1-2.2Z"/></svg></span>Cuộc gọi</button>`;
       aside.insertBefore(filters, banner.nextSibling);
       const search = aside.querySelector('.pzl-conv-search');
       if (search) {
         const input = search.querySelector('input');
         if (input) { input.placeholder = 'Tìm kiếm cuộc trò chuyện…'; input.setAttribute('aria-label','Tìm kiếm cuộc trò chuyện'); }
-        aside.insertBefore(search, filters.nextSibling);
+        const searchIcon = search.querySelector('span');
+        if (searchIcon) searchIcon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>';
+        const searchRow = document.createElement('div'); searchRow.className = 'vt-chat-search-row';
+        search.replaceWith(searchRow);
+        searchRow.appendChild(search);
+        const filterToggle = document.createElement('button');
+        filterToggle.type = 'button'; filterToggle.className = 'vt-chat-filter-toggle';
+        filterToggle.dataset.vtChatFilterToggle = '1'; filterToggle.setAttribute('aria-label','Ẩn hoặc hiện bộ lọc hội thoại');
+        filterToggle.setAttribute('aria-expanded','true');
+        filterToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+        searchRow.appendChild(filterToggle);
+        aside.insertBefore(searchRow, filters.nextSibling);
       }
       const compose = document.createElement('button');
-      compose.type = 'button'; compose.className = 'vt-chat-compose'; compose.dataset.vtChatCompose = '1'; compose.setAttribute('aria-label','Tìm hoặc bắt đầu cuộc trò chuyện'); compose.textContent = '✎';
+      compose.type = 'button'; compose.className = 'vt-chat-compose'; compose.dataset.vtChatCompose = '1'; compose.setAttribute('aria-label','Tìm hoặc bắt đầu cuộc trò chuyện'); compose.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.3-.9L20 7.4 16.6 4 4.9 15.7 4 20Z"/><path d="m14.8 5.2 4 4"/></svg>';
       aside.appendChild(compose);
     }
+    ensureChatBottomNav(root);
     const online = aside.querySelector('[data-vt-online-count]');
     if (online) {
       const count = onlineCount();
@@ -311,6 +422,50 @@
     const search = aside.querySelector('.pzl-conv-search');
     if (search) search.hidden = false;
     applyConversationFilter(root);
+  }
+
+
+  function ensureChatBottomNav(root) {
+    if (!root || root.querySelector('.vt-chat-bottom-nav')) return;
+    const nav = document.createElement('nav');
+    nav.className = 'vt-chat-bottom-nav';
+    nav.setAttribute('aria-label','Điều hướng chính Vân Trì');
+    nav.innerHTML = `
+      <button type="button" data-vt-chat-nav="home"><span class="vt-chat-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span>Trang chủ</span></button>
+      <button type="button" data-vt-chat-nav="wait"><span class="vt-chat-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-1.8a4.2 4.2 0 0 0-4.2-4.2H6.2A4.2 4.2 0 0 0 2 19.2V21M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1.8a4.2 4.2 0 0 0-3.2-4.1M16 3.2a4 4 0 0 1 0 7.6"/></svg></span><span>Phòng chờ</span></button>
+      <button type="button" class="is-active" data-vt-chat-nav="chat" aria-current="page"><span class="vt-chat-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5A2.5 2.5 0 0 1 4 13z"/><circle cx="8.2" cy="9.6" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="9.6" r=".9" fill="currentColor" stroke="none"/><circle cx="15.8" cy="9.6" r=".9" fill="currentColor" stroke="none"/></svg></span><span>Phòng Chat<br>Vân Trì</span></button>
+      <button type="button" data-vt-chat-nav="games"><span class="vt-chat-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v3a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 11v5M8 21h8M9 16h6v5H9z"/></svg></span><span>Trò chơi</span></button>
+      <button type="button" data-vt-chat-nav="profile"><span class="vt-chat-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 21v-1.8A5.2 5.2 0 0 1 9.7 14h4.6a5.2 5.2 0 0 1 5.2 5.2V21z"/></svg></span><span>Cá nhân</span></button>`;
+    root.appendChild(nav);
+  }
+
+  function routeFromChatNav(key, root) {
+    const click = selector => {
+      const target = document.querySelector(selector);
+      if (!target) return false;
+      target.click();
+      return true;
+    };
+    if (key === 'chat') { root.querySelector('#pzlTab-chat')?.click(); return; }
+    if (key === 'home') {
+      if (click('#vtNav [data-nav="home"]') || click('#pzHomeBottomNav [data-home-tab="home"]')) return;
+      window.PZReturnToMainInterface?.();
+      return;
+    }
+    if (key === 'wait') {
+      if (click('#vtNav [data-nav="wait"]') || click('#pzHomeBottomNav [data-home-tab="lobby"]')) return;
+      root.querySelector('#pzlTab-list')?.click();
+      return;
+    }
+    if (key === 'games') {
+      if (typeof window.PZOpenGamesHub === 'function' && window.PZOpenGamesHub()) return;
+      root.querySelector('#pzlTab-boardrooms')?.click();
+      return;
+    }
+    if (key === 'profile') {
+      if (click('#vtNav [data-nav="me"]') || click('#pzHomeBottomNav [data-home-tab="me"]')) return;
+      window.scrollGuestSection?.('gSecProfile');
+    }
   }
 
   function applyConversationFilter(root) {
@@ -338,22 +493,22 @@
 
     if (!main.querySelector('.vt-chat-thread-modes')) {
       const modes = document.createElement('div'); modes.className = 'vt-chat-thread-modes';
-      modes.innerHTML = `<button type="button" class="active" data-vt-chat-mode="chat">● Chat</button><button type="button" data-chat-call="mic">☎ Gọi thoại</button><button type="button" data-chat-call="video">▣ Gọi video</button>`;
+      modes.innerHTML = `<button type="button" class="active" data-vt-chat-mode="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5A2.5 2.5 0 0 1 4 13z"/></svg> Chat</button><button type="button" data-chat-call="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8 3l3 4-2 2c1.1 2.2 2.8 3.9 5 5l2-2 4 3-1.5 3c-.4.8-1.3 1.2-2.2 1-6.6-1.5-11.3-6.2-12.8-12.8-.2-.9.2-1.8 1-2.2Z"/></svg> Gọi thoại</button><button type="button" data-chat-call="video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg> Gọi video</button>`;
       head.after(modes);
     }
     if (!main.querySelector('.vt-chat-announcement')) {
       const announcement = document.createElement('div'); announcement.className = 'vt-chat-announcement';
-      announcement.innerHTML = `<span>📣 Sân Vân Trì hôm nay thật sôi động! 💪💪💪</span><button type="button" data-vt-announcement-close aria-label="Ẩn thông báo">×</button>`;
+      announcement.innerHTML = `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 13-5v14L3 14zM16 9l4-2v10l-4-2M6 15l2 5h4l-2-4"/></svg> Sân Vân Trì hôm nay thật sôi động!</span><button type="button" data-vt-announcement-close aria-label="Ẩn thông báo">×</button>`;
       main.querySelector('.vt-chat-thread-modes').after(announcement);
     }
     if (!main.querySelector('.vt-chat-quick-actions')) {
       const quick = document.createElement('div'); quick.className = 'vt-chat-quick-actions';
-      quick.innerHTML = `<button type="button" data-chat-image-pick="1">▧ Gửi ảnh</button><button type="button" data-chat-call="mic">☎ Gọi thoại</button><button type="button" data-chat-call="video">▣ Gọi video</button><button type="button" data-chat-sticker-toggle="1">🎁 Gửi quà</button>`;
+      quick.innerHTML = `<button type="button" data-chat-image-pick="1"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg> Gửi ảnh</button><button type="button" data-chat-call="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8 3l3 4-2 2c1.1 2.2 2.8 3.9 5 5l2-2 4 3-1.5 3c-.4.8-1.3 1.2-2.2 1-6.6-1.5-11.3-6.2-12.8-12.8-.2-.9.2-1.8 1-2.2Z"/></svg> Gọi thoại</button><button type="button" data-chat-call="video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg> Gọi video</button><button type="button" data-chat-sticker-toggle="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8"/><path d="M15 4h5v5M20 4l-8 8M8 16h3"/></svg> Gửi quà</button>`;
       form.before(quick);
     }
     const voiceMenu = main.querySelector('#pzlChatMoreMenu');
     if (voiceMenu && !voiceMenu.querySelector('[data-vt-trigger-voice]')) {
-      const voice = document.createElement('button'); voice.type = 'button'; voice.dataset.vtTriggerVoice = '1'; voice.innerHTML = '🎙 <span>Ghi tin nhắn thoại</span>';
+      const voice = document.createElement('button'); voice.type = 'button'; voice.dataset.vtTriggerVoice = '1'; voice.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg> <span>Ghi tin nhắn thoại</span>';
       voiceMenu.appendChild(voice);
     }
     const plus = main.querySelector('#pzlMoreToggle');
@@ -392,6 +547,27 @@
   function onRootClick(event) {
     const root = decoratedRoot;
     if (!root) return;
+    const bottomNav = event.target.closest('[data-vt-chat-nav]');
+    if (bottomNav) {
+      event.preventDefault();
+      routeFromChatNav(bottomNav.dataset.vtChatNav, root);
+      return;
+    }
+    const communityBanner = event.target.closest('[data-vt-chat-community]');
+    if (communityBanner) {
+      event.preventDefault();
+      window.PZOpenCommunity?.();
+      return;
+    }
+    const filterToggle = event.target.closest('[data-vt-chat-filter-toggle]');
+    if (filterToggle) {
+      const filters = root.querySelector('.vt-chat-filters');
+      if (filters) {
+        filters.hidden = !filters.hidden;
+        filterToggle.setAttribute('aria-expanded', String(!filters.hidden));
+      }
+      return;
+    }
     const filter = event.target.closest('[data-vt-chat-filter]');
     if (filter) {
       activeFilter = filter.dataset.vtChatFilter || 'all';
@@ -432,11 +608,16 @@
     if (decoratedRoot) decoratedRoot.removeEventListener('click', onRootClick);
     callObserver?.disconnect();
     listObserver?.disconnect();
+    shellStateObserver?.disconnect();
     decoratedRoot = root;
     // The lobby builds its own stylesheet immediately before appending #pzl.
     // Move this layer to the end of <head> now so the redesign reliably wins.
     if (style.isConnected) document.head.appendChild(style);
     root.addEventListener('click', onRootClick);
+    const syncExternalNav = () => document.body.classList.toggle('vt-chat-screen-active', root.classList.contains('chat-mobile-mode'));
+    shellStateObserver = new MutationObserver(syncExternalNav);
+    shellStateObserver.observe(root, { attributes:true, attributeFilter:['class'] });
+    syncExternalNav();
     updateRoot(root);
     const list = root.querySelector('#pzlChatConversations');
     if (list) {

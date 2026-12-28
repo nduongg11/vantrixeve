@@ -44,6 +44,7 @@ test('UI lists all four public room game types and migration masks hidden cards'
   const hub = fs.readFileSync(path.join(root, 'assets/js/22-peakzone-lobby.js'), 'utf8');
   const roomUi = fs.readFileSync(path.join(root, 'assets/js/23-peakzone-public-boardrooms.js'), 'utf8');
   const migration = fs.readFileSync(path.join(root, 'database/78_peakzone_samloc_phom_rooms.sql'), 'utf8');
+  const coins = fs.readFileSync(path.join(root, 'database/79_peakzone_board_game_coins.sql'), 'utf8');
   const hubMirror = fs.readFileSync(path.join(root, '22-peakzone-lobby.js'));
   const hubNestedMirror = fs.readFileSync(path.join(root, 'assets/js/assets/js/22-peakzone-lobby.js'));
   const roomMirror = fs.readFileSync(path.join(root, '23-peakzone-public-boardrooms.js'));
@@ -57,6 +58,16 @@ test('UI lists all four public room game types and migration masks hidden cards'
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.pz_board_actor\(text\) TO service_role/);
   assert.match(migration, /GRANT SELECT ON public\.pz_board_rooms,public\.pz_board_games,public\.pz_board_room_members TO service_role/);
   assert.match(migration, /winner IN \('w','b','p1','p2','p3','p4'\)/);
+  assert.match(coins, /pz_board_coin_wallets/);
+  assert.match(coins, /balance bigint NOT NULL DEFAULT 1000/);
+  assert.match(coins, /balance=balance\+100/);
+  assert.match(coins, /coin_escrow/);
+  assert.match(coins, /pz_board_settle_coin_pot/);
+  assert.match(coins, /FOR UPDATE OF w,m/);
+  assert.match(coins, /draw_refund/);
+  assert.match(coins, /moveHistory/);
+  assert.match(coins, /game_in_progress/);
+  assert.match(coins, /coin_bet/);
   assert.deepEqual(hubMirror, fs.readFileSync(path.join(root, 'assets/js/22-peakzone-lobby.js')));
   assert.deepEqual(hubNestedMirror, hubMirror);
   assert.deepEqual(roomMirror, fs.readFileSync(path.join(root, 'assets/js/23-peakzone-public-boardrooms.js')));

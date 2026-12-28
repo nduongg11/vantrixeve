@@ -1,0 +1,10 @@
+Patch: Vân Trì Multi-game + Virtual Coin Wagering
+Games: chess, xiangqi, samloc, phom
+Room capacities: chess/xiangqi=2; samloc/phom=2-4
+Frontend: index.html; assets/js/21-peakzone-games.js; assets/js/22-peakzone-lobby.js; assets/js/23-peakzone-public-boardrooms.js
+Mirrors: 22-peakzone-lobby.js; 23-peakzone-public-boardrooms.js; assets/js/assets/js/22-peakzone-lobby.js
+Database migrations: 78_peakzone_samloc_phom_rooms.sql (if not already applied); 79_peakzone_board_game_coins.sql (required, run once)
+Edge Function: supabase/functions/pz-board-move/index.ts + engine.js
+Wallet: initial 1000 xu; daily bonus 100 xu; free/10/50/100/500/1000 xu ante; server escrow and atomic settlement
+Tests: node --experimental-strip-types --test tests/*.test.cjs
+Install guide: README-CAP-NHAT-TRO-CHOI.md

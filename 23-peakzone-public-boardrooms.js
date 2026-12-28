@@ -14,7 +14,7 @@
   let host = null, rooms = [], activeRoomId = '', selectedSquare = -1, selectedRevision = -1, selectedCards = new Set(), preferredGameType = '';
   let stateChannel = null, stateCourt = '', loading = false, refreshTimer = null, lastError = '';
   let voiceChannel = null, voiceRoomId = '', voiceStream = null, micOn = false;
-  let peers = new Map(), turnCredentials = null, turnExpiresAt = 0;
+  let peers = new Map(), turnCredentials = null, turnExpiresAt = 0, walletBalance = 0, dailyBonusAvailable = false;
   const sb = () => (typeof sbClient !== 'undefined' ? sbClient : null);
   const auth = () => window.PZLobbyBoardAuth?.() || null;
   const actorId = () => String(auth()?.memberId || '');
@@ -34,7 +34,7 @@
     // through token-validated RPCs, never exposed in an unauthenticated broadcast.
     const mutating = ['pz_board_create_room','pz_board_join_room','pz_board_leave_room','pz_board_request_seat',
       'pz_board_review_request','pz_board_start_game','pz_board_submit_move','pz_board_claim_draw',
-      'pz_board_resign','pz_board_set_mic','pz_board_delete_room'];
+      'pz_board_resign','pz_board_set_mic','pz_board_delete_room','pz_board_coin_claim_daily'];
     if (stateChannel && mutating.includes(fn)) {
       stateChannel.send({type:'broadcast',event:'refresh',payload:{at:Date.now()}}).catch(()=>{});
     }
@@ -58,7 +58,8 @@
       .pzb-soft{background:#334155;color:#f8fafc}.pzb-primary{background:#0d9488;color:white}.pzb-danger,.pzb-reject{background:#b91c1c;color:white}
       .pzb-create,.pzb-panel,.pzb-room-card{background:#18283b;border:1px solid #34465c;border-radius:15px;padding:15px;min-width:0}
       .pzb-create-title,.pzb-list-title{font-weight:850;margin-bottom:12px}
-      .pzb-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+      .pzb-form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+      .pzb-wallet-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:13px;border:1px solid #b87b28;background:linear-gradient(110deg,#1c3550,#26384c);color:#fff}.pzb-wallet-strip b{color:#ffcf4b}.pzb-wallet-strip button{background:#f4b52a;color:#1b2c3e;padding:8px 12px}.pzb-coin-banner{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 13px;border:1px solid #ad7a25;border-radius:12px;background:linear-gradient(110deg,#243b56,#192c43);color:#ffdf85;font-size:13px;font-weight:800}.pzb-coin-banner small{color:#bdd4eb;font-weight:600}.pzb-phom-melds{display:grid;gap:8px;padding:12px;border:1px solid #41678d;background:#0c2947;border-radius:12px;color:#e8f5ff}.pzb-phom-melds .group{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.pzb-phom-melds .group-label{min-width:100px;font-size:12px;font-weight:800;color:#a9d6fa}
       .pzb-form-grid label,.pzb-request label{display:grid;gap:6px;font-size:.86rem;font-weight:700}
       .pzb input,.pzb select{width:100%;min-width:0;background:#0d1b2b;border:1px solid #52647a;color:#fff;padding:10px;border-radius:9px}
       .pzb-room-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
@@ -235,6 +236,7 @@
       if(res?.status==='unauthorized') throw new Error('Phiên khách đã hết hạn. Hãy vào lại phòng xé vé.');
       if(res?.status!=='ok') throw new Error('Không tải được danh sách phòng cờ.');
       rooms=Array.isArray(res.rooms)?res.rooms:[];
+      walletBalance=Number(res.wallet?.balance||0); dailyBonusAvailable=!!res.wallet?.daily_bonus_available;
       if(activeRoomId && !rooms.some(r=>String(r.id)===String(activeRoomId))) {
         activeRoomId=''; await disconnectVoice();
       }
@@ -326,15 +328,17 @@
   function renderRoomList() {
     const a=auth();
     const selectedKind=preferredGameType||'chess';
-    return `<form class="pzb-create" id="pzb-create-form">
+    return `<div class="pzb-wallet-strip"><span>🪙 Ví xu ảo: <b>${walletBalance.toLocaleString('vi-VN')} xu</b></span>${dailyBonusAvailable?'<button type="button" data-act="claim-daily">Nhận +100 xu miễn phí hôm nay</button>':'<small>Đã nhận thưởng ngày hôm nay</small>'}</div>
+    <form class="pzb-create" id="pzb-create-form">
       <div class="pzb-create-title">＋ Tạo phòng trò chơi mới</div>
       <div class="pzb-form-grid">
         <label>Mã phòng<input name="code" minlength="3" maxlength="16" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,15}" title="3–16 ký tự; bắt đầu bằng chữ hoặc số; chỉ dùng chữ, số, dấu gạch dưới hoặc gạch ngang." placeholder="VD: SAM_LOC01"></label>
         <label>Tên phòng<input name="name" minlength="2" maxlength="60" required placeholder="VD: Giao lưu tối nay"></label>
         <label>Trò chơi<select name="game_type"><option value="chess" ${selectedKind==='chess'?'selected':''}>♞ Cờ vua</option><option value="xiangqi" ${selectedKind==='xiangqi'?'selected':''}>帥 Cờ tướng</option><option value="samloc" ${selectedKind==='samloc'?'selected':''}>🂡 Sâm lốc</option><option value="phom" ${selectedKind==='phom'?'selected':''}>🃏 Phỏm</option></select></label>
+        <label>Cược mỗi người<select name="coin_bet"><option value="0">Chơi miễn phí</option><option value="10">10 xu</option><option value="50" selected>50 xu</option><option value="100">100 xu</option><option value="500">500 xu</option><option value="1000">1.000 xu</option></select></label>
       </div>
       <button class="pzb-primary" type="submit">Tạo phòng công khai</button>
-      <small>Người tạo giữ ghế đầu tiên. Người khác có thể vào xem và xin vào chơi; Cờ vua/Cờ tướng tối đa 2 người, Sâm lốc/Phỏm tối đa 4 người.</small>
+      <small>Người tạo giữ ghế đầu tiên. Khi bắt đầu, mỗi người góp mức cược vào pot; người thắng nhận pot, hòa thì hoàn xu. Xu chỉ dùng trong trò chơi, không mua bán, nạp, rút hoặc quy đổi tiền thật.</small>
     </form>
     <div id="pzb-room-list-live">${renderRoomListLive()}</div>
     <div class="pzb-note">Tài khoản khách: <b>${esc(a?.name||'Khách')}</b>. Danh sách phòng giới hạn theo mã sân của phiên đăng nhập hiện tại.</div>`;
@@ -346,7 +350,7 @@
     const card= CARD_GAMES.has(room.game_type), cap=card?4:2;
     return `<article class="pzb-room-card"><div class="pzb-room-top"><span class="pzb-game-chip">${room.game_type==='chess'?'♞ CỜ VUA':room.game_type==='xiangqi'?'帥 CỜ TƯỚNG':room.game_type==='samloc'?'🂡 SÂM LỐC':'🃏 PHỎM'}</span><span class="pzb-status">${status}</span></div>
       <h3>${esc(room.name)}</h3><div class="pzb-room-code">MÃ PHÒNG: <b>${esc(room.code)}</b></div>
-      <div class="pzb-counts"><span>🎮 ${players.length}/${cap} người chơi</span><span>👁 ${viewers.length} người xem</span></div>
+      <div class="pzb-counts"><span>🎮 ${players.length}/${cap} người chơi</span><span>👁 ${viewers.length} người xem</span><span>🪙 ${Number(room.coin_bet||0).toLocaleString('vi-VN')} xu/người</span></div>
       <div class="pzb-small-list">${players.map(m=>`<span>${esc(SEAT_LABEL[m.seat]||m.seat)} · ${esc(m.name)} · ${m.online?'Đang online':'Offline · vẫn giữ ghế'}</span>`).join('')||'<span>Chưa có người chơi</span>'}</div>
       <div class="pzb-room-card-actions"><button type="button" class="pzb-primary" data-act="open" data-room="${esc(room.id)}">Vào phòng / Xem bàn cờ</button>${room.is_creator?`<button type="button" class="pzb-danger" data-act="delete-room" data-room="${esc(room.id)}">🗑 Xóa phòng</button>`:''}</div></article>`;
   }
@@ -365,7 +369,7 @@
     const joinView=!me?'<button class="pzb-primary" data-act="join-active">Vào xem phòng</button>':'';
     const requestMarkup=canReview(room)&&(room.requests||[]).length?`<h4 class="pzb-subtitle">Yêu cầu xin vào chơi</h4>${room.requests.map(q=>`<div class="pzb-request-row"><span><b>${esc(q.name)}</b><small>Xin: ${q.requested_seat==='auto'?'vị trí trống':(SEAT_LABEL[q.requested_seat]||q.requested_seat)}</small></span><span><button data-act="review" data-request="${esc(q.id)}" data-approve="1" class="pzb-approve">Duyệt</button><button data-act="review" data-request="${esc(q.id)}" data-approve="0" class="pzb-reject">Từ chối</button></span></div>`).join('')}`:'';
     const deleteRoom=room.is_creator?`<button type="button" class="pzb-danger" data-act="delete-room" data-room="${esc(room.id)}">Xóa phòng cờ</button>`:'';
-    const startButton=canStart?'<button class="pzb-primary pzb-focus-start" data-act="start-game">Bắt đầu ván</button>':'';
+    const startButton=canStart?`<button class="pzb-primary pzb-focus-start" data-act="start-game">Bắt đầu ván${Number(room.coin_bet||0)>0?' · '+Number(room.coin_bet).toLocaleString('vi-VN')+' xu/người':''}</button>`:'';
     const resignButton=game?.status==='playing'&&me?.seat?'<button class="pzb-danger pzb-resign" data-act="resign">Xin thua</button>':'';
     return `<div class="pzb-room-focus">
       <div class="pzb-focus-topbar">
@@ -373,6 +377,7 @@
         <div class="pzb-focus-brand"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Logo Vân Trì Pickleball"><span><b>Vân Trì</b><small>PICKLEBALL · PHÒNG TRÒ CHƠI</small></span></div>
         <div class="pzb-focus-room-meta"><b>${(LABEL[kind]||'TRÒ CHƠI').toLocaleUpperCase('vi-VN')}</b><small>${esc(room.code)}</small></div>
       </div>
+      <div class="pzb-wallet-strip"><span>🪙 Ví của bạn: <b>${walletBalance.toLocaleString('vi-VN')} xu</b></span>${dailyBonusAvailable?'<button type="button" data-act="claim-daily">Nhận +100 xu</button>':''}</div>
       <div class="pzb-focus-status"><span class="pzb-focus-status-dot"></span><b>${esc(gameStatus)}</b><span class="pzb-focus-seat">${me?.seat?`Bạn: ${seatText}`:'Đang xem'}</span>${startButton}</div>
       ${game?renderBoard(room,game,side):`<div class="pzb-waiting-board"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball"><b>Phòng ${esc(LABEL[kind]||'trò chơi')}</b><span>${cardGame?'Đang chờ người chơi tham gia. Cần tối thiểu 2 người, tối đa 4 người.':'Đang chờ đủ hai người chơi để bắt đầu ván.'}</span>${joinView}</div>`}
       ${resignButton}
@@ -436,9 +441,9 @@
     const blackName=room.members.find(m=>m.seat==='black')?.name||'Chờ người chơi';
     const whiteActive=game.status==='playing'&&pos.turn==='w', blackActive=game.status==='playing'&&pos.turn==='b';
     const playerMarkup=`<div class="pzb-player-strip"><div class="pzb-player-card white ${whiteActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'帥':'♔'}</span><span class="pzb-player-meta"><b>${esc(whiteName)}</b><small>${kind==='xiangqi'?'ĐỎ':'TRẮNG'} · ${whiteActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div><div class="pzb-player-card black ${blackActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'將':'♚'}</span><span class="pzb-player-meta"><b>${esc(blackName)}</b><small>ĐEN · ${blackActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div></div>`;
-    return `<div class="pzb-board-wrap">${playerMarkup}
+    return `<div class="pzb-board-wrap"><div class="pzb-coin-banner"><span>🪙 Cược ${Number(room.coin_bet||0).toLocaleString('vi-VN')} xu/người</span><small>Pot ván này: ${(Number(room.coin_bet||0)*seatPlayers(room).length).toLocaleString('vi-VN')} xu · Ví bạn: ${walletBalance.toLocaleString('vi-VN')} xu</small></div>${playerMarkup}
       ${kind==='chess'?'<div class="pzb-chess-wrap">'+boardMarkup+'</div>':boardMarkup}
-      <div class="pzb-board-status">${game.status==='playing'?(canMove?'Đến lượt bạn':`Đang chờ ${pos.turn==='w'?'Trắng/Đỏ':'Đen'} đi`):esc(game.result_reason||'Ván cờ chờ bắt đầu')}</div>
+      <div class="pzb-board-status">${game.status==='playing'?(canMove?'Đến lượt bạn':`Đang chờ ${pos.turn==='w'?'Trắng/Đỏ':'Đen'} đi`):esc(game.result_reason||'Ván cờ chờ bắt đầu')}</div>${game.coin_settlement?`<div class="pzb-card-score"><b>Kết toán xu · ${Number(game.coin_settlement.pot||0).toLocaleString('vi-VN')} xu</b>${(game.coin_settlement.payouts||[]).map(x=>`<span>${esc(x.name||SEAT_LABEL[x.seat]||x.seat)}: nhận ${Number(x.payout||0).toLocaleString('vi-VN')} xu</span>`).join('')}</div>`:''}
       <div class="pzb-game-actions">${canClaim50?'<button data-act="claim" data-reason="50moves">Tuyên bố hòa 50 nước</button>':''}${canClaimRepeat?'<button data-act="claim" data-reason="repetition">Tuyên bố hòa lặp 3 lần</button>':''}</div>
       <details class="pzb-move-details"><summary>Lịch sử nước đi (${(game.moves||[]).length})</summary><div class="pzb-move-list"><div>${(game.moves||[]).slice(-18).map((m,i)=>`${(game.moves.length-Math.min(18,game.moves.length))+i+1}. ${esc(m.notation||`${m.from} → ${m.to}`)}`).join(' · ')||'Chưa có nước đi.'}</div></div></details>
     </div>`;
@@ -447,59 +452,88 @@
 
   function renderCardBoard(room,game,bundle,mySeat) {
     const kind=room.game_type, phom=kind==='phom', me=myMember(room), hands=bundle.hands||{}, hand=Array.isArray(hands[mySeat])?hands[mySeat]:[];
-    const players=bundle.players||['p1','p2','p3','p4'].filter(s=>room.members.some(m=>m.seat===s));
+    const players=bundle.players||['p1','p2','p3','p4'].filter(seat=>room.members.some(m=>m.seat===seat));
     const myTurn=game.status==='playing'&&!!me?.seat&&bundle.turn===me.seat;
-    const count=s=>Number(bundle.handCounts?.[s] ?? hands[s]?.length ?? 0);
+    const count=seat=>Number(bundle.handCounts?.[seat] ?? hands[seat]?.length ?? 0);
     const playerCards=players.map((seat,i)=>{
       const member=room.members.find(m=>m.seat===seat), active=game.status==='playing'&&bundle.turn===seat;
       return `<div class="pzb-card-player ${active?'active':''}"><span class="pzb-card-avatar">${i+1}</span><span><b>${esc(member?.name||'Đang chờ người chơi')}</b><small>${active?'ĐANG ĐẾN LƯỢT':SEAT_LABEL[seat]||seat} · ${count(seat)} lá</small></span></div>`;
     }).join('');
-    const cardBtn=(id)=>`<button type="button" class="pzb-playing-card ${selectedCards.has(id)?'picked':''}" data-act="card-tap" data-card="${id}" ${myTurn?'':'disabled'} aria-pressed="${selectedCards.has(id)}">${esc(G.cardText(id))}</button>`;
+    const cardBtn=id=>`<button type="button" class="pzb-playing-card ${selectedCards.has(id)?'picked':''}" data-act="card-tap" data-card="${id}" ${myTurn?'':'disabled'} aria-pressed="${selectedCards.has(id)}">${esc(G.cardText(id))}</button>`;
     const handMarkup=hand.slice().sort((a,b)=>G.cardRank(a)-G.cardRank(b)||G.cardSuit(a)-G.cardSuit(b)).map(cardBtn).join('');
+    const bet=Number(room.coin_bet||0), pot=bet*players.length;
+    const coinBanner=`<div class="pzb-coin-banner"><span>🪙 Cược ${bet.toLocaleString('vi-VN')} xu/người</span><small>Pot ván này: ${pot.toLocaleString('vi-VN')} xu · ${walletBalance.toLocaleString('vi-VN')} xu trong ví bạn</small></div>`;
     let center='';
     if(phom){
       const top=bundle.discard?.length?bundle.discard[bundle.discard.length-1]:null;
-      center=`<div class="pzb-card-table"><div class="pzb-card-pile"><small>NỌC</small><b>${bundle.stock?.length||0}</b><span>lá úp</span></div><div class="pzb-card-pile discard"><small>BÀI RÁC</small>${top==null?'<b>—</b>':`<b class="pzb-playing-card static">${esc(G.cardText(top))}</b>`}<span>${bundle.discard?.length||0} lá</span></div></div>`;
+      center=`<div class="pzb-card-table"><div class="pzb-card-pile"><small>NỌC</small><b>${Number(bundle.stockCount??bundle.stock?.length??0)}</b><span>lá úp</span></div><div class="pzb-card-pile discard"><small>BÀI RÁC</small>${top==null?'<b>—</b>':`<b class="pzb-playing-card static">${esc(G.cardText(top))}</b>`}<span>${bundle.discard?.length||0} lá</span></div></div>`;
     } else {
       const last=bundle.trick?.cards||[];
-      center=`<div class="pzb-card-table"><div class="pzb-card-pile"><small>${bundle.trick?'BÀI ĐANG ĐÈ':'BÀN BÀI'}</small><div class="pzb-last-play">${last.length?last.map(id=>`<span class="pzb-playing-card static">${esc(G.cardText(id))}</span>`).join(''):'Chưa có lượt đánh'}</div><span>${bundle.lastPlayer?`Người đánh: ${esc(SEAT_LABEL[bundle.lastPlayer]||bundle.lastPlayer)}`:'Chờ người chơi mở bài'}</span></div></div>`;
+      center=`<div class="pzb-card-table"><div class="pzb-card-pile"><small>${bundle.trick?'BÀI ĐANG ĐÈ':'BÀN BÀI'}</small><div class="pzb-last-play">${last.length?last.map(id=>`<span class="pzb-playing-card static">${esc(G.cardText(id))}</span>`).join(''):'Chưa có lượt đánh'}</div><span>${bundle.lastPlayer?`Người đánh: ${esc(SEAT_LABEL[bundle.lastPlayer]||bundle.lastPlayer)}`:'Chờ người chơi mở bài'}</span>${bundle.samCaller?`<b>📣 Báo Sâm: ${esc(SEAT_LABEL[bundle.samCaller]||bundle.samCaller)} ${bundle.samBlocked?'· đã bị chặn':''}</b>`:''}</div></div>`;
     }
     let actions='';
     if(game.status==='playing'&&myTurn){
       if(phom){
-        if(bundle.firstTurn||bundle.drew) actions=`<button class="pzb-card-action gold" data-act="card-action" data-type="discard" ${selectedCards.size===1?'':'disabled'}>Đánh bỏ lá đã chọn</button>`;
-        else actions=`<button class="pzb-card-action gold" data-act="card-action" data-type="draw" data-source="stock" ${(bundle.stockCount ?? bundle.stock?.length ?? 0)?'':'disabled'}>Rút nọc</button><button class="pzb-card-action blue" data-act="card-action" data-type="draw" data-source="discard" ${bundle.discard?.length?'':'disabled'}>Ăn bài rác</button>`;
+        if(bundle.phase==='playing'){
+          if(bundle.firstTurn||bundle.drew) actions=`<button class="pzb-card-action gold" data-act="card-action" data-type="discard" ${selectedCards.size===1?'':'disabled'}>Đánh bỏ lá đã chọn</button>`;
+          else actions=`<button class="pzb-card-action gold" data-act="card-action" data-type="draw" data-source="stock" ${(Number(bundle.stockCount??bundle.stock?.length??0)>0)?'':'disabled'}>Rút nọc</button><button class="pzb-card-action blue" data-act="card-action" data-type="draw" data-source="discard" ${bundle.discard?.length?'':'disabled'}>Ăn bài rác</button>`;
+        } else if(bundle.phase==='showdown'){
+          actions='<button class="pzb-card-action gold" data-act="card-action" data-type="show">Hạ phỏm</button>';
+        } else if(bundle.phase==='layoff'){
+          const targets=Object.entries(bundle.melds||{}).filter(([seat])=>seat!==mySeat).flatMap(([seat,melds])=>(melds||[]).map((meld,i)=>({value:`${seat}:${i}`,label:`${SEAT_LABEL[seat]||seat} · ${meld.map(G.cardText).join(' ')}`})));
+          actions=`<div class="pzb-phom-target"><label>Gửi lá vào phỏm<select id="pzb-phom-target"><option value="">Chọn phỏm của người khác</option>${targets.map(t=>`<option value="${esc(t.value)}">${esc(t.label)}</option>`).join('')}</select></label><button class="pzb-card-action gold" data-act="card-action" data-type="layoff" ${selectedCards.size===1&&targets.length?'':'disabled'}>Gửi bài đã chọn</button><button class="pzb-card-action blue" data-act="card-action" data-type="pass_layoff">Không gửi thêm</button></div>`;
+        }
       } else {
-        actions=`<button class="pzb-card-action gold" data-act="card-action" data-type="play" ${selectedCards.size?'':'disabled'}>Đánh bài (${selectedCards.size})</button><button class="pzb-card-action blue" data-act="card-action" data-type="pass" ${bundle.trick&&bundle.lastPlayer!==mySeat?'':'disabled'}>Bỏ lượt</button>`;
+        actions=`${bundle.firstMove&&hand.includes(0)&&!bundle.samCaller?'<button class="pzb-card-action blue" data-act="card-action" data-type="declare_sam">📣 Báo Sâm</button>':''}<button class="pzb-card-action gold" data-act="card-action" data-type="play" ${selectedCards.size?'':'disabled'}>Đánh bài (${selectedCards.size})</button><button class="pzb-card-action blue" data-act="card-action" data-type="pass" ${bundle.trick&&bundle.lastPlayer!==mySeat?'':'disabled'}>Bỏ lượt</button>`;
       }
     }
-    const status=game.status==='playing'?(myTurn?(phom?(bundle.firstTurn?'Lượt đầu: chọn một lá để đánh bỏ.':bundle.drew?'Đã rút bài: chọn một lá để đánh bỏ.':'Đến lượt bạn: rút nọc hoặc ăn bài rác.'):'Đến lượt bạn: chọn bài rồi nhấn Đánh bài.'):`Đang chờ ${esc(SEAT_LABEL[bundle.turn]||bundle.turn)} thao tác.`):esc(game.result_reason||'Ván chơi chờ bắt đầu');
+    let status='';
+    if(game.status!=='playing') status=esc(game.result_reason||'Ván chơi đã kết thúc');
+    else if(phom){
+      if(bundle.phase==='showdown')status=myTurn?'Đã hết vòng đánh · hãy hạ phỏm để công khai các bộ hợp lệ.':`Đang chờ ${esc(SEAT_LABEL[bundle.turn]||bundle.turn)} hạ phỏm.`;
+      else if(bundle.phase==='layoff')status=myTurn?'Gửi các lá rác có thể nối vào phỏm của người khác, hoặc chọn Không gửi thêm.':`Đang chờ ${esc(SEAT_LABEL[bundle.turn]||bundle.turn)} gửi bài / bỏ qua.`;
+      else status=myTurn?(bundle.firstTurn?'Lượt đầu: chọn một lá để đánh bỏ.':bundle.drew?'Đã rút bài: chọn một lá để đánh bỏ.':'Đến lượt bạn: rút nọc hoặc ăn bài rác hợp lệ.'):`Đang chờ ${esc(SEAT_LABEL[bundle.turn]||bundle.turn)} thao tác.`;
+    } else status=myTurn?'Đến lượt bạn: chọn bài rồi nhấn Đánh bài.':`Đang chờ ${esc(SEAT_LABEL[bundle.turn]||bundle.turn)} thao tác.`;
+    const meldView=phom&&bundle.melds&&Object.keys(bundle.melds).length?`<div class="pzb-phom-melds"><b>Phỏm đã hạ</b>${Object.entries(bundle.melds).map(([seat,melds])=>`<div><b>${esc(SEAT_LABEL[seat]||seat)}</b>${(melds||[]).map(m=>`<div class="group"><span class="group-label">Bộ phỏm</span>${m.map(id=>`<span class="pzb-playing-card static">${esc(G.cardText(id))}</span>`).join('')}</div>`).join('')||'<small>Chưa có phỏm</small>'}</div>`).join('')}</div>`:'';
+    const result=game.coin_settlement?`<div class="pzb-card-score"><b>Kết toán xu ván này · ${Number(game.coin_settlement.pot||0).toLocaleString('vi-VN')} xu</b>${(game.coin_settlement.payouts||[]).map(x=>`<span>${esc(x.name||SEAT_LABEL[x.seat]||x.seat)}: cược ${Number(x.stake||0).toLocaleString('vi-VN')} · nhận ${Number(x.payout||0).toLocaleString('vi-VN')} xu</span>`).join('')}</div>`:'';
+    const scores=phom&&bundle.scores?`<div class="pzb-card-score"><b>Kết quả Phỏm</b>${bundle.scores.map(x=>`<span>${esc(SEAT_LABEL[x.seat]||x.seat)}: ${x.mom?'MÓM · ':''}${x.deadwood} điểm rác${x.penalty?` (phạt chốt +${x.penalty})`:''}</span>`).join('')}</div>`:(!phom&&bundle.result?.penalties?`<div class="pzb-card-score"><b>Điểm phạt Sâm lốc</b>${bundle.result.samPenalty?`<span>Báo Sâm thất bại: ${esc(SEAT_LABEL[bundle.result.samPenalty.seat]||bundle.result.samPenalty.seat)} bị phạt ${bundle.result.samPenalty.points} điểm cho ${esc(SEAT_LABEL[bundle.result.samPenalty.paidTo]||bundle.result.samPenalty.paidTo)}.</span>`:''}${bundle.result.penalties.map(x=>`<span>${esc(SEAT_LABEL[x.seat]||x.seat)}: ${Number(x.points||0)} điểm bài còn</span>`).join('')}</div>`:'');
+    const history=(bundle.moveHistory||[]).slice(-18).map(m=>`<div>${esc(SEAT_LABEL[m.seat]||m.seat)} · ${m.type==='play'?'Đánh '+(m.cards||[]).map(G.cardText).join(' '):m.type==='pass'?'Bỏ lượt':m.type==='draw'?'Rút bài':m.type==='declare_sam'?'Báo Sâm':m.type==='show'?'Hạ phỏm':m.type==='layoff'?`Gửi ${G.cardText(m.card)} vào ${SEAT_LABEL[m.target]||m.target}`:m.type==='pass_layoff'?'Không gửi thêm':`Đánh bỏ ${G.cardText(m.card)}`}</div>`).join('')||'Chưa có lượt chơi.';
     return `<div class="pzb-card-game-wrap">
+      ${coinBanner}
       <div class="pzb-card-player-grid">${playerCards}</div>
       ${center}
       <div class="pzb-board-status">${status}</div>
+      ${meldView}
       <div class="pzb-card-hand"><div class="pzb-card-hand-title"><b>BÀI CỦA BẠN</b><small>${hand.length} lá · ${myTurn?'Đang đến lượt':'Đang xem'}</small></div><div class="pzb-card-hand-list">${handMarkup||'<span class="pzb-empty">Bài của bạn sẽ hiện ở đây sau khi bắt đầu ván.</span>'}</div></div>
       <div class="pzb-card-actions">${actions}</div>
-      ${phom&&bundle.scores?`<div class="pzb-card-score"><b>Kết quả Phỏm</b>${bundle.scores.map(x=>`<span>${esc(SEAT_LABEL[x.seat]||x.seat)}: ${x.deadwood} điểm rác</span>`).join('')}</div>`:''}
-      <details class="pzb-move-details"><summary>Lịch sử ván (${(bundle.moveHistory||[]).length})</summary><div class="pzb-move-list">${(bundle.moveHistory||[]).slice(-16).map(m=>`<div>${esc(SEAT_LABEL[m.seat]||m.seat)} · ${m.type==='play'?'Đánh '+(m.cards||[]).map(G.cardText).join(' '):m.type==='pass'?'Bỏ lượt':m.type==='draw'?'Rút bài':`Đánh bỏ ${G.cardText(m.card)}`}</div>`).join('')||'Chưa có lượt chơi.'}</div></details>
+      ${scores}${result}
+      <details class="pzb-move-details"><summary>Lịch sử ván (${(bundle.moveHistory||[]).length})</summary><div class="pzb-move-list">${history}</div></details>
     </div>`;
   }
 
   async function submitCardAction(type,source,room) {
     if(!room||!CARD_GAMES.has(room.game_type))return;
-    let action={type};
+    const action={type};
     if(type==='draw')action.source=source==='discard'?'discard':'stock';
     if(type==='play')action.cards=[...selectedCards];
     if(type==='discard'){
       if(selectedCards.size!==1)return notify('Phỏm: hãy chọn đúng một lá để đánh bỏ.','error');
       action.card=[...selectedCards][0];
     }
+    if(type==='layoff'){
+      if(selectedCards.size!==1)return notify('Phỏm: hãy chọn đúng một lá để gửi.','error');
+      const targetValue=$('pzb-phom-target')?.value||'';
+      const [target,meldIndex]=targetValue.split(':');
+      if(!target||meldIndex===undefined)return notify('Hãy chọn phỏm của người khác để gửi bài.','error');
+      action.card=[...selectedCards][0];action.target=target;action.meldIndex=Number(meldIndex);
+    }
     const game=room.game||{};
+    const notation=type==='play'?(action.cards||[]).map(G.cardText).join(' '):type==='discard'||type==='layoff'?`${type==='layoff'?'Gửi':'Bỏ'} ${G.cardText(action.card)}`:type==='draw'?'Rút bài':type==='declare_sam'?'Báo Sâm':type==='show'?'Hạ phỏm':type==='pass_layoff'?'Không gửi thêm':'Bỏ lượt';
     const res=await call('pz_board_submit_move',{p_token:actorToken(),p_room_id:room.id,p_expected_revision:game.revision,
-      p_move:{action,at:new Date().toISOString(),notation:type==='play'?(action.cards||[]).map(G.cardText).join(' '):type==='discard'?`Bỏ ${G.cardText(action.card)}`:type==='draw'?'Rút bài': 'Bỏ lượt'}});
+      p_move:{action,at:new Date().toISOString(),notation}});
     if(res?.status==='conflict'){selectedCards.clear();await refresh();notify('Ván vừa được cập nhật trên thiết bị khác. Đã tải lượt mới nhất.','info');return;}
     if(res?.status!=='ok'){
-      const messages={not_turn:'Chưa đến lượt của bạn.',invalid_cards:'Bộ bài đã chọn không hợp lệ.',not_beating:'Bài chưa đủ lớn để chặn lượt trước.',must_play_three_spades:'Lượt đầu phải có 3 bích.',cannot_pass:'Lượt này không thể bỏ.',must_draw:'Bạn cần rút bài trước khi đánh bỏ.',card_not_in_hand:'Lá bài không nằm trong tay bạn.',no_cards:'Không còn bài để rút.'};
+      const messages={not_turn:'Chưa đến lượt của bạn.',invalid_cards:'Bộ bài đã chọn không hợp lệ.',not_beating:'Bài chưa đủ lớn để chặn lượt trước.',must_play_three_spades:'Lượt đầu phải có 3 bích.',cannot_pass:'Lượt này không thể bỏ.',cannot_finish_with_two:'Không được kết thúc Sâm lốc bằng lá 2.',cannot_declare_sam:'Không thể báo Sâm ở thời điểm này.',sam_caller_must_hold_three_spades:'Chỉ người đang giữ 3 bích mới được báo Sâm.',must_draw:'Bạn cần rút bài trước khi đánh bỏ.',card_not_in_hand:'Lá bài không nằm trong tay bạn.',no_cards:'Không còn bài để rút.',discard_does_not_form_phom:'Không thể ăn lá rác này vì chưa ghép được thành phỏm.',must_show_phom:'Bạn cần hạ phỏm trước.',already_shown:'Bạn đã hạ phỏm rồi.',invalid_layoff_target:'Phỏm nhận bài không hợp lệ.',card_does_not_fit_phom:'Lá đã chọn không thể gửi vào phỏm đó.'};
       return notify(messages[res?.status]||`Không thực hiện được lượt chơi: ${res?.status||'lỗi'}`,'error');
     }
     selectedCards.clear();await refresh();
@@ -508,9 +542,9 @@
   async function onSubmit(ev) {
     if(ev.target?.id!=='pzb-create-form')return;
     ev.preventDefault();
-    const form=ev.target, fd=new FormData(form), code=String(fd.get('code')||'').trim().toUpperCase(), name=String(fd.get('name')||'').trim(), kind=String(fd.get('game_type')||'chess');
+    const form=ev.target, fd=new FormData(form), code=String(fd.get('code')||'').trim().toUpperCase(), name=String(fd.get('name')||'').trim(), kind=String(fd.get('game_type')||'chess'), bet=Math.max(0,Math.min(1000000,Number(fd.get('coin_bet')||0))); 
     try {
-      const res=await call('pz_board_create_room',{p_token:actorToken(),p_code:code,p_name:name,p_game_type:kind,p_initial_state:initialBundle(kind)});
+      const res=await call('pz_board_create_room',{p_token:actorToken(),p_code:code,p_name:name,p_game_type:kind,p_initial_state:initialBundle(kind),p_coin_bet:bet});
       if(res.status==='code_taken')return notify('Mã phòng đã có người sử dụng. Hãy chọn mã khác.','error');
       if(res.status==='name_taken')return notify('Tên phòng đang được sử dụng. Hãy đặt tên riêng khác.','error');
       if(res.status==='invalid')return notify('Thông tin chưa hợp lệ: mã phòng cần 3–16 ký tự, bắt đầu bằng chữ/số; tên phòng tối thiểu 2 ký tự.','error');
@@ -526,6 +560,7 @@
     const act=b.dataset.act, room=currentRoom();
     try {
       if(act==='refresh'){await refresh();return;}
+      if(act==='claim-daily'){const result=await call('pz_board_coin_claim_daily',{p_token:actorToken()});if(result.status==='ok')notify('Đã nhận 100 xu miễn phí.','success');else if(result.status==='daily_already_claimed')notify('Bạn đã nhận thưởng hôm nay.','info');else notify('Không nhận được xu thưởng: '+(result.status||'lỗi'),'error');await refresh();return;}
       if(act==='back'){await suspendActive();render();return;}
       if(act==='open'){await openRoom(b.dataset.room);return;}
       if(act==='join-active'){if(room)await joinRoom(room.id);return;}
@@ -556,6 +591,7 @@
       if(res?.status==='forbidden')throw new Error('Chỉ người tạo phòng mới được xóa phòng cờ này.');
       if(res?.status==='unauthorized')throw new Error('Phiên đăng nhập đã hết hạn. Hãy vào lại phòng xé vé.');
       if(res?.status==='no_room')throw new Error('Phòng cờ không còn tồn tại.');
+      if(res?.status==='game_in_progress')throw new Error('Ván đang diễn ra. Chủ phòng cần kết thúc hoặc xin thua trước khi xóa phòng.');
       if(res?.status!=='ok')throw new Error('Không xóa được phòng cờ.');
       if(wasActive){activeRoomId='';selectedSquare=-1;selectedRevision=-1;}
       await refresh();
@@ -576,6 +612,7 @@
     const requested=$('pzb-request-seat')?.value||'auto';
     const res=await call('pz_board_request_seat',{p_token:actorToken(),p_room_id:room.id,p_requested_seat:requested});
     if(res.status==='already_pending')notify('Bạn đã gửi yêu cầu, chờ người chơi duyệt.','info');
+    else if(res.status==='game_in_progress')notify('Ván đang diễn ra; hãy chờ kết thúc rồi xin vào ghế.','info');
     else if(res.status!=='ok')notify('Chưa gửi được yêu cầu: '+res.status,'error');
     else notify('Đã gửi yêu cầu vào chơi. Người chơi/chủ phòng sẽ duyệt.','success');
     await refresh();
@@ -583,13 +620,15 @@
   async function reviewRequest(id,approve) {
     const res=await call('pz_board_review_request',{p_token:actorToken(),p_request_id:id,p_approve:approve});
     if(res.status==='seat_taken')notify('Vị trí vừa có người khác chiếm. Yêu cầu vẫn đang chờ.','error');
+    else if(res.status==='game_in_progress')notify('Ván đang diễn ra; chưa thể duyệt ghế mới.','info');
     else if(res.status!=='ok')notify('Không duyệt được yêu cầu: '+res.status,'error');
     else notify(approve?'Đã duyệt người chơi vào vị trí.':'Đã từ chối yêu cầu.','success');
     await refresh();
   }
   async function startGame(room) {
     const res=await call('pz_board_start_game',{p_token:actorToken(),p_room_id:room.id,p_initial_state:initialBundle(room.game_type)});
-    if(res.status!=='ok')throw new Error(res.status==='need_two_players'?'Cần tối thiểu hai người đang online và có ghế chơi.':res.status==='already_playing'?'Ván hiện tại đang diễn ra.':'Không bắt đầu được ván chơi.');
+    if(res.status==='insufficient_coins')throw new Error(`${res.player?.name||res.player?.seat||'Một người chơi'} không đủ xu cược. Cần ${Number(room.coin_bet||0)} xu; hiện có ${Number(res.player?.balance||0)} xu.`);
+    if(res.status!=='ok')throw new Error(res.status==='need_two_players'?'Cần tối thiểu hai người đang online và có ghế chơi.':res.status==='already_playing'?'Ván hiện tại đang diễn ra.':'Không bắt đầu được ván chơi: '+String(res.status||''));
     selectedSquare=-1; selectedCards.clear(); await refresh(); notify('Ván chơi đã bắt đầu và được lưu.','success');
   }
 

@@ -730,8 +730,9 @@
       }
       const modeChoice = pzSocialMode() ? { mode: 'social' } : await chooseAttendanceMode(room);
       if (!modeChoice) return;
-      const selected = modeChoice.mode === 'playing' ? await chooseTimeSlots(room, old?.timeSlots) : [];
-      if (modeChoice.mode === 'playing' && !selected) return;
+      // Điểm danh chỉ ghi nhận một lần/ngày. Khung giờ không bắt buộc ở bước này;
+      // người chơi vào Sảnh Trà Đá rồi chọn/sửa khung giờ bằng nút duy nhất trên thẻ điểm danh.
+      const selected = [];
       const res = await rpc('pz_lobby_join_daily', {
         p_court: s.courtCode, p_room: s.roomCode, p_phone: dg(s.phone),
         p_name: s.name || '', p_session_id: s.sessionId,
@@ -943,8 +944,9 @@
     }
     const room = (state.rooms || []).find(r => String(r.code || '').toUpperCase() === me.room);
     if (!room) { toast('Không tìm thấy phòng để điểm danh hôm nay.', 'error'); return; }
-    const selected = await chooseTimeSlots(room, []);
-    if (!selected) return;
+    // Không hỏi khung giờ trong hộp thoại điểm danh. Chỉ ghi nhận lượt hôm nay;
+    // khung giờ sẽ được chọn sau trong Sảnh Trà Đá.
+    const selected = [];
     const button = $('pzlCheckinEdit');
     if (button) { button.disabled = true; button.textContent = 'Đang điểm danh…'; }
     try {
@@ -983,6 +985,8 @@
     if (pzSocialOnlySession()) { toast('Chủ sân đi ngủ rồi. Điểm danh và sửa khung giờ sẽ mở lại khi chủ sân bắt đầu ngày mới.', 'info'); return; }
     if (!me) return;
     const room = (state.rooms || []).find(r => String(r.code || '').toUpperCase() === me.room);
+    if (!room) { toast('Không tìm thấy phòng để chỉnh khung giờ.', 'error'); return; }
+    try { await refresh(); } catch (syncError) { console.warn('[PeakZone time slots] refresh before edit', syncError); }
     const selected = await chooseTimeSlots(room, me.timeSlots);
     if (!selected) return;
     try {
@@ -4678,7 +4682,14 @@
       checkinState.textContent = socialMode ? 'SẢNH GIAO LƯU ĐANG MỞ' : (me.dailyResetRequired ? 'ĐIỂM DANH HÔM QUA ĐÃ HẾT HẠN' : (me.socialOnly ? 'HÔM NAY BẠN CHỌN KHÔNG ĐÁNH' : 'ĐÃ ĐIỂM DANH HÔM NAY'));
       checkinState.className = (socialMode || attendanceBlocked) ? 'pzl-checkin-state social' : 'pzl-checkin-state';
     }
-    if (checkinSlots) checkinSlots.textContent = socialMode ? 'Sảnh giao lưu vẫn mở; điểm danh, xé vé và gọi đồ mới tạm khóa trong khung giờ này.' : (attendanceBlocked ? 'Không tính điểm danh hôm nay và không phát sinh tiền vé. Bạn vẫn được vào sảnh giao lưu.' : (Array.isArray(me.timeSlots) && me.timeSlots.length ? 'Khung giờ đã chọn: ' + me.timeSlots.join(' · ') : 'Điểm danh hôm nay đã được ghi nhận.'));
+    const hasChosenTimeSlots = Array.isArray(me.timeSlots) && me.timeSlots.length > 0;
+    if (checkinSlots) checkinSlots.textContent = socialMode
+      ? 'Sảnh giao lưu vẫn mở; điểm danh, xé vé và gọi đồ mới tạm khóa trong khung giờ này.'
+      : (attendanceBlocked
+        ? 'Chưa có lượt điểm danh thi đấu hôm nay. Bạn vẫn được vào sảnh giao lưu; có thể điểm danh một lần khi sẵn sàng.'
+        : (hasChosenTimeSlots
+          ? 'Khung giờ đã chọn: ' + me.timeSlots.join(' · ')
+          : 'Đã điểm danh hôm nay. Bạn có thể chọn khung giờ sau tại Sảnh Trà Đá.'));
     if (checkinEdit) {
       checkinEdit.disabled = ownerLounge || socialMode;
       checkinEdit.hidden = ownerLounge;
@@ -4686,16 +4697,19 @@
       checkinEdit.setAttribute('aria-disabled', (socialMode || ownerLounge) ? 'true' : 'false');
       checkinEdit.style.opacity = (socialMode || ownerLounge) ? '.62' : '';
       checkinEdit.style.cursor = (socialMode || ownerLounge) ? 'not-allowed' : 'pointer';
-      checkinEdit.textContent = socialMode ? 'Điểm danh tạm khóa' : (attendanceBlocked ? '🎾 ĐIỂM DANH HÔM NAY' : 'Sửa khung giờ của tôi');
+      checkinEdit.textContent = socialMode
+        ? 'Điểm danh tạm khóa'
+        : (attendanceBlocked
+          ? '🎾 ĐIỂM DANH HÔM NAY'
+          : (hasChosenTimeSlots ? '🕒 SỬA KHUNG GIỜ CHƠI' : '🕒 CHỌN KHUNG GIỜ CHƠI'));
     }
     const matches = Array.isArray(state?.matches) ? state.matches : [];
     const court = !ownerLounge && room && matches.find(m => m.roomId === room.id && [...(m.teamA || []), ...(m.teamB || [])].some(id => dg(getPlayer(id)?.phone) === me.phone));
     if (court && hint) hint.textContent = `Đến lượt bạn: ra ${court.courtName}!`;
-    const memberEdit = (ownerLounge || socialMode || attendanceBlocked) ? '' : `<button type="button" data-member-edit="1">Sửa giờ của tôi</button>`;
     if (ownerLounge || socialMode || attendanceBlocked) memberView = 'all';
     const memberViewTools = (ownerLounge || socialMode || attendanceBlocked)
       ? '<div class="pzl-view"><b>👥 THÀNH VIÊN · SẢNH GIAO LƯU</b></div>'
-      : `<div class="pzl-view"><button type="button" data-member-view="all" class="${memberView === 'all' ? 'on' : ''}">👥 Tất cả</button><button type="button" data-member-view="time" class="${memberView === 'time' ? 'on' : ''}">🕒 Theo khung giờ</button>${memberEdit}</div>`;
+      : `<div class="pzl-view"><button type="button" data-member-view="all" class="${memberView === 'all' ? 'on' : ''}">👥 Tất cả</button><button type="button" data-member-view="time" class="${memberView === 'time' ? 'on' : ''}">🕒 Theo khung giờ</button></div>`;
     const membersNode = $('pzlMembers');
     if (membersNode) {
       try { membersNode.innerHTML = memberViewTools + renderMemberRows(list, room, memberView); }
@@ -5514,18 +5528,6 @@
 #pzl .pz-board-game-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #pzl .pz-board-game-top i{display:grid;place-items:center;width:clamp(48px,11vw,76px);height:clamp(48px,11vw,76px);border-radius:50%;border:2px solid #2b8de3;background:radial-gradient(circle at 30% 20%,#2a9af5,#064281 70%);color:#fff;font-size:clamp(28px,7vw,44px);font-style:normal;font-weight:950;box-shadow:0 4px 12px #00152c88}
 #pzl .pz-board-game-card.xiangqi .pz-board-game-top i{border-color:#ff6854;background:radial-gradient(circle at 30% 20%,#ff7863,#b51f25 72%);font-family:serif}
-#pzl .pz-board-game-card.samloc .pz-board-game-top i{border-color:#f8c13b;background:radial-gradient(circle at 30% 20%,#ffdf63,#bd6b08 78%)}
-#pzl .pz-board-game-card.phom .pz-board-game-top i{border-color:#66b7ff;background:radial-gradient(circle at 30% 20%,#58b7ff,#124a91 78%)}
-#pzl .pz-board-game-art.pz-card-art{display:grid;place-items:center;background:radial-gradient(circle at 40% 35%,#1672ad,#08294d 75%)}
-#pzl .pz-card-fan{position:relative;width:78%;height:78%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 9px 10px #0008)}
-#pzl .pz-card-fan i{position:absolute;display:grid;place-items:center;width:29%;height:76%;border:2px solid #e2e8f0;border-radius:9px;background:linear-gradient(145deg,#fff,#dfe8f2);color:#132a48;font-style:normal;font-family:Georgia,serif;font-size:clamp(17px,4.3vw,34px);font-weight:900;box-shadow:0 5px 10px #0005;transform:rotate(-23deg) translateX(-82%)}
-#pzl .pz-card-fan i:nth-child(2){transform:rotate(-9deg) translateX(-27%);color:#c8273b}
-#pzl .pz-card-fan i:nth-child(3){transform:rotate(8deg) translateX(27%)}
-#pzl .pz-card-fan i:nth-child(4){transform:rotate(23deg) translateX(82%);color:#c8273b}
-#pzl .pz-card-fan.phom i:nth-child(1){transform:rotate(-19deg) translateX(-80%)}
-#pzl .pz-card-fan.phom i:nth-child(2){transform:rotate(-7deg) translateX(-26%);color:#c8273b}
-#pzl .pz-card-fan.phom i:nth-child(3){transform:rotate(7deg) translateX(26%)}
-#pzl .pz-card-fan.phom i:nth-child(4){transform:rotate(19deg) translateX(80%);color:#c8273b}
 #pzl .pz-board-game-top b{color:#fff;font-size:36px;line-height:1;font-weight:400}
 #pzl .pz-board-game-info>strong{color:#fff;font-size:clamp(20px,4.6vw,30px);font-weight:950;line-height:1.1}
 #pzl .pz-board-game-info>small{display:block;margin-top:10px;color:#c5d9ef;font-size:clamp(11px,2.7vw,16px);font-weight:550;line-height:1.5}
@@ -5655,7 +5657,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     el.innerHTML = `<header class="row" style="padding-top:calc(8px + env(safe-area-inset-top,0px))"><b id="pzlTitle"></b><span><button type="button" data-do="hide">Thu nhỏ</button></span></header>
 <div id="pzlLobbyStatus"><p id="pzlHint">Đang khôi phục trạng thái sảnh chờ…</p><button type="button" id="pzlStart" data-do="start" class="start">🎾 BẮT ĐẦU XÉ VÉ</button><div id="pzlInvite"></div><div id="pzlConnectionStatus" hidden role="status" aria-live="polite" style="margin-top:8px;padding:10px 12px;border:1px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700"><span data-connection-message></span><button type="button" data-do="retry" style="margin-left:8px;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 10px">Thử kết nối lại</button></div></div>
 <nav>${[['list', '🎟️ Điểm danh'], ['boardrooms', '♟ Phòng cờ'], ['chat', '💬 Chat'], ['call', '📹 Mic/Video']].map(([k, l]) => `<button type="button" id="pzlTab-${k}" data-tab="${k}">${l}</button>`).join('')}</nav>
-<main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần để vào sảnh chờ. Nếu cần thay đổi giờ chơi, chọn “Sửa khung giờ của tôi” bên dưới.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>
+<main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần mỗi ngày. Sau khi vào Sảnh Trà Đá, bạn có thể chọn hoặc thay đổi khung giờ chơi bất cứ lúc nào trong ngày.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>
 <div class="pz-board-page">
   <div class="pz-board-page-header">
     <button type="button" class="pz-board-page-back" data-do="hide" aria-label="Quay lại">‹</button>
@@ -5668,11 +5670,11 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     <div class="pz-board-game-list pz-board-create-list">
       <button type="button" class="pz-board-create-cta" data-board-open="public">
         <span class="pz-board-create-icon" aria-hidden="true">♟</span>
-        <span class="pz-board-create-copy"><strong>Tạo phòng trò chơi</strong><small>Tạo phòng mới hoặc tham gia phòng công khai: Cờ vua, Cờ tướng, Sâm lốc và Phỏm</small></span>
+        <span class="pz-board-create-copy"><strong>Tạo phòng cờ</strong><small>Tạo phòng mới, nhập mã hoặc tham gia phòng cờ công khai</small></span>
         <span class="pz-board-create-arrow" aria-hidden="true">›</span>
       </button>
     </div>
-    <h3 class="pz-board-section-label">Chọn trò chơi</h3>
+    <h3 class="pz-board-section-label">Chơi cờ trực tiếp</h3>
     <div class="pz-board-game-list pz-board-quick-games">
       <button type="button" class="pz-board-game-card chess" data-board-open="chess">
         <span class="pz-board-game-art"><img src="/assets/images/vantri-chess-card-art.webp" alt="Bàn cờ vua và quân cờ" loading="lazy"></span>
@@ -5681,14 +5683,6 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       <button type="button" class="pz-board-game-card xiangqi" data-board-open="xiangqi">
         <span class="pz-board-game-art"><img src="/assets/images/vantri-xiangqi-card-art.webp" alt="Quân cờ tướng bằng gỗ" loading="lazy"></span>
         <span class="pz-board-game-info"><span class="pz-board-game-top"><i>帥</i><b>›</b></span><strong>Cờ Tướng</strong><small>Đấu trí chiến thuật,<br>kết nối đam mê</small><em>▶&nbsp; Chơi ngay</em></span>
-      </button>
-      <button type="button" class="pz-board-game-card samloc" data-board-open="samloc">
-        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan"><i>J♠</i><i>Q♦</i><i>K♣</i><i>A♥</i></span></span>
-        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🂡</i><b>›</b></span><strong>Sâm Lốc</strong><small>Nhanh tay · Thử tài<br>đấu bài cùng bạn bè</small><em>▶&nbsp; Chơi ngay</em></span>
-      </button>
-      <button type="button" class="pz-board-game-card phom" data-board-open="phom">
-        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan phom"><i>10♣</i><i>J♦</i><i>Q♠</i><i>K♥</i></span></span>
-        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🃏</i><b>›</b></span><strong>Phỏm</strong><small>Kết nối · Vui vẻ<br>so tài chiến thuật</small><em>▶&nbsp; Chơi ngay</em></span>
       </button>
     </div>
     <section class="pz-board-recent"><div class="pz-board-recent-heading"><span>🏆</span><b>Tiếp tục chơi gần đây</b></div><p><span>◷</span>Chưa có ván chơi gần đây</p></section>
@@ -5856,7 +5850,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       else if (b.dataset.voiceCancel!==undefined) { clearVoiceDraft(); setVoiceButtonState('idle'); }
       else if (d.chatRecall) { openChatMoreMessage = ''; recallChatMessage(d.chatRecall); }
       else if (d.boardOpen === 'chess' || d.boardOpen === 'xiangqi') openBoardGame(d.boardOpen).catch(error => { console.warn('[PeakZone game entry]', error); show('boardrooms'); });
-      else if (d.boardOpen === 'samloc' || d.boardOpen === 'phom' || d.boardOpen === 'public') {
+      else if (d.boardOpen === 'public') {
         const publicView = $('pzlPublicBoards');
         const publicMount = $('pzlPublicBoardsMount');
         if (!publicView || !publicMount || typeof window.PZBoardRooms?.mount !== 'function') {
@@ -5866,7 +5860,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
         }
         $('pzlBoardHub').hidden = true;
         publicView.hidden = false;
-        try { window.PZBoardRooms.mount(publicMount, d.boardOpen === 'public' ? '' : d.boardOpen); }
+        try { window.PZBoardRooms.mount(publicMount); }
         catch (e) {
           console.warn('[PeakZone board rooms]', e);
           publicView.hidden = true;

@@ -15,6 +15,40 @@
   // real PeakZone guest dashboard (Live / Registration / Tournaments), rather
   // than simply re-showing the Sảnh Trà Đá landing screen.
   const PEAKZONE_MAIN_HOME_CLASS = 'pz-peakzone-main-home';
+  function installWaitExitStyles() {
+    if ($('vtWaitExitStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'vtWaitExitStyles';
+    style.textContent = `
+      #pzl #vtHome .vt-exit-button {
+        display:inline-flex!important;align-items:center!important;justify-content:center!important;
+        box-sizing:border-box!important;min-width:48px!important;min-height:36px!important;
+        padding:0 9px!important;border:1px solid rgba(255,130,130,.55)!important;
+        border-radius:999px!important;background:linear-gradient(120deg,#a9233b,#e34451)!important;
+        color:#fff!important;font-size:11px!important;font-weight:950!important;
+        line-height:1!important;white-space:nowrap!important;box-shadow:0 4px 12px rgba(190,35,55,.22)!important;
+      }
+      #pzl #vtHome .vt-exit-button:disabled {opacity:.6!important;cursor:wait!important;}
+      #pzl #vtHome .vt-top-actions .vt-exit-button {min-height:34px!important;}
+      #pzl #pzlPane-list > #vtHome ~ .pzl-rules,
+      #pzl #pzlPane-list > #vtHome ~ #pzlCheckinCard,
+      #pzl #pzlPane-list > #vtHome ~ #pzlMembers {display:none!important;}
+      html body #pzl #vtHome .vt-wait-topbar {
+        grid-template-columns:28px 40px minmax(0,1fr) 34px 34px 48px!important;
+        gap:5px!important;
+      }
+      html body #pzl #vtHome .vt-wait-topbar>.vt-wait-bell {grid-column:4!important;}
+      html body #pzl #vtHome .vt-wait-topbar>.vt-wait-own-avatar {grid-column:5!important;}
+      html body #pzl #vtHome .vt-wait-topbar>.vt-wait-exit {grid-column:6!important;justify-self:end!important;}
+      @media(max-width:380px){
+        html body #pzl #vtHome .vt-wait-topbar {grid-template-columns:25px 36px minmax(0,1fr) 30px 30px 44px!important;gap:4px!important;}
+        html body #pzl #vtHome .vt-wait-topbar>.vt-wait-bell {width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;}
+        html body #pzl #vtHome .vt-wait-topbar>.vt-wait-own-avatar {width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;}
+        #pzl #vtHome .vt-wait-topbar .vt-wait-exit {min-width:42px!important;min-height:32px!important;padding-inline:6px!important;font-size:10px!important;}
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  }
   function installPeakZoneMainHomeStyles() {
     if ($('pzPeakZoneMainHomeStyles')) return;
     const style = document.createElement('style');
@@ -219,6 +253,7 @@
     document.body.classList.remove(PEAKZONE_MAIN_HOME_CLASS);
   }
   installPeakZoneMainHomeStyles();
+  installWaitExitStyles();
 
   // PeakZone's own profile remains the native guest profile section (#gSecProfile).
   // It must never be redirected into the separate Vân Trì/Sảnh Trà Đá member profile.
@@ -284,6 +319,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     gamepad: '<path d="M6 9h12a4 4 0 0 1 3.8 5l-1 3.5a2.5 2.5 0 0 1-4.2 1.1L14 16h-4l-2.6 2.6a2.5 2.5 0 0 1-4.2-1.1l-1-3.5A4 4 0 0 1 6 9Z"/><path d="M7 12v4M5 14h4M16.5 13.5h.01M18.5 15.5h.01"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    logout: '<path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>',
     chevron: '<path d="m9 18 6-6-6-6"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
     play: '<path d="m8 5 11 7-11 7Z" fill="currentColor" stroke="none"/>',
@@ -304,6 +340,8 @@
   let lastMarkup = '';
   let actionBusy = false;
   let homeWarmAt = 0;
+  let sharedMatchRefreshAt = 0;
+  let sharedMatchRefreshBusy = false;
   let previousScrollTop = 0;
   let profileReturnScroll = 0;
   let notificationUnreadCount = 0;
@@ -364,6 +402,37 @@
     try { return asArray(appState()?.matches).filter(m => room && String(m.roomId) === String(room.id)); }
     catch (_) { return []; }
   };
+  // Match records are owned by the shared PeakZone state and are synced through
+  // peakzone_state (Realtime + pull fallback). Resolve a guest match by both the
+  // durable player id and the stable Lobby member id, because the guest page may
+  // have the Lobby row before its local players projection has materialized.
+  const findMyActiveMatch = (matches, app, room, me) => {
+    if (!me?.id || !room?.id) return null;
+    const memberId = String(me.id);
+    const phone = phoneDigits(me.phone);
+    const roomPlayers = asArray(app?.players).filter(p => !p?.left && String(p?.roomId) === String(room.id));
+    const ownPlayers = roomPlayers.filter(p =>
+      String(p?.lobbyMemberId || '') === memberId || (phone && phoneDigits(p?.phone) === phone)
+    );
+    const ownIds = new Set(ownPlayers.map(p => String(p.id)));
+    ownIds.add(`p_lbm_${room.id}_${memberId}`);
+    // Some legacy match rows stored the Lobby member UUID itself as the team id.
+    ownIds.add(memberId);
+    const playerById = new Map(roomPlayers.map(p => [String(p.id), p]));
+    return asArray(matches).find(match => {
+      const ids = [...asArray(match?.teamA), ...asArray(match?.teamB)].map(String);
+      return ids.some(id => {
+        if (ownIds.has(id)) return true;
+        const player = playerById.get(id);
+        return !!player && (String(player.lobbyMemberId || '') === memberId || (phone && phoneDigits(player.phone) === phone));
+      });
+    }) || null;
+  };
+  const matchPlayerLabel = (ids, app) => asArray(ids).map(id => {
+    const p = asArray(app?.players).find(row => String(row.id) === String(id))
+      || getMembers().find(row => String(row.id) === String(id));
+    return p ? getName(p) : 'Thành viên';
+  }).join(' & ') || 'Chưa có dữ liệu';
   const roomCourts = () => {
     const room = safeRoom();
     try { return room && typeof courtsOfRoom === 'function' ? asArray(courtsOfRoom(room)) : []; }
@@ -1206,8 +1275,8 @@
     }
   }
 
-  function actionMarkup(extraClass = '') {
-    const status = actionState();
+  function actionMarkup(extraClass = '', statusOverride = null) {
+    const status = statusOverride || actionState();
     const icon = status.blocked ? 'ticket' : status.icon;
     return `<div class="vt-action-dock ${extraClass}"><button type="button" class="vt-main-action ${status.ready ? 'is-paused' : ''} ${status.blocked ? 'is-locked' : ''}" data-vt-action ${status.disabled ? 'disabled' : ''} aria-busy="${actionBusy ? 'true' : 'false'}">${actionBusy ? '<span class="vt-spinner"></span>' : iconSvg(icon)}<span>${actionBusy ? 'ĐANG XỬ LÝ…' : esc(status.label)}</span></button></div>`;
   }
@@ -1258,11 +1327,20 @@
       ${avatarStatic(p)}<span><b>${esc(name)}</b><small>${esc(slots.join(' · ') || (online ? 'Đang hoạt động' : 'Thành viên phòng'))}</small></span><i class="vt-online-dot ${online ? 'on' : ''}"></i><span class="vt-row-chevron">›</span></button>`;
   };
 
+  const parseLiveTimestamp = value => {
+    const numeric = Number(value);
+    if (Number.isFinite(numeric) && numeric > 0) return numeric < 1e12 ? numeric * 1000 : numeric;
+    const parsed = Date.parse(value || '');
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  };
   const currentQueueStart = () => {
     const me = getMe();
-    const own = waitingPlayers().find(p => String(p.lobbyMemberId || p.id) === String(me?.id));
-    const ticketStart = Number(own?.ticketStartedAt) || 0;
-    return ticketStart > 0 ? ticketStart : (actionState().ready ? sinceLastMatch() : 0);
+    if (!me?.id || !actionState().ready) return 0;
+    // Use the authoritative queue_started_at returned by pz_lobby_list.
+    // Never substitute last-match time or ticket billing time: those values
+    // are not the start of the current waiting turn.
+    const ownRow = getMembers().find(person => String(person?.id || '') === String(me.id));
+    return parseLiveTimestamp(ownRow?.queue_started_at);
   };
   const queueClockMarkup = () => {
     const start = currentQueueStart();
@@ -1280,6 +1358,12 @@
     const waiting = waitingPlayers();
     const matches = roomMatches();
     const courts = roomCourts();
+    const ownMatch = findMyActiveMatch(matches, appState(), safeRoom(), me);
+    const mePhone = phoneDigits(me?.phone);
+    const ownQueueRow = members.find(person => String(person?.id || '') === String(me?.id || ''))
+      || (mePhone ? members.find(person => phoneDigits(person?.phone) === mePhone) : null);
+    const ownQueueStatus = String(ownQueueRow?.queue_status || me?.queueStatus || '').toLowerCase();
+    const isOwnMatch = !!ownMatch || ownQueueStatus === 'in_match';
     const online = members.filter(isOnline);
     const owner = me?.isOwnerLounge === true;
     const checkin = $('pzlCheckinState')?.textContent || 'Đang đồng bộ điểm danh';
@@ -1289,8 +1373,11 @@
     const courtNames = courts.length ? courts : [...new Set(matches.map(match => match.courtName).filter(Boolean))];
     const liveCount = matches.length;
     const queueStatus = actionState();
-    const waitingStarted = currentQueueStart();
-    const checkinLabel = checkinLocked ? 'ĐIỂM DANH TẠM KHÓA' : 'ĐIỂM DANH NGAY';
+    const waitingStarted = isOwnMatch ? 0 : currentQueueStart();
+    const checkinLabel = checkinLocked ? 'ĐIỂM DANH TẠM KHÓA' : (String(checkin).includes('ĐÃ ĐIỂM DANH') ? (String(slots).includes('Khung giờ đã chọn') ? 'SỬA KHUNG GIỜ' : 'CHỌN KHUNG GIỜ') : 'ĐIỂM DANH HÔM NAY');
+    const homeActionStatus = isOwnMatch ? { ...queueStatus, ready:false, disabled:true, label:'ĐANG THI ĐẤU', icon:'ball' } : queueStatus;
+    const queueTitle = isOwnMatch ? 'Đang thi đấu' : 'Đang chờ ghép trận';
+    const queueSubtitle = isOwnMatch ? `Bạn đang thi đấu${ownMatch?.courtName ? ' tại ' + ownMatch.courtName : ''}.` : (queueStatus.ready ? 'Bạn đang trong danh sách chờ ghép trận…' : 'Chủ động bắt đầu xé vé khi sẵn sàng.');
     const queuePeople = waiting.length
       ? `<div class="vt-queue-avatars">${waitingAvatarMarkup(waiting, 4)}</div><b class="vt-queue-count-text">${waiting.length} người đang chờ</b>`
       : `<div class="vt-queue-empty">Chưa có thành viên trong hàng chờ.</div>`;
@@ -1304,6 +1391,7 @@
           <button type="button" data-vt="main-interface" aria-label="Về giao diện trang chủ chính" title="Trang chủ chính · Trực tiếp, Đăng ký, Giải đấu">${iconSvg('home')}</button>
           <button type="button" data-vt="bell" aria-label="Thông báo" title="Thông báo">${iconSvg('bell')}</button>
           ${avatar(me || {}, 'vt-header-avatar')}
+          <button type="button" class="vt-exit-button" data-vt="exit" aria-label="Thoát" title="Thoát PeakZone">Thoát</button>
         </div>
       </header>
       <div class="vt-home-content">
@@ -1316,14 +1404,14 @@
           <div class="vt-home-main">
             <section class="vt-panel vt-queue-panel">
               <div class="vt-queue-heading">
-                <div class="vt-queue-title"><i class="vt-status-dot ${queueStatus.ready ? 'is-on' : ''}"></i><div><h2>Đang chờ ghép trận</h2><small>${queueStatus.ready ? 'Bạn đang trong danh sách chờ ghép trận…' : 'Chủ động bắt đầu xé vé khi sẵn sàng.'}</small></div></div>
+                <div class="vt-queue-title"><i class="vt-status-dot ${ownMatch || queueStatus.ready ? 'is-on' : ''}"></i><div><h2>${queueTitle}</h2><small>${esc(queueSubtitle)}</small></div></div>
                 <button type="button" class="vt-detail-button" data-vt="wait">Xem tất cả ${iconSvg('chevron')}</button>
               </div>
               <div class="vt-queue-main">
                 <div class="vt-queue-members">${queuePeople}</div>
-                <div class="vt-queue-time"><span class="vt-clock-icon">${iconSvg('clock')}</span><b>${waitingStarted ? `<span data-since="${waitingStarted}">00:00:00</span>` : (queueStatus.ready ? 'Đang chờ' : 'Chưa bắt đầu')}</b><small>Thời gian chờ</small></div>
+                <div class="vt-queue-time"><span class="vt-clock-icon">${iconSvg('clock')}</span><b>${isOwnMatch ? 'Đang thi đấu' : waitingStarted ? `<span data-since="${waitingStarted}">00:00:00</span>` : (queueStatus.ready ? 'Đang chờ' : 'Chưa bắt đầu')}</b><small>${isOwnMatch ? 'Đang thi đấu' : 'Thời gian chờ'}</small></div>
               </div>
-              ${actionMarkup('vt-home-action')}
+              ${actionMarkup('vt-home-action', homeActionStatus)}
             </section>
             <section class="vt-panel vt-matches-panel">
               <div class="vt-panel-heading"><div class="vt-title-with-icon">${iconSvg('trophy')}<h2>Trận đấu đang diễn ra</h2></div>${liveCount ? '<span class="vt-live-label">LIVE</span>' : '<span class="vt-panel-count">0 trận</span>'}</div>
@@ -1351,17 +1439,82 @@
     const courts = roomCourts();
     const matches = roomMatches();
     const status = actionState();
-    const firstMatch = matches[0] || null;
-    const firstCourt = firstMatch?.courtName || courts[0] || 'Chưa phân sân';
-    const matchPlayers = firstMatch ? [...asArray(firstMatch.teamA), ...asArray(firstMatch.teamB)].length : 0;
-    const waitStart = currentQueueStart();
+    const room = safeRoom() || {};
+    const app = appState() || {};
+    const myPhone = phoneDigits(me?.phone);
+    const ownPlayer = asArray(app.players).find(player => !player.left
+      && String(player.roomId) === String(room.id)
+      && ((me?.id && String(player.lobbyMemberId || '') === String(me.id))
+        || (myPhone && phoneDigits(player.phone) === myPhone))) || null;
+    const myMatch = findMyActiveMatch(matches, app, room, me);
+    const firstMatch = myMatch || matches[0] || null;
+    const courtNames = [...new Set([...courts, ...matches.map(match => String(match.courtName || '').trim()).filter(Boolean)])];
+    const busyCourts = new Set(matches.map(match => String(match.courtName || '')));
+    const nextCourt = courtNames.find(name => name && !busyCourts.has(name)) || null;
+    const selectedCourt = firstMatch?.courtName || nextCourt || null;
+    const rawMatchType = String(firstMatch?.matchType
+      || (selectedCourt && room.courtMatchTypes && room.courtMatchTypes[selectedCourt])
+      || room.defaultMatchType || '').trim().toUpperCase();
+    const matchLabels = {
+      OPEN:'Đôi tự do', OD:'Đôi tự do', S:'Đơn tự do', MS:'Đơn nam', WS:'Đơn nữ',
+      MD:'Đôi nam', WD:'Đôi nữ', XD:'Đôi nam nữ'
+    };
+    const matchTypeLabel = matchLabels[rawMatchType] || '';
+    const knownSingles = ['S','MS','WS'].includes(rawMatchType);
+    const knownDoubles = ['OPEN','OD','MD','WD','XD'].includes(rawMatchType);
+    const matchPlayerIds = firstMatch ? [...asArray(firstMatch.teamA), ...asArray(firstMatch.teamB)] : [];
+    const peoplePerMatch = firstMatch
+      ? new Set(matchPlayerIds.map(id => String(id))).size
+      : (knownSingles ? 2 : knownDoubles ? 4 : null);
+    const courtName = firstMatch?.courtName || nextCourt
+      || (courtNames.length ? 'Tất cả sân đang bận' : 'Chưa cấu hình sân');
+    const courtCaption = firstMatch
+      ? `${myMatch ? 'Trận của bạn' : 'Đang có trận'}${matchTypeLabel ? ' · ' + matchTypeLabel : ''}`
+      : nextCourt
+        ? `Sân còn trống${matchTypeLabel ? ' · ' + matchTypeLabel : ''}`
+        : (matches.length ? `${matches.length} trận đang diễn ra` : 'Chưa có trận đang diễn ra');
+    const queueStart = currentQueueStart();
+    const ownQueueRow = getMembers().find(person => String(person?.id || '') === String(me?.id || ''));
+    const queueStatus = String(ownQueueRow?.queue_status || me?.queueStatus || '').toLowerCase();
+    const isOwnMatch = !!myMatch || queueStatus === 'in_match';
+    const waitActionStatus = isOwnMatch ? { ...status, ready:false, disabled:true, label:'ĐANG THI ĐẤU', icon:'ball' } : status;
+    const waitValue = isOwnMatch
+      ? 'Đang thi đấu'
+      : status.ready && queueStart
+        ? `<span data-since="${queueStart}">00:00:00</span>`
+        : status.ready
+          ? 'Đang chờ'
+          : queueStatus === 'paused'
+            ? 'Đã tạm dừng'
+            : status.blocked
+              ? 'Tạm khóa'
+              : 'Chưa bắt đầu';
+    const waitCaption = isOwnMatch
+      ? 'Đang thi đấu'
+      : status.ready && queueStart
+        ? 'Thời gian từ lúc máy chủ nhận lượt chờ'
+        : status.ready
+          ? 'Máy chủ chưa trả mốc bắt đầu hàng chờ'
+          : queueStatus === 'paused'
+            ? 'Bạn đã tạm dừng ghép trận'
+            : status.blocked
+              ? 'Không tham gia hàng chờ ở trạng thái hiện tại'
+              : 'Bắt đầu xé vé để vào hàng chờ';
+    const waitStart = queueStart;
+    const members = getMembers();
+    const onlineCount = members.filter(isOnline).length;
+    const checkedInCount = members.filter(person => !person?.is_owner && !person?.is_social_only).length;
+    const capacity = Number(room.maxSlots);
+    const currentCourtType = matchTypeLabel || (rawMatchType ? rawMatchType : 'Chưa cấu hình');
+    const teamCaption = firstMatch
+      ? 'Số người thực tế trong trận'
+      : nextCourt
+        ? (matchTypeLabel ? `Số người cần cho ${currentCourtType}` : 'Chưa cấu hình chế độ đánh ở sân này')
+        : 'Chưa xác định nội dung ghép';
     const waitingMembers = waiting.length ? waiting.map(person => {
       const online = isOnline(person) || person.lobbyOnline === true;
       return `<button type="button" class="vt-wait-member" data-user="${esc(person.id)}" aria-label="Xem hồ sơ ${esc(getName(person))}"><span class="vt-wait-member-face">${avatarStatic(person)}${online ? '<i class="vt-wait-online-dot" aria-label="Đang online"></i>' : ''}</span><b>${esc(getName(person))}${String(person.id) === String(me?.id) ? ' · Bạn' : ''}</b></button>`;
     }).join('') : `<div class="vt-wait-empty"><span>${iconSvg('users')}</span><b>Chưa có thành viên trong hàng chờ</b><small>Người chơi sẽ xuất hiện ở đây khi bắt đầu xé vé.</small></div>`;
-    const waitMinutes = waitStart ? `${Math.floor(Math.max(0, Date.now() - waitStart) / 60000)} phút` : (status.ready ? 'Đang chờ' : '—');
-    const room = safeRoom() || {};
-    const teamSize = Math.max(1, Math.min(8, Number(room.playersPerTeam || room.players_per_team || room.teamSize) || 4));
     return `<div class="vt-wait-screen">
       <header class="vt-wait-topbar">
         <button type="button" class="vt-back-button" data-vt="home" aria-label="Về trang chủ">${iconSvg('back')}</button>
@@ -1369,21 +1522,34 @@
         <div><b>Vân Trì Pickleball</b><small>Phòng chờ ghép trận</small></div>
         <button type="button" class="vt-wait-bell" data-vt="bell" aria-label="Thông báo">${iconSvg('bell')}</button>
         ${avatar(me || {}, 'vt-wait-own-avatar')}
+        <button type="button" class="vt-exit-button vt-wait-exit" data-vt="exit" aria-label="Thoát" title="Thoát PeakZone">Thoát</button>
       </header>
       <section class="vt-wait-hero">
-        <div class="vt-wait-hero-head"><div><div class="vt-wait-status-title"><i class="vt-status-dot ${status.ready ? 'is-on' : ''}"></i><b>${status.ready ? 'Đang chờ ghép trận' : (status.blocked ? 'Sảnh giao lưu đang mở' : 'Sẵn sàng ghép trận')}</b></div><small>${status.ready ? 'Cùng tìm đồng đội, tạo trận đấu vui vẻ!' : status.blocked ? 'Điểm danh, xé vé và gọi đồ mới đang tạm khóa.' : 'Bắt đầu xé vé khi bạn đã sẵn sàng.'}</small></div><span class="vt-wait-count">${iconSvg('users')}<b>${waiting.length}</b><small>người</small></span></div>
+        <div class="vt-wait-hero-head"><div><div class="vt-wait-status-title"><i class="vt-status-dot ${isOwnMatch || status.ready ? 'is-on' : ''}"></i><b>${isOwnMatch ? 'Đang thi đấu' : status.ready ? 'Đang chờ ghép trận' : (status.blocked ? 'Sảnh giao lưu đang mở' : 'Sẵn sàng ghép trận')}</b></div><small>${isOwnMatch ? `Bạn đang thi đấu tại ${esc(myMatch?.courtName || 'sân đã ghép')}.` : status.ready ? 'Cùng tìm đồng đội, tạo trận đấu vui vẻ!' : status.blocked ? 'Điểm danh, xé vé và gọi đồ mới đang tạm khóa.' : 'Bắt đầu xé vé khi bạn đã sẵn sàng.'}</small></div><span class="vt-wait-count">${iconSvg('users')}<b>${waiting.length}</b><small>người</small></span></div>
         <div class="vt-wait-avatar-strip">${waiting.length ? `${waitingAvatarMarkup(waiting, 5)}${waiting.length > 5 ? `<span class="vt-avatar-more">+${waiting.length - 5}</span>` : ''}` : '<span class="vt-wait-avatar-empty">Chưa có người trong hàng chờ</span>'}</div>
-        ${actionMarkup('vt-wait-action')}
+        ${actionMarkup('vt-wait-action', waitActionStatus)}
         <small class="vt-wait-action-note">${esc(status.sub)}</small>
       </section>
       <section class="vt-wait-current">
         <div class="vt-wait-section-head"><h2>${iconSvg('trophy')} Thông tin hiện tại</h2><button type="button" data-vt="toggle-wait-info" aria-expanded="false">Xem chi tiết ${iconSvg('chevron')}</button></div>
         <div class="vt-wait-info-grid">
-          <div class="vt-wait-info-card is-court"><span>${iconSvg('court')}</span><b>${esc(firstCourt)}</b><small>${firstMatch ? 'Sân thi đấu' : (courts.length ? 'Sân sẵn sàng' : 'Sân thi đấu')}</small></div>
-          <div class="vt-wait-info-card is-team"><span>${iconSvg('users')}</span><b>${teamSize} người</b><small>/ đội</small></div>
-          <div class="vt-wait-info-card is-time"><span>${iconSvg('clock')}</span><b>${esc(waitMinutes)}</b><small>Đang chờ</small></div>
+          <div class="vt-wait-info-card is-court"><span>${iconSvg('court')}</span><b>${esc(courtName)}</b><small>${esc(courtCaption)}</small></div>
+          <div class="vt-wait-info-card is-team"><span>${iconSvg('users')}</span><b>${peoplePerMatch == null ? '—' : `${peoplePerMatch} người`}</b><small>${esc(teamCaption)}</small></div>
+          <div class="vt-wait-info-card is-time"><span>${iconSvg('clock')}</span><b>${waitValue}</b><small>${esc(waitCaption)}</small></div>
         </div>
-        <div class="vt-wait-more-info" hidden><div><span>Phòng</span><b>${esc(me?.room || 'Trà đá Vân Trì')}</b></div><div><span>Tên sảnh</span><b>${esc(room.name || 'Vân Trì Pickleball')}</b></div><div><span>Trận đang diễn ra</span><b>${matches.length}</b></div><div><span>Người đang chờ</span><b>${waiting.length}</b></div></div>
+        <div class="vt-wait-more-info" hidden>
+          <div><span>Mã phòng</span><b>${esc(me?.room || room.code || 'Chưa có')}</b></div>
+          <div><span>Tên sảnh</span><b>${esc(room.name || 'Chưa có dữ liệu')}</b></div>
+          <div><span>Nội dung sân/trận</span><b>${esc(currentCourtType)}</b></div>
+          <div><span>Sân đã cấu hình</span><b>${courtNames.length}</b></div>
+          <div><span>Trận đang diễn ra</span><b>${matches.length}</b></div>
+          <div><span>Người đang chờ</span><b>${waiting.length}</b></div>
+          <div><span>Thành viên online</span><b>${onlineCount}</b></div>
+          <div><span>Slot điểm danh</span><b>${Number.isFinite(capacity) && capacity > 0 ? `${checkedInCount}/${capacity}` : 'Chưa cấu hình'}</b></div>
+          ${asArray(ownQueueRow?.time_slots || me?.timeSlots).length ? `<div><span>Khung giờ của bạn</span><b>${esc(asArray(ownQueueRow?.time_slots || me?.timeSlots).join(' · '))}</b></div>` : ''}
+          ${myMatch ? `<div><span>Sân bạn đang thi đấu</span><b>${esc(myMatch.courtName || 'Chưa phân sân')}</b></div><div><span>Đội hình trận hiện tại</span><b>${esc(matchPlayerLabel(myMatch.teamA, app))} vs ${esc(matchPlayerLabel(myMatch.teamB, app))}</b></div><div><span>Bắt đầu trận</span><b>${myMatch.startedAt ? esc(new Date(Number(myMatch.startedAt)).toLocaleString('vi-VN')) : 'Đang cập nhật'}</b></div>` : ''}
+          ${!isOwnMatch && waitStart ? `<div><span>Bắt đầu chờ theo máy chủ</span><b>${esc(new Date(waitStart).toLocaleString('vi-VN'))}</b></div>` : ''}
+        </div>
       </section>
       <section class="vt-wait-members-panel">
         <div class="vt-wait-section-head"><h2>${iconSvg('users')} Thành viên chờ (${waiting.length})</h2><button type="button" data-vt="members">Xem tất cả ${iconSvg('chevron')}</button></div>
@@ -1458,7 +1624,18 @@
     const target = event.target.closest('[data-vt]');
     if (target) {
       const key = target.dataset.vt;
-      if (key === 'main-interface' || key === 'home') { returnToMainInterface(); }
+      if (key === 'exit') {
+        if (target.disabled || window.__pzGuestExitBusy) return;
+        target.disabled = true;
+        const original = target.textContent; target.textContent = 'Đang thoát…';
+        Promise.resolve(window.pzGuestLogoutWithSummary?.()).then(result => {
+          if (result !== true && target.isConnected) { target.disabled = false; target.textContent = original || 'Thoát'; }
+        }).catch(error => {
+          console.warn('[Vân Trì exit]', error);
+          if (target.isConnected) { target.disabled = false; target.textContent = original || 'Thoát'; }
+        });
+      }
+      else if (key === 'main-interface' || key === 'home') { returnToMainInterface(); }
       else if (key === 'wait') { view='wait'; lastMarkup=''; $('pzlTab-list')?.click(); render(); }
       else if (key === 'members') renderMembersSearch();
       else if (key === 'community') window.PZOpenCommunity?.();
@@ -1584,9 +1761,27 @@
       if (window.matchMedia('(min-width:768px)').matches) document.querySelector('#pzl main')?.style.removeProperty('padding-bottom');
     }, { passive: true });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) { start(); lastMarkup = ''; render(); }
+      if (!document.hidden) { start(); lastMarkup = ''; render(); void refreshSharedMatchState(); }
     });
   }
+
+  async function refreshSharedMatchState() {
+    if (document.hidden || sharedMatchRefreshBusy || typeof window.PZRefreshSharedState !== 'function') return;
+    if (!['home','wait'].includes(view)) return;
+    const now = Date.now();
+    if (now - sharedMatchRefreshAt < 5000) return;
+    sharedMatchRefreshAt = now;
+    sharedMatchRefreshBusy = true;
+    try {
+      const result = await window.PZRefreshSharedState();
+      if (result === 'ok' && ['home','wait'].includes(view)) { lastMarkup = ''; render(); }
+    } catch (error) { console.warn('[Vân Trì shared match refresh]', error); }
+    finally { sharedMatchRefreshBusy = false; }
+  }
+  window.addEventListener('pz-shared-state-updated', () => {
+    if (!['home','wait'].includes(view)) return;
+    lastMarkup = ''; render();
+  });
 
   function startTicker() {
     if (homeTickerStarted) return;
@@ -1597,6 +1792,7 @@
       if (!listPane || listPane.hidden) return;
       // Re-render only when the serialized UI state changes; clocks update in place.
       render();
+      void refreshSharedMatchState();
       void refreshNotificationCount(false);
     }, 2200);
   }

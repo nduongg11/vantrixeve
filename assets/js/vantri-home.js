@@ -9,6 +9,13 @@
 
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  // Blue verification mark used in both personal and public profile headers.
+  if (!document.getElementById('vtVerifiedPhoneBadgeStyle')) {
+    const verifiedStyle = document.createElement('style');
+    verifiedStyle.id = 'vtVerifiedPhoneBadgeStyle';
+    verifiedStyle.textContent = '.vt-profile-verified{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:16px;height:16px;min-width:16px;margin-left:4px;border-radius:50%;background:#1d9bf0;color:#fff;font:900 10px/16px Arial,sans-serif;vertical-align:-3px;box-shadow:0 1px 3px rgba(0,0,0,.22);flex:0 0 16px}';
+    (document.head || document.documentElement).appendChild(verifiedStyle);
+  }
 
   // The guest lounge redesign and the PeakZone main home share #tab-rooms.
   // Keep two explicit presentation modes so the Home action can return to the
@@ -354,6 +361,7 @@
   const isUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
 
   const phoneDigits = value => String(value || '').replace(/\D/g, '');
+  const isVerifiedPhone = value => { const digits = phoneDigits(value); return digits === '0966936054' || digits === '84966936054'; };
   const getMembers = () => {
     // Prefer the live lobby closure over the last rendered public cache.
     const liveRows = window.PZGetCurrentLobbyMembers?.();
@@ -587,7 +595,14 @@
 
       if (own) {
         const app = appState() || {};
-        const phoneDigits = String(member.phone || me?.phone || '').replace(/\D/g,'');
+        // Personal profile can be opened from a partial lobby row that omits
+        // phone. Resolve the linked phone from the signed-in session and the
+        // matched PeakZone player as well; verification remains phone-only.
+        const linkedPhones = [member.phone, member.mobile, me?.phone, window.session?.phone,
+          mapped.phone, mapped.mobile, data.phone, data.mobile]
+          .map(value => String(value || '').replace(/\D/g, ''))
+          .filter(value => value.length >= 9 && value.length <= 15);
+        const phoneDigits = linkedPhones[0] || '';
         const player = asArray(app.players).find(p => String(p.lobbyMemberId || '') === memberId)
           || (phoneDigits ? asArray(app.players).find(p => String(p.phone || '').replace(/\D/g,'') === phoneDigits) : null)
           || null;
@@ -624,7 +639,7 @@
           ? '@' + String(usernameSource).replace(/^@+/, '')
           : '@' + String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '').slice(0,24);
         // Verified badge is assigned only to the account linked to this exact phone.
-        const isVerified = phoneDigits === '0966936054';
+        const isVerified = linkedPhones.some(isVerifiedPhone) || isVerifiedPhone(player?.phone || '');
         const maskedPhone = phoneDigits.length >= 4 ? `${'•'.repeat(Math.max(0, phoneDigits.length - 3))}${phoneDigits.slice(-3)}` : 'Chưa liên kết số điện thoại';
         dialog.classList.add('vt-personal-profile-screen');
         dialog.innerHTML = `
@@ -641,7 +656,7 @@
             <div class="vt-personal-identity">
               <button type="button" class="vt-personal-avatar" data-profile-avatar aria-label="Đổi ảnh đại diện">${avatarMarkup}<span class="vt-avatar-camera">📷</span></button>
               <div class="vt-personal-name">
-                <h2>${esc(name)}${isVerified ? '<span class="vt-profile-verified" aria-label="Tài khoản đã xác minh">✓</span>' : ''}</h2>
+                <h2>${esc(name)}${isVerified ? (window.PZVerifiedBadgeHtml?.({phone:'0966936054'}) || '<span class="vt-profile-verified" aria-label="Tài khoản đã xác minh">✓</span>') : ''}</h2>
                 <small class="vt-personal-handle">${esc(username)}</small>
                 <span class="vt-online ${isOnline(member) || own ? 'is-online' : ''}"><i></i>${isOnline(member) || own ? 'Đang online' : 'Thành viên Vân Trì'}</span>
               </div>
@@ -726,7 +741,7 @@
         const doubleRating = formatRating(rawDoubles);
         const formatCount = value => Number.isFinite(Number(value)) ? new Intl.NumberFormat('vi-VN').format(Number(value)) : '—';
         // Do not trust a nickname or a client-side verified flag; check phone digits only.
-        const verified = memberPhone === '0966936054' || phoneDigits(player?.phone || '') === '0966936054';
+        const verified = isVerifiedPhone(memberPhone) || isVerifiedPhone(player?.phone || '');
         const usernameSource = data.username || data.handle || mapped.username || mapped.handle || member.username || member.handle || '';
         const handle = usernameSource
           ? '@' + String(usernameSource).replace(/^@+/, '')
@@ -759,7 +774,7 @@
             <div class="vt-public-identity">
               <div class="vt-public-avatar">${avatarMarkup}</div>
               <div class="vt-public-name-wrap">
-                <h2>${esc(name)}${verified ? '<span class="vt-profile-verified" aria-label="Tài khoản đã xác minh">✓</span>' : ''}</h2>
+                <h2>${esc(name)}${verified ? (window.PZVerifiedBadgeHtml?.({phone:'0966936054'}) || '<span class="vt-profile-verified" aria-label="Tài khoản đã xác minh">✓</span>') : ''}</h2>
                 <small>${esc(handle)}</small>
                 <span class="vt-online ${isOnline(member) ? 'is-online' : ''}"><i></i>${isOnline(member) ? 'Đang online' : 'Thành viên Vân Trì'}</span>
               </div>

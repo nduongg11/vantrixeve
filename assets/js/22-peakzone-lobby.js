@@ -16,6 +16,7 @@
   const rtcSeen = new Map();
   const dg = v => String(v || '').replace(/\D/g, '');
   const truthy = v => v === true || v === 1 || v === '1' || String(v).toLowerCase() === 'true' || v === 't';
+  const isOwnerEntry = entry => truthy(entry?.is_owner) || ['owner','admin','court_owner'].includes(String(entry?.role || entry?.member_role || '').trim().toLowerCase());
   const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = id => document.getElementById(id);
   const G = window.PZGames;
@@ -97,12 +98,12 @@
     const kickButton = e => {
       const digits = dg(e.phone);
       const isSelf = String(e.id || '') === String(me?.id || '');
-      const canKick = !!me?.isOwnerLounge && !isSelf && !e.is_owner && digits.length >= 9 && digits.length <= 15;
+      const canKick = session?.role === 'admin' && !isSelf && !isOwnerEntry(e) && digits.length >= 9 && digits.length <= 15;
       if (!canKick) return '';
       const inMatch = String(e.queue_status || '') === 'in_match';
       return `<button type="button" data-lobby-kick="${h(e.id)}" ${inMatch ? 'disabled aria-disabled="true" title="Không thể mời ra khi đang thi đấu"' : ''} style="flex:0 0 auto;min-height:32px;padding:6px 10px;border-radius:9px;border:1px solid ${inMatch ? '#64748b' : '#fb7185'};background:${inMatch ? '#334155' : 'rgba(190,18,60,.22)'};color:${inMatch ? '#cbd5e1' : '#fecdd3'};font-size:11px;font-weight:900">${inMatch ? 'ĐANG ĐẤU' : 'MỜI RA'}</button>`;
     };
-    const row = e => `<div class="row" style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:0">${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span><span style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap">${room ? statusText(e, room) : ''}${kickButton(e)}</span></div>`;
+    const row = e => `<div class="row" style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:0">${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (isOwnerEntry(e) ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span><span style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap">${room ? statusText(e, room) : ''}${kickButton(e)}</span></div>`;
     if (view === 'all') return list.map(row).join('') || '<p>Chưa có người điểm danh.</p>';
     const groups = new Map();
     list.forEach(e => (Array.isArray(e.time_slots) ? e.time_slots : []).forEach(slot => {
@@ -527,8 +528,8 @@
     box.style.display = r && session?.role === 'admin' ? '' : 'none';
     if (!r || session?.role !== 'admin') return;
     const list = cache[String(r.code).toUpperCase()] || [];
-    const attendanceList = list.filter(e => !e.is_owner && !e.is_social_only);
-    const loungeGuests = list.filter(e => !e.is_owner);
+    const attendanceList = list.filter(e => !isOwnerEntry(e) && !e.is_social_only);
+    const loungeGuests = list.filter(e => !isOwnerEntry(e));
     const socialGuests = loungeGuests.filter(e => e.is_social_only);
     const phones = new Set(attendanceList.map(e => dg(e.phone)).filter(Boolean));
     const loungePhones = new Set(loungeGuests.map(e => dg(e.phone)).filter(Boolean));
@@ -544,9 +545,10 @@
     const ownerRows = entries => entries.map(e => {
       const inMatch = String(e.queue_status || '') === 'in_match';
       const displayName = window.PZVerifiedPhoneHtml ? window.PZVerifiedPhoneHtml(e) : h(e.name);
-      const kickAction = !e.is_owner
-        ? `<button type="button" data-owner-lounge-kick="${h(e.id)}" data-owner-lounge-kick-room="${h(r.code)}" ${inMatch ? 'disabled aria-disabled="true" title="Không thể mời ra khi đang thi đấu"' : ''} class="px-2 py-1 rounded font-bold ${inMatch ? 'bg-slate-600/40 text-slate-300' : 'bg-rose-500/20 text-rose-200'}" style="margin-left:5px">${inMatch ? 'ĐANG ĐẤU' : 'MỜI RA'}</button>`
-        : '';
+      // ownerRows only receives the non-owner roster (loungeGuests or
+      // attendanceList), so always render the action here. This avoids hiding
+      // the button when an API serializes is_owner as the string "false".
+      const kickAction = `<button type="button" data-owner-lounge-kick="${h(e.id)}" data-owner-lounge-kick-room="${h(r.code)}" ${inMatch ? 'disabled aria-disabled="true" title="Không thể mời ra khi đang thi đấu"' : ''} class="px-2 py-1 rounded font-bold ${inMatch ? 'bg-slate-600/40 text-slate-300' : 'bg-rose-500/20 text-rose-200'}" style="margin-left:5px">${inMatch ? 'ĐANG ĐẤU' : 'MỜI RA'}</button>`;
       return `<div class="flex justify-between items-center gap-2 py-1 text-slate-200"><span class="min-w-0">${displayName}${om.muted.has(e.id) ? ' <b style="color:#f87171">🔇 Đã khóa mõm</b>' : ''}</span><span class="flex items-center justify-end gap-1 flex-wrap">${statusText(e, r)}${kickAction}<button type="button" data-mute="${h(e.id)}" data-on="${om.muted.has(e.id) ? '' : '1'}" class="px-2 py-1 rounded font-bold ${om.muted.has(e.id) ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${om.muted.has(e.id) ? 'MỞ KHÓA' : 'KHÓA MÕM'}</button></span></div>`;
     }).join('');
     let ownerDirectory = ownerRows(loungeGuests);
@@ -605,7 +607,7 @@
       await refresh().catch(fail);
       return false;
     }
-    if (target.is_owner || (me?.id && String(target.id) === String(me.id))) {
+    if (isOwnerEntry(target) || (me?.id && String(target.id) === String(me.id))) {
       toast('Không thể mời tài khoản chủ sân ra khỏi sảnh.', 'error');
       return false;
     }
@@ -6366,7 +6368,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     const summaries = rooms.map(r => {
       const code = String(r.code || '').toUpperCase();
       const list = cache[code] || [];
-      const guests = list.filter(e => !e.is_owner);
+      const guests = list.filter(e => !isOwnerEntry(e));
       const checkedIn = guests.filter(e => !e.is_social_only);
       const socialGuests = guests.filter(e => e.is_social_only);
       const online = guests.filter(e => e.online === true || e.online === 1 || e.online === 'true' || e.online === 't');

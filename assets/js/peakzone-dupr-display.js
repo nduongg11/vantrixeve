@@ -57,7 +57,10 @@
   }
 
   const VERIFIED_PHONE = '0966936054';
-  const digitsOnly = value => String(value ?? '').replace(/\D/g, '');
+  const digitsOnly = value => {
+    const digits = String(value ?? '').replace(/\D/g, '');
+    return digits.startsWith('84') && digits.length === 11 ? '0' + digits.slice(2) : digits;
+  };
 
   // The verified mark belongs only to the account linked to this exact phone.
   // Never infer verification from a display name or nickname.
@@ -68,14 +71,17 @@
     return digitsOnly(phone) === VERIFIED_PHONE;
   }
 
+  function verifiedBadgeHtml(value) {
+    return isPeakZoneVerifiedPhone(value)
+      ? '<span class="pz-verified-user" role="img" aria-label="Tài khoản đã xác minh" title="Tài khoản đã xác minh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 8.2l3 3.1 6.2-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+      : '';
+  }
+
   function verifiedNameHtml(value) {
     const rawName = value && typeof value === 'object'
       ? (value.name || value.display_name || value.displayName || value.full_name || 'Thành viên')
       : (value || 'Thành viên');
-    const badge = isPeakZoneVerifiedPhone(value)
-      ? '<span class="pz-verified-user" role="img" aria-label="Tài khoản đã xác minh" title="Tài khoản đã xác minh"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M10 0.8l2.15 1.1 2.4-.1 1.2 2.1 2.1 1.2-.1 2.4 1.1 2.15-1.1 2.15.1 2.4-2.1 1.2-1.2 2.1-2.4-.1L10 18.8l-2.15-1.1-2.4.1-1.2-2.1-2.1-1.2.1-2.4L1.15 10l1.1-2.15-.1-2.4 2.1-1.2 1.2-2.1 2.4.1L10 .8z"/><path d="M5.7 10.2l2.8 2.7 5.9-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
-      : '';
-    return `${esc(rawName)}${badge}`;
+    return `${esc(rawName)}${verifiedBadgeHtml(value)}`;
   }
 
   function playerNameHtml(player, matchOrMode = 'both') {
@@ -101,19 +107,20 @@
       .pz-dupr-badge--singles{color:#fde68a;background:#92400e30;border-color:#fbbf2466}
       .pz-dupr-badge--doubles{color:#a5f3fc;background:#155e7530;border-color:#22d3ee66}
       .pz-dupr-team-separator{display:inline-block;padding:0 5px;color:#94a3b8;font-weight:500}
-      .pz-verified-user{display:inline-flex;width:15px;height:15px;vertical-align:-2px;margin-left:3px;align-items:center;justify-content:center;color:#1d9bf0;flex:0 0 auto}
-      .pz-verified-user svg{display:block;width:100%;height:100%}
+      .pz-verified-user{display:inline-flex;box-sizing:border-box;width:16px;height:16px;min-width:16px;vertical-align:-3px;margin-left:4px;align-items:center;justify-content:center;border-radius:50%;background:#1d9bf0;color:#fff;flex:0 0 16px;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+      .pz-verified-user svg{display:block;width:10px;height:10px;overflow:visible}
       .pz-dupr-option{color:inherit}
       @media(max-width:520px){.pz-dupr-badge{font-size:8px;padding:1px 5px}.pz-dupr-player-name{gap:4px}}
     `;
     root.document.head.appendChild(style);
   }
 
-  const api = Object.freeze({ normalizeMode, matchMode, rating, ratingText, ratingBadgeHtml, isPeakZoneVerifiedPhone, verifiedNameHtml, playerNameHtml, teamNameHtml, installStyles });
+  const api = Object.freeze({ normalizeMode, matchMode, rating, ratingText, ratingBadgeHtml, isPeakZoneVerifiedPhone, verifiedBadgeHtml, verifiedNameHtml, playerNameHtml, teamNameHtml, installStyles });
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.PZDuprDisplay = api;
   root.PZDuprPlayerNameHtml = playerNameHtml;
   root.PZVerifiedPhoneHtml = verifiedNameHtml;
+  root.PZVerifiedBadgeHtml = verifiedBadgeHtml;
   root.PZDuprTeamNameHtml = teamNameHtml;
   installStyles();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -870,7 +870,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
 <link rel="stylesheet" href="/assets/css/vantri-skin.css?v=20261227-10&redesign=20261227-shell-02">
 <link rel="stylesheet" href="/assets/css/vantri-mobile.css?v=20261228-social-follow-align-01">
 <script defer src="/assets/js/vantri-call.js?v=20261227-10"></script>
-<script defer src="/assets/js/vantri-home.js?v=20261228-phone-verified-profile-fix-03"></script>
+<script defer src="/assets/js/vantri-home.js?v=20261228-verified-circle-global-04"></script>
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
 <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
@@ -2352,6 +2352,21 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             if (window.PZDuprDisplay?.teamNameHtml) return window.PZDuprDisplay.teamNameHtml(ids, state.players || [], matchOrMode);
             return (ids || []).map(id => esc(getPlayer(id)?.name || '?')).join(' &amp; ');
         }
+        function pzVerifiedNameHtml(player) {
+            if (window.PZVerifiedPhoneHtml) return window.PZVerifiedPhoneHtml(player);
+            return esc(player?.name || 'VĐV');
+        }
+        function pzVerifiedRankNameHtml(row) {
+            const key = row?.k;
+            const player = (state.players || []).find(p => playerKey(p) === key);
+            if (player) return pzVerifiedNameHtml(player);
+            let phone = '';
+            try {
+                const store = typeof loadGlobalAthletesStore === 'function' ? loadGlobalAthletesStore() : {};
+                phone = store?.[key]?.phone || '';
+            } catch (_) {}
+            return pzVerifiedNameHtml({ name: row?.n || 'VĐV', phone });
+        }
         function duprOptionLabel(player, mode) {
             const rating = window.PZDuprDisplay?.ratingText?.(player, mode);
             return `${player?.name || 'VĐV'} · ${rating || (mode === 'singles' ? 'ĐƠN —' : 'ĐÔI —')}`;
@@ -3439,7 +3454,9 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             document.getElementById('headerVenueName').textContent = state.settings.venueName;
             document.getElementById('headerCourtCode').textContent = state.settings.courtCode;
             document.getElementById('roleBadge').textContent = spec ? '👀 Khán giả (Công khai)' : (guest ? '🏓 Khách xé vé' : '👑 Chủ sân');
-            document.getElementById('headerUserInfo').textContent = spec ? 'Chỉ xem Bảng xếp hạng' : (guest ? (String(session.name || '').trim() || session.phone || 'Khách') : (session.email || state.settings.adminEmail));
+            const headerUser = spec ? 'Chỉ xem Bảng xếp hạng' : (guest ? (String(session.name || '').trim() || session.phone || 'Khách') : (session.email || state.settings.adminEmail));
+            const headerUserPhone = session.phone || session.mobile || session.user?.phone || session.profile?.phone || '';
+            document.getElementById('headerUserInfo').innerHTML = spec ? esc(headerUser) : pzVerifiedNameHtml({ name: headerUser, phone: headerUserPhone });
             document.getElementById('btnHeaderCreateRoom').classList.toggle('hidden', ro);
             document.getElementById('navBizGroup')?.classList.toggle('hidden', ro);
             document.getElementById('navSystemGroup')?.classList.toggle('hidden', ro);
@@ -3626,7 +3643,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             document.getElementById('rdPendingCount').textContent = pending.length;
             document.getElementById('rdPendingList').innerHTML = pending.map(p => `
                 <div class="p-3 rounded-xl bg-[#142238] border border-amber-500/30 flex justify-between items-center">
-                    <div><p class="font-semibold text-sm text-white">${esc(p.name)}</p><p class="text-[11px] text-amber-300">${esc(p.level)}</p></div>
+                    <div><p class="font-semibold text-sm text-white">${pzVerifiedNameHtml(p)}</p><p class="text-[11px] text-amber-300">${esc(p.level)}</p></div>
                     ${isGuest() ? '<span class="text-[10px] text-amber-300">Chờ duyệt</span>' : `<div class="flex gap-1"><button onclick="approvePlayer('${p.id}')" class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold">✓</button><button onclick="rejectPlayer('${p.id}')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-xs font-bold">✕</button></div>`}
                 </div>`).join('');
 
@@ -4526,18 +4543,18 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             const players = (guest && session.roomId ? state.players.filter(p => p.roomId === session.roomId) : state.players).filter(p => p.approved !== false);
             const king = [...players].sort((a, b) => b.won - a.won || a.lost - b.lost)[0];
             const spon = [...players].sort((a, b) => b.lost - a.lost || a.won - b.won)[0];
-            document.getElementById('kingName').textContent = king && king.won > 0 ? king.name : 'Chưa có';
+            document.getElementById('kingName').innerHTML = king && king.won > 0 ? pzVerifiedNameHtml(king) : 'Chưa có';
             document.getElementById('kingStats').textContent = king && king.won > 0 ? `Húp ${king.won} chai` : '';
-            document.getElementById('sponsorName').textContent = spon && spon.lost > 0 ? spon.name : 'Chưa có';
+            document.getElementById('sponsorName').innerHTML = spon && spon.lost > 0 ? pzVerifiedNameHtml(spon) : 'Chưa có';
             document.getElementById('sponsorStats').textContent = spon && spon.lost > 0 ? `Nộp ${spon.lost} chai` : '';
 
             const titles = [
-                ['💸', 'Vua Nộp', spon && spon.lost > 0 ? spon.name : 'Chưa có'],
-                ['👑', 'Vua Húp', king && king.won > 0 ? king.name : 'Chưa có'],
-                ['🔥', 'Chiến Thần Kitchen', players.find(p => p.won > 0 && p.lost === 0 && (p.playedCount || 0) >= 3)?.name || 'Chưa có'],
-                ['💪', 'Đôi Tay Không Mỏi', [...players].sort((a, b) => (b.playedCount || 0) - (a.playedCount || 0))[0]?.name || 'Chưa có']
+                ['💸', 'Vua Nộp', spon && spon.lost > 0 ? pzVerifiedNameHtml(spon) : 'Chưa có'],
+                ['👑', 'Vua Húp', king && king.won > 0 ? pzVerifiedNameHtml(king) : 'Chưa có'],
+                ['🔥', 'Chiến Thần Kitchen', (() => { const p = players.find(p => p.won > 0 && p.lost === 0 && (p.playedCount || 0) >= 3); return p ? pzVerifiedNameHtml(p) : 'Chưa có'; })()],
+                ['💪', 'Đôi Tay Không Mỏi', (() => { const p = [...players].sort((a, b) => (b.playedCount || 0) - (a.playedCount || 0))[0]; return p ? pzVerifiedNameHtml(p) : 'Chưa có'; })()]
             ];
-            document.getElementById('funTitlesGrid').innerHTML = titles.map(([ic, t, n]) => `<div class="p-3 rounded-xl bg-[#142238] border border-[#40516a]"><p class="text-[10px] text-[#2dd4bf] font-bold">${ic} ${t}</p><p class="font-bold text-white text-sm mt-0.5">${esc(n)}</p></div>`).join('');
+            document.getElementById('funTitlesGrid').innerHTML = titles.map(([ic, t, n]) => `<div class="p-3 rounded-xl bg-[#142238] border border-[#40516a]"><p class="text-[10px] text-[#2dd4bf] font-bold">${ic} ${t}</p><p class="font-bold text-white text-sm mt-0.5">${n}</p></div>`).join('');
 
             const prods = state.waterProducts;
             const prodOpts = prods.map(w => `<option value="${esc(w.id)}" ${w.id === lastRedeemProd ? 'selected' : ''} ${stockOf(w) < 1 ? 'disabled' : ''}>${esc(w.name)} (${stockOf(w)})</option>`).join('');
@@ -4551,7 +4568,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                     act += '</div>';
                 }
                 const debt = b.debtQty > 0 ? `<span class="text-amber-300 font-bold">${b.debtQty} chai • ${fmtMoney(b.waterDue)}</span>` : (p.lost > 0 ? '<span class="text-emerald-400 text-xs">Đã thu đủ</span>' : '<span class="text-slate-500">—</span>');
-                return `<tr><td class="py-2 px-3 font-semibold text-white">${esc(p.name)}</td><td class="py-2 px-3 text-xs">${esc(getRoom(p.roomId)?.code || '-')}</td><td class="py-2 px-3 text-center text-[#2dd4bf] font-bold">+${p.won}</td><td class="py-2 px-3 text-center text-[#22d3ee] font-bold">-${p.lost}</td><td class="py-2 px-3 text-center">${p.redeemed}/${p.won}${owe > 0 ? ` <span class="text-amber-300 text-[11px]">(còn ${owe})</span>` : ''}</td><td class="py-2 px-3 text-right font-mono">${debt}</td><td class="py-2 px-3 text-right">${act}</td></tr>`;
+                return `<tr><td class="py-2 px-3 font-semibold text-white">${pzVerifiedNameHtml(p)}</td><td class="py-2 px-3 text-xs">${esc(getRoom(p.roomId)?.code || '-')}</td><td class="py-2 px-3 text-center text-[#2dd4bf] font-bold">+${p.won}</td><td class="py-2 px-3 text-center text-[#22d3ee] font-bold">-${p.lost}</td><td class="py-2 px-3 text-center">${p.redeemed}/${p.won}${owe > 0 ? ` <span class="text-amber-300 text-[11px]">(còn ${owe})</span>` : ''}</td><td class="py-2 px-3 text-right font-mono">${debt}</td><td class="py-2 px-3 text-right">${act}</td></tr>`;
             }).join('');
         }
         let lastRedeemProd = null;
@@ -4660,7 +4677,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                     else if (p.lostPaid > 0) acts += btn('bg-slate-700/60 text-slate-300', 'undoWaterPayment', 'Hoàn nước');
                     if (b.due > 0) acts += btn('bg-[#2dd4bf]/20 text-[#2dd4bf]', 'payAll', 'Thu hết');
                     const orderDetail = orderRows.filter(o => String(o.pid || '') === String(p.id)).map(o => `${esc(o.name)} × ${Math.max(1, num(o.qty))}: ${fmtMoney(o.amount)}${o.paid ? ' ✓' : ' • chưa thu'}`).join('<br>');
-                    return `<tr><td class="py-2 px-3 text-white font-semibold">${esc(p.name)}<div class="text-[10px] text-slate-500 font-normal">${esc(p.phone || '')}</div></td><td class="py-2 px-3 text-xs">${esc(getRoom(p.roomId)?.code || '-')}</td><td class="py-2 px-3 font-mono ${b.due > 0 ? 'text-[#2dd4bf]' : 'text-slate-500'}">${fmtMoney(b.due)}</td><td class="py-2 px-3 text-[11px] text-slate-400 leading-snug">Vé ${fmtMoney(b.ticket)} ${p.ticketPaid ? '✓' : '• chưa thu'}<br>Nước: thua ${p.lost}, đã thu ${p.lostPaid}${b.debtQty ? `, <span class="text-amber-300">nợ ${b.debtQty} = ${fmtMoney(b.waterDue)}</span>` : ''}${orderDetail ? `<br><b class="text-cyan-300">Gọi đồ:</b><br>${orderDetail}` : ''}</td><td class="py-2 px-3 text-center text-xs">${statusBadge(b)}</td><td class="py-2 px-3 text-right space-x-1 whitespace-nowrap">${acts}</td></tr>`;
+                    return `<tr><td class="py-2 px-3 text-white font-semibold">${pzVerifiedNameHtml(p)}<div class="text-[10px] text-slate-500 font-normal">${esc(p.phone || '')}</div></td><td class="py-2 px-3 text-xs">${esc(getRoom(p.roomId)?.code || '-')}</td><td class="py-2 px-3 font-mono ${b.due > 0 ? 'text-[#2dd4bf]' : 'text-slate-500'}">${fmtMoney(b.due)}</td><td class="py-2 px-3 text-[11px] text-slate-400 leading-snug">Vé ${fmtMoney(b.ticket)} ${p.ticketPaid ? '✓' : '• chưa thu'}<br>Nước: thua ${p.lost}, đã thu ${p.lostPaid}${b.debtQty ? `, <span class="text-amber-300">nợ ${b.debtQty} = ${fmtMoney(b.waterDue)}</span>` : ''}${orderDetail ? `<br><b class="text-cyan-300">Gọi đồ:</b><br>${orderDetail}` : ''}</td><td class="py-2 px-3 text-center text-xs">${statusBadge(b)}</td><td class="py-2 px-3 text-right space-x-1 whitespace-nowrap">${acts}</td></tr>`;
                 }).join('') || '<tr><td colspan="6" class="py-4 px-3 text-xs text-slate-500 text-center">Chưa có khách.</td></tr>';
             const orderHost = document.getElementById('pzCheckoutOrders');
             if (orderHost) {
@@ -4689,7 +4706,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                 const b = billOf(p);
                 const pay = b.due > 0 ? `<button onclick="openQrModal('${esc(p.id)}')" class="pz-btn-lime px-3 py-1.5 rounded-lg text-xs">Thanh toán QR</button>` : '<span class="text-emerald-400 text-xs font-bold">✅ Đã thu đủ</span>';
                 const onlineStatus = b.onlinePaid > 0 ? `<p class="text-[10px] text-amber-300">${b.due > 0 ? 'Chuyển khoản một phần' : 'Đã chuyển khoản'} • SePay đã nhận ${fmtMoney(b.onlinePaid)}</p>` : '';
-                return `<div class="p-4 rounded-xl bg-[#142238] border border-[#40516a] flex justify-between items-center gap-3"><div><p class="font-bold text-white">${esc(p.name)}</p><p class="text-xs text-[#2dd4bf] font-mono">Còn phải nộp: ${fmtMoney(b.due)}</p><p class="text-[11px] text-slate-400">Vé ${fmtMoney(b.ticket)}${p.ticketPaid ? ' ✓' : ''} • Thua ${p.lost} chai${b.debtQty ? ` (nợ ${b.debtQty})` : ''} • Thắng ${p.won} chai${owedBottles(p) ? ` (còn ${owedBottles(p)} chưa nhận)` : ''}</p>${onlineStatus}</div>${pay}</div>`;
+                return `<div class="p-4 rounded-xl bg-[#142238] border border-[#40516a] flex justify-between items-center gap-3"><div><p class="font-bold text-white">${pzVerifiedNameHtml(p)}</p><p class="text-xs text-[#2dd4bf] font-mono">Còn phải nộp: ${fmtMoney(b.due)}</p><p class="text-[11px] text-slate-400">Vé ${fmtMoney(b.ticket)}${p.ticketPaid ? ' ✓' : ''} • Thua ${p.lost} chai${b.debtQty ? ` (nợ ${b.debtQty})` : ''} • Thắng ${p.won} chai${owedBottles(p) ? ` (còn ${owedBottles(p)} chưa nhận)` : ''}</p>${onlineStatus}</div>${pay}</div>`;
             }).join('');
             const bookingCards = (state.bookings || []).filter(b => guestPhone && digitsOf(b.customerPhone) === guestPhone && b.status !== 'cancelled').map(b => {
                 const due = Math.max(0, num(b.netAmount) - num(b.paidAmount));
@@ -4991,7 +5008,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
         function openTvModal() { renderTvModal(); document.getElementById('tvModal').classList.remove('hidden'); }
         function renderTvModal() {
             document.getElementById('tvMatches').innerHTML = state.matches.map(m => `<div class="pz-card p-4"><p class="font-bold text-[#2dd4bf]">${esc(m.courtName)}</p><p class="text-white font-bold mt-2">${duprTeamNameHtml(m.teamA, m)} <span class="text-slate-500 font-normal">VS</span> ${duprTeamNameHtml(m.teamB, m)}</p></div>`).join('') || '<p class="text-slate-400">Chưa có trận.</p>';
-            document.getElementById('tvLeaderboard').innerHTML = [...state.players].filter(p => p.approved !== false).sort((a, b) => b.won - a.won).slice(0, 5).map((p, i) => `<div class="flex justify-between p-2 rounded bg-[#142238]"><span>#${i + 1} ${esc(p.name)}</span><b class="text-[#2dd4bf]">+${p.won}c</b></div>`).join('');
+            document.getElementById('tvLeaderboard').innerHTML = [...state.players].filter(p => p.approved !== false).sort((a, b) => b.won - a.won).slice(0, 5).map((p, i) => `<div class="flex justify-between p-2 rounded bg-[#142238]"><span>#${i + 1} ${pzVerifiedNameHtml(p)}</span><b class="text-[#2dd4bf]">+${p.won}c</b></div>`).join('');
         }
 
         function openCheckinModal(pid) {
@@ -5067,7 +5084,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             document.getElementById('ciPreviewVenue').textContent = venue;
             document.getElementById('ciPreviewVenueFooter').textContent = venue;
             document.getElementById('ciPreviewDate').textContent = `SÂN · ${new Date().toLocaleDateString('vi-VN')}`;
-            document.getElementById('ciPreviewName').textContent = p.name;
+            document.getElementById('ciPreviewName').innerHTML = pzVerifiedNameHtml(p);
             document.getElementById('ciPreviewMeta').textContent = `DUPR ${Number(dupr || 0).toFixed(1)} · Phòng ${r ? r.code : '—'}`;
             document.getElementById('ciPreviewTitle').textContent = `✦ ${t}`;
             document.getElementById('ciPreviewMatches').textContent = p.playedCount || 0;
@@ -6103,7 +6120,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                     const top3 = sorted.slice(0, 3);
                     pod.innerHTML = top3.map((x, i) => {
                         const cls = i === 0 ? 'lb-podium-1' : i === 1 ? 'lb-podium-2' : 'lb-podium-3';
-                        return `<button type="button" onclick="lbFocusAthlete('${esc(x.k)}')" class="pz-card ${cls} p-4 text-left space-y-1.5 hover:scale-[1.01] transition"><div class="flex items-center justify-between">${lbRankBadge(x._rank)}<span class="text-[10px] font-mono text-slate-400">${x.gm} trận</span></div><p class="font-display font-extrabold text-base text-white truncate">${esc(x.n)}</p><p class="text-xs text-slate-300">Thắng <b class="text-[#2dd4bf]">${x.gw}</b> • Tỷ lệ <b class="text-[#22d3ee]">${Math.round(x.wr * 100)}%</b></p></button>`;
+                        return `<button type="button" onclick="lbFocusAthlete('${esc(x.k)}')" class="pz-card ${cls} p-4 text-left space-y-1.5 hover:scale-[1.01] transition"><div class="flex items-center justify-between">${lbRankBadge(x._rank)}<span class="text-[10px] font-mono text-slate-400">${x.gm} trận</span></div><p class="font-display font-extrabold text-base text-white truncate">${pzVerifiedRankNameHtml(x)}</p><p class="text-xs text-slate-300">Thắng <b class="text-[#2dd4bf]">${x.gw}</b> • Tỷ lệ <b class="text-[#22d3ee]">${Math.round(x.wr * 100)}%</b></p></button>`;
                     }).join('');
                 }
                 const tbody = document.getElementById('rankBody');
@@ -6115,7 +6132,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                 } else {
                     tbody.innerHTML = sorted.map(x => `<tr onclick="lbFocusAthlete('${esc(x.k)}')" class="cursor-pointer hover:bg-[#263449]/70 transition ${x._qual ? '' : 'opacity-60'}">
                         <td class="py-2.5 px-3">${lbRankBadge(x._rank)}</td>
-                        <td class="py-2.5 px-3"><div class="font-semibold text-white">${esc(x.n)}</div>${x.group ? `<span class="text-[10px] text-slate-500">${esc(x.group)}</span>` : ''}${!x._qual ? ` <span class="text-[10px] text-amber-300">(chưa đủ ${lbState.minMatches} trận)</span>` : ''}</td>
+                        <td class="py-2.5 px-3"><div class="font-semibold text-white">${pzVerifiedRankNameHtml(x)}</div>${x.group ? `<span class="text-[10px] text-slate-500">${esc(x.group)}</span>` : ''}${!x._qual ? ` <span class="text-[10px] text-amber-300">(chưa đủ ${lbState.minMatches} trận)</span>` : ''}</td>
                         <td class="py-2.5 px-3 text-center font-mono text-slate-200">${x.gm}</td>
                         <td class="py-2.5 px-3 text-center font-mono font-bold text-[#2dd4bf]">${x.gw}</td>
                         <td class="py-2.5 px-3 text-center font-mono text-slate-400">${x.gl}</td>
@@ -6124,7 +6141,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                         <td class="py-2.5 px-3 text-center font-mono ${x.hasScore ? (x.diff > 0 ? 'text-emerald-400' : x.diff < 0 ? 'text-rose-400' : 'text-slate-300') : 'text-slate-600'}">${x.hasScore ? (x.diff > 0 ? '+' + x.diff : x.diff) : '—'}</td>
                         <td class="py-2.5 px-3 text-center">${lbFormDots(x.recent)}</td>
                     </tr>`).join('');
-                    mList.innerHTML = sorted.map(x => `<div onclick="lbFocusAthlete('${esc(x.k)}')" class="p-3 rounded-xl bg-[#142238] border border-[#40516a] space-y-2 ${x._qual ? '' : 'opacity-65'}"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0">${lbRankBadge(x._rank)}<span class="font-bold text-white text-sm truncate">${esc(x.n)}</span></div>${lbFormDots(x.recent)}</div><div class="grid grid-cols-4 gap-1 text-center text-[11px] pt-1 border-t border-[#40516a]/70"><div><p class="text-[9px] text-slate-500">Trận</p><b class="text-white">${x.gm}</b></div><div><p class="text-[9px] text-slate-500">Thắng</p><b class="text-[#2dd4bf]">${x.gw}</b></div><div><p class="text-[9px] text-slate-500">Tỷ lệ</p><b class="text-[#22d3ee]">${Math.round(x.wr * 100)}%</b></div><div><p class="text-[9px] text-slate-500">Chuỗi</p><b class="text-orange-300">${x.maxStreak || '—'}</b></div></div></div>`).join('');
+                    mList.innerHTML = sorted.map(x => `<div onclick="lbFocusAthlete('${esc(x.k)}')" class="p-3 rounded-xl bg-[#142238] border border-[#40516a] space-y-2 ${x._qual ? '' : 'opacity-65'}"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0">${lbRankBadge(x._rank)}<span class="font-bold text-white text-sm truncate">${pzVerifiedRankNameHtml(x)}</span></div>${lbFormDots(x.recent)}</div><div class="grid grid-cols-4 gap-1 text-center text-[11px] pt-1 border-t border-[#40516a]/70"><div><p class="text-[9px] text-slate-500">Trận</p><b class="text-white">${x.gm}</b></div><div><p class="text-[9px] text-slate-500">Thắng</p><b class="text-[#2dd4bf]">${x.gw}</b></div><div><p class="text-[9px] text-slate-500">Tỷ lệ</p><b class="text-[#22d3ee]">${Math.round(x.wr * 100)}%</b></div><div><p class="text-[9px] text-slate-500">Chuỗi</p><b class="text-orange-300">${x.maxStreak || '—'}</b></div></div></div>`).join('');
                 }
                 lbRenderBarChart('lbChartPerfTop', sorted.slice(0, 6).map(x => ({ label: x.n, val: x.gw })), '#2dd4bf', 'thắng');
                 lbRenderBarChart('lbChartPerfDaily', computed.dailySeries.map(d => ({ label: d.day.slice(5).split('-').reverse().join('/'), val: d.matches })), '#22d3ee', 'trận');
@@ -6138,7 +6155,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                 if (pod) {
                     pod.innerHTML = sorted.slice(0, 3).map((x, i) => {
                         const cls = i === 0 ? 'lb-podium-1' : i === 1 ? 'lb-podium-2' : 'lb-podium-3';
-                        return `<button type="button" onclick="lbFocusAthlete('${esc(x.k)}')" class="pz-card ${cls} p-4 text-left space-y-1.5"><div class="flex items-center justify-between">${lbRankBadge(x._rank)}<span class="text-[10px] text-slate-400">Ròng ${lbNetHtml(x.net)}</span></div><p class="font-display font-extrabold text-base text-white truncate">${esc(x.n)}</p><p class="text-xs text-slate-300">Húp <b class="text-[#2dd4bf]">${x.hupQty}</b> • Nộp <b class="text-[#22d3ee]">${x.nopQty}</b></p></button>`;
+                        return `<button type="button" onclick="lbFocusAthlete('${esc(x.k)}')" class="pz-card ${cls} p-4 text-left space-y-1.5"><div class="flex items-center justify-between">${lbRankBadge(x._rank)}<span class="text-[10px] text-slate-400">Ròng ${lbNetHtml(x.net)}</span></div><p class="font-display font-extrabold text-base text-white truncate">${pzVerifiedRankNameHtml(x)}</p><p class="text-xs text-slate-300">Húp <b class="text-[#2dd4bf]">${x.hupQty}</b> • Nộp <b class="text-[#22d3ee]">${x.nopQty}</b></p></button>`;
                     }).join('');
                 }
                 const tbody = document.getElementById('lbNhBody');
@@ -6150,14 +6167,14 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                 } else {
                     tbody.innerHTML = sorted.map(x => `<tr onclick="lbFocusAthlete('${esc(x.k)}')" class="cursor-pointer hover:bg-[#263449]/70 transition">
                         <td class="py-2.5 px-3">${lbRankBadge(x._rank)}</td>
-                        <td class="py-2.5 px-3"><div class="font-semibold text-white">${esc(x.n)}</div><div class="flex flex-wrap gap-1 mt-0.5">${x.titles.slice(0, 2).map(t => `<span class="px-1.5 py-0.5 rounded bg-[#2dd4bf]/10 text-[#2dd4bf] text-[10px]">${esc(t)}</span>`).join('')}</div></td>
+                        <td class="py-2.5 px-3"><div class="font-semibold text-white">${pzVerifiedRankNameHtml(x)}</div><div class="flex flex-wrap gap-1 mt-0.5">${x.titles.slice(0, 2).map(t => `<span class="px-1.5 py-0.5 rounded bg-[#2dd4bf]/10 text-[#2dd4bf] text-[10px]">${esc(t)}</span>`).join('')}</div></td>
                         <td class="py-2.5 px-3 text-center font-mono text-slate-300">${x.nopTurns} lượt</td>
                         <td class="py-2.5 px-3 text-center font-mono text-slate-300">${x.hupTurns} lượt</td>
                         <td class="py-2.5 px-3 text-center font-mono font-bold text-[#22d3ee]">${x.nopQty}</td>
                         <td class="py-2.5 px-3 text-center font-mono font-bold text-[#2dd4bf]">${x.hupQty}</td>
                         <td class="py-2.5 px-3 text-center">${lbNetHtml(x.net)}</td>
                     </tr>`).join('');
-                    mList.innerHTML = sorted.map(x => `<div onclick="lbFocusAthlete('${esc(x.k)}')" class="p-3 rounded-xl bg-[#142238] border border-[#40516a] space-y-2"><div class="flex items-center justify-between"><div class="flex items-center gap-2 min-w-0">${lbRankBadge(x._rank)}<span class="font-bold text-white text-sm truncate">${esc(x.n)}</span></div><span class="text-xs">Ròng ${lbNetHtml(x.net)}</span></div><div class="grid grid-cols-4 gap-1 text-center text-[11px] pt-1 border-t border-[#40516a]/70"><div><p class="text-[9px] text-slate-500">Lượt Nộp</p><b class="text-slate-200">${x.nopTurns}</b></div><div><p class="text-[9px] text-slate-500">Lượt Húp</p><b class="text-slate-200">${x.hupTurns}</b></div><div><p class="text-[9px] text-slate-500">chai Nộp</p><b class="text-[#22d3ee]">${x.nopQty}</b></div><div><p class="text-[9px] text-slate-500">chai Húp</p><b class="text-[#2dd4bf]">${x.hupQty}</b></div></div></div>`).join('');
+                    mList.innerHTML = sorted.map(x => `<div onclick="lbFocusAthlete('${esc(x.k)}')" class="p-3 rounded-xl bg-[#142238] border border-[#40516a] space-y-2"><div class="flex items-center justify-between"><div class="flex items-center gap-2 min-w-0">${lbRankBadge(x._rank)}<span class="font-bold text-white text-sm truncate">${pzVerifiedRankNameHtml(x)}</span></div><span class="text-xs">Ròng ${lbNetHtml(x.net)}</span></div><div class="grid grid-cols-4 gap-1 text-center text-[11px] pt-1 border-t border-[#40516a]/70"><div><p class="text-[9px] text-slate-500">Lượt Nộp</p><b class="text-slate-200">${x.nopTurns}</b></div><div><p class="text-[9px] text-slate-500">Lượt Húp</p><b class="text-slate-200">${x.hupTurns}</b></div><div><p class="text-[9px] text-slate-500">chai Nộp</p><b class="text-[#22d3ee]">${x.nopQty}</b></div><div><p class="text-[9px] text-slate-500">chai Húp</p><b class="text-[#2dd4bf]">${x.hupQty}</b></div></div></div>`).join('');
                 }
                 lbRenderDualChart('lbChartNhCompare', sorted.slice(0, 6).map(x => ({ label: x.n, hup: x.hupQty, nop: x.nopQty })));
                 lbRenderBarChart('lbChartNhDaily', computed.dailySeries.map(d => ({ label: d.day.slice(5).split('-').reverse().join('/'), val: Math.round(d.nhQty) })), '#2dd4bf', 'chai');
@@ -6583,7 +6600,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             const allCourts = [...new Set([...courtsOfRoom(r), ...state.courts.map(c => c.name)])].filter(c => c !== m.courtName);
             const busyCourts = new Set(state.matches.map(x => x.courtName));
             document.getElementById('tcMatchId').value = m.id;
-            document.getElementById('tcInfo').textContent = `Trận hiện tại ở ${m.courtName} (${m.teamA.map(id => getPlayer(id)?.name || '?').join(' & ')} VS ${m.teamB.map(id => getPlayer(id)?.name || '?').join(' & ')})`;
+            document.getElementById('tcInfo').innerHTML = `Trận hiện tại ở ${esc(m.courtName)} (${duprTeamNameHtml(m.teamA, m)} VS ${duprTeamNameHtml(m.teamB, m)})`;
             document.getElementById('tcTargetCourt').innerHTML = allCourts.map(c => `<option value="${esc(c)}">${esc(c)}${busyCourts.has(c) ? ' (đang có trận)' : ' (trống)'}</option>`).join('');
             document.getElementById('transferCourtModal').classList.remove('hidden');
         }
@@ -6671,14 +6688,14 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                     const longW = waitMin >= cfg.longWaitMin;
                     const gd = p.gender === 'M' ? 'Nam' : p.gender === 'F' ? 'Nữ' : '';
                     return `<div class="p-2.5 rounded-xl bg-[#142238] border ${longW ? 'border-amber-400/50' : 'border-[#40516a]'} flex items-center justify-between text-xs">
-                        <div class="min-w-0"><span class="font-mono font-bold text-[#2dd4bf] mr-1">#${i + 1}</span><span class="font-semibold text-white truncate">${esc(p.name)}</span><div class="text-[10px] text-slate-400">DUPR ${effectiveDupr(p).toFixed(1)}${gd ? ' • ' + gd : ''} • ${p.playedCount || 0} trận</div></div>
+                        <div class="min-w-0"><span class="font-mono font-bold text-[#2dd4bf] mr-1">#${i + 1}</span><span class="font-semibold text-white truncate">${pzVerifiedNameHtml(p)}</span><div class="text-[10px] text-slate-400">DUPR ${effectiveDupr(p).toFixed(1)}${gd ? ' • ' + gd : ''} • ${p.playedCount || 0} trận</div></div>
                         <span class="text-[10px] font-mono ${longW ? 'text-amber-300 font-bold' : 'text-slate-500'}">${waitMin > 0 ? `Chờ ${waitMin}p` : 'Sẵn sàng'}</span>
                     </div>`;
                 }).join('') : `<p class="text-xs text-slate-500 col-span-2">Tất cả VĐV đã duyệt đang ở trên sân.</p>`;
             }
             const alerts = [];
             const longWaiters = queue.filter(p => p.lastFinishedAt && Math.floor((Date.now() - p.lastFinishedAt) / 60000) >= cfg.longWaitMin);
-            if (longWaiters.length) alerts.push(`⏰ ${longWaiters.length} VĐV chờ quá ${cfg.longWaitMin} phút: <b>${longWaiters.map(p => esc(p.name)).join(', ')}</b>`);
+            if (longWaiters.length) alerts.push(`⏰ ${longWaiters.length} VĐV chờ quá ${cfg.longWaitMin} phút: <b>${longWaiters.map(p => pzVerifiedNameHtml(p)).join(', ')}</b>`);
             if (free.length && queue.length >= 4) alerts.push(`🟢 Đang có <b>${free.length}</b> sân trống (${free.join(', ')}) và ${queue.length} VĐV chờ — có thể xếp trận ngay!`);
             const aBox = document.getElementById('rdSmartAlerts');
             if (aBox) aBox.innerHTML = alerts.map(t => `<div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">${t}</div>`).join('');
@@ -7082,7 +7099,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             document.getElementById('apfCodeBadge').textContent = prof.profileCode;
             document.getElementById('apfDuprBadge').textContent = `DUPR ${prof.dupr.toFixed(1)}`;
             document.getElementById('apfLevelBadge').textContent = prof.level;
-            document.getElementById('apfName').textContent = prof.name;
+            document.getElementById('apfName').innerHTML = pzVerifiedNameHtml({ name: prof.name, phone: prof.phone });
 
             const maskedPhone = (isGuest() || isSpectator()) && prof.phone
                 ? prof.phone.slice(0, 3) + '****' + prof.phone.slice(-3)
@@ -9034,7 +9051,7 @@ function renderGuestHomeCard() {
     const phoneDigits = digitsOf(s.phone);
     const myAthlete = allPlayers.find(p => digitsOf(p.phone) === phoneDigits && p.roomId === currentRoom.id)
         || allPlayers.find(p => digitsOf(p.phone) === phoneDigits) || null;
-    const myName = esc(myAthlete ? myAthlete.name : (s.name || 'Khách'));
+    const myNamePlayer = myAthlete || { name: (s.name || 'Khách'), phone: (s.phone || s.mobile || '') };\n    const myName = window.PZVerifiedPhoneHtml ? window.PZVerifiedPhoneHtml(myNamePlayer) : esc(myNamePlayer.name);
     const myPending = !!(myAthlete && myAthlete.approved === false);
 
     // Bảng xếp hạng / thống kê: dùng đúng công thức của tab Bảng xếp hạng
@@ -9091,10 +9108,22 @@ function renderGuestHomeCard() {
     const matchLogs = (st.logs || []).filter(l => l.kind === 'match' && !l.undone && !l.cancelled && inScope(l.roomId))
         .sort((x, y) => (Number(y.ts) || 0) - (Number(x.ts) || 0));
     const todayKey = dayKeyOf(Date.now());
+    const logTeamHtml = (ids, names) => {
+        const list = Array.isArray(names) ? names : [];
+        const idList = Array.isArray(ids) ? ids : [];
+        if (idList.length) return idList.map((id, index) => {
+            const player = allPlayers.find(p => String(p.id) === String(id));
+            return player ? pzVerifiedNameHtml(player) : esc(list[index] || '?');
+        }).join(' &amp; ');
+        return list.map(name => {
+            const player = allPlayers.find(p => String(p.name || '').trim().toLocaleLowerCase('vi') === String(name || '').trim().toLocaleLowerCase('vi') && digitsOf(p.phone) === '0966936054');
+            return player ? pzVerifiedNameHtml(player) : esc(name);
+        }).join(' &amp; ');
+    };
     const logToItem = (l, extra) => {
         const sc = l.score ? (l.winTeam === 'B' ? { a: l.score.b, b: l.score.a } : l.score) : null; // điểm đội thắng đứng trước
         return Object.assign({
-            court: '', teamA: esc((l.winNames || []).join(' & ')) + ' 🏆', teamB: esc((l.loseNames || []).join(' & ')),
+            court: '', teamA: logTeamHtml(l.winIds, l.winNames) + ' 🏆', teamB: logTeamHtml(l.loseIds, l.loseNames),
             score: scoreStr(sc) || (l.time ? esc(l.time) : '')
         }, extra || {});
     };
@@ -9161,9 +9190,10 @@ function renderGuestHomeCard() {
     // Biệt danh vui: ẩn các danh hiệu theo chai nước khi chủ sân tắt Nộp & Húp
     const funTitles = lbTitles.filter(t => allowNH || t.tab !== 'nh');
     const titlesOf = k => funTitles.filter(t => t.holder && t.holder.k === k).map(t => `${t.icon} ${t.label}`);
-    const rankRows = periodRows.map(r => ({ titles: titlesOf(r.k), name: esc(r.n), total: r.gm, wins: r.gw, losses: r.gl, hup: r.hupQty, nop: r.nopQty, net: r.net }));
+    const playerForRankKey = key => athletes.find(p => playerKey(p) === key) || allPlayers.find(p => playerKey(p) === key) || null;
+    const rankRows = periodRows.map(r => { const player = playerForRankKey(r.k); return { titles: titlesOf(r.k), name: player ? pzVerifiedNameHtml(player) : esc(r.n), total: r.gm, wins: r.gw, losses: r.gl, hup: r.hupQty, nop: r.nopQty, net: r.net }; });
     const rankSeen = new Set(periodRows.map(r => r.k));
-    athletes.forEach(p => { if (!rankSeen.has(playerKey(p))) { rankSeen.add(playerKey(p)); rankRows.push({ name: esc(p.name), total: 0, wins: 0, losses: 0, hup: 0, nop: 0, net: 0 }); } });
+    athletes.forEach(p => { if (!rankSeen.has(playerKey(p))) { rankSeen.add(playerKey(p)); rankRows.push({ name: pzVerifiedNameHtml(p), total: 0, wins: 0, losses: 0, hup: 0, nop: 0, net: 0 }); } });
     rankRows.sort((a, b) => (b.wins - a.wins) || (b.total - a.total) || (a.net - b.net));
 
     const keptHomeScores = {}; try { box.querySelectorAll('input[id^="sc_"]').forEach(i => { keptHomeScores[i.id] = i.value; }); } catch (e) {}
@@ -12299,14 +12329,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 </script>
 <style>body.pz-guest-mode :is([onclick^="openAddPlayerModal"],[onclick="openManualMatchModal()"],[onclick="autoPairMatch()"]){display:none!important}</style>
 <script src="/assets/js/peakzone-dupr-engine.js?v=20261225-dupr-engine-v1-2-0-baseline-2-0"></script>
-<script src="/assets/js/peakzone-dupr-display.js?v=20261228-phone-verified-profile-fix-03"></script>
+<script src="/assets/js/peakzone-dupr-display.js?v=20261228-verified-circle-global-04"></script>
 <script src="/assets/js/peakzone-dupr-match-bridge.js?v=20261225-dupr-stage4-tournament-atomic-01"></script>
 <script src="/assets/js/21-peakzone-games.js?v=20261228-full-card-rules-coins-02"></script>
 <script src="/assets/js/21-peakzone-game.js"></script>
-    <script src="/assets/js/22-peakzone-lobby.js?v=20261228-owner-kick-panel-phone-verified-fix-03"></script>
+    <script src="/assets/js/22-peakzone-lobby.js?v=20261228-verified-circle-global-04"></script>
     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05&rev=20261225-boardroom-delete-palette-01&ui=20261225-chess-room-focus-01&fix=20261226-board-server-03&restore=20261228-boardroom-entry-02&multiGames=20261228-full-rules-wallet-ui-02"></script>
 <script src="/assets/js/17-push-notifications.js?v=20261228-hide-enabled-push-card-03&base=private-member-id-01"></script>
-<script src="/assets/js/25-peakzone-community.js?v=20261228-reels-controls-14"></script>
+<script src="/assets/js/25-peakzone-community.js?v=20261228-verified-circle-global-04"></script>
 <script src="/assets/js/26-peakzone-native-calls.js?v=20261228-native-owner-auth-fix-01"></script>
 <script src="/assets/js/27-peakzone-tournaments.js?v=20261226-poster-dynamic-frame-fix-02&rev=20261226-poster-dynamic-frame-fix-02"></script>
 <script>

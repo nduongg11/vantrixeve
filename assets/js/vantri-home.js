@@ -357,10 +357,19 @@
   };
   // The main app state is a top-level lexical `let state`, not a window property.
   const appState = () => { try { return typeof state !== 'undefined' && state && typeof state === 'object' ? state : null; } catch (_) { return null; } };
-  const communityProfile = id => window.PZCommunityProfileForMember?.(String(id)) || null;
+  const communityProfile = id => id ? (window.PZCommunityProfileForMember?.(String(id)) || null) : null;
+  const communityProfileForPerson = p => {
+    // Waiting-list rows use a synthetic display id (p_lbm_...), while the profile
+    // directory is indexed by the stable Supabase lobby member UUID. Prefer that UUID.
+    for (const id of [p?.lobbyMemberId, p?.member_id, p?.id]) {
+      const found = communityProfile(id);
+      if (found) return found;
+    }
+    return null;
+  };
   const memberById = id => getMembers().find(p => String(p.id) === String(id)) || null;
-  const getName = p => communityProfile(p?.id)?.display_name || p?.display_name || p?.name || 'Thành viên';
-  const getAvatar = p => communityProfile(p?.id)?.avatar_url || p?.avatar_url || '';
+  const getName = p => communityProfileForPerson(p)?.display_name || p?.display_name || p?.name || 'Thành viên';
+  const getAvatar = p => communityProfileForPerson(p)?.avatar_url || p?.avatar_url || p?.avatarUrl || '';
   const initials = value => String(value || 'VT').trim().split(/\s+/).slice(-2).map(x => x[0] || '').join('').toUpperCase() || 'VT';
   const avatar = (person, extra = '') => {
     const id = cleanId(person?.id);
@@ -710,6 +719,11 @@
         }).join('') || '<div class="vt-public-empty">Chưa có hoạt động thi đấu được đồng bộ.</div>';
         const coverImage = /^https:\/\//i.test(coverUrl) ? coverUrl : '/assets/images/vantri-games-hero.webp';
         const postCountLabel = posts.length ? `${posts.length}${posts.length >= 10 ? '+' : ''} bài công khai` : 'Chưa có bài viết công khai';
+        const targetProfileId = cleanId(data.id || data.profile_id || mapped.profile_id || fallback?.profile_id || (isUuid(rawId) ? rawId : ''));
+        const isFollowing = data.is_following === true || mapped.is_following === true;
+        const followersCount = data.followers_count ?? mapped.followers_count;
+        const followingCount = data.following_count ?? mapped.following_count;
+        const socialCountLabel = value => Number.isFinite(Number(value)) ? new Intl.NumberFormat('vi-VN').format(Number(value)) : '—';
         dialog.classList.add('vt-public-member-profile');
         dialog.innerHTML = `
           <header class="vt-public-profile-header">
@@ -734,10 +748,11 @@
             <div><span>▥</span><b>${esc(doubleRating)}</b><small>DUPR Đôi</small></div>
           </section>
           <section class="vt-public-actions">
-            <button type="button" class="vt-public-follow" disabled aria-disabled="true" title="Tính năng theo dõi chưa được kết nối với hệ thống">♟ Theo dõi</button>
-            <button type="button" class="vt-public-message" data-public-profile-message> ${iconSvg('message')} Nhắn tin</button>
+            <button type="button" class="vt-public-follow ${isFollowing ? 'is-following' : ''}" data-public-profile-follow="${esc(targetProfileId)}" aria-pressed="${isFollowing ? 'true' : 'false'}" ${isUuid(targetProfileId) ? '' : 'disabled'}>${isFollowing ? '✓ Đang theo dõi' : '+ Theo dõi'}</button>
+            <button type="button" class="vt-public-message" data-public-profile-message>${iconSvg('message')} Nhắn tin</button>
             <button type="button" class="vt-public-invite" data-public-profile-invite>🤝 Mời giao lưu</button>
           </section>
+          <div class="vt-public-social-counts"><span><b data-public-followers>${socialCountLabel(followersCount)}</b> Người theo dõi</span><span><b>${socialCountLabel(followingCount)}</b> Đang theo dõi</span></div>
           <section class="vt-public-panel vt-public-highlights">
             <div class="vt-public-panel-head"><b>⭐ Thành tích nổi bật</b><span>${matchHistory.length ? `${matchHistory.length} trận đã ghi nhận` : 'Dữ liệu thực tế'}</span></div>
             <div class="vt-public-badges">
@@ -814,24 +829,51 @@
         if (panel) { panel.hidden = !panel.hidden; if (!panel.hidden) panel.scrollIntoView({ behavior:'smooth', block:'nearest' }); }
         return;
       }
+      const publicFollow = event.target.closest('[data-public-profile-follow]');
+      if (publicFollow && !own) {
+        const targetId = String(publicFollow.dataset.publicProfileFollow || '');
+        if (!isUuid(targetId) || typeof window.PZCommunityToggleFollow !== 'function') {
+          if (typeof toast === 'function') toast('Chưa kết nối được chức năng theo dõi. Hãy cập nhật SQL82 và Edge Function pz-community.', 'error');
+          return;
+        }
+        if (publicFollow.disabled) return;
+        publicFollow.disabled = true;
+        const oldLabel = publicFollow.textContent;
+        publicFollow.textContent = 'ĐANG CẬP NHẬT…';
+        try {
+          const result = await window.PZCommunityToggleFollow(targetId);
+          const active = result.is_following === true;
+          publicFollow.classList.toggle('is-following', active);
+          publicFollow.setAttribute('aria-pressed', active ? 'true' : 'false');
+          publicFollow.textContent = active ? '✓ Đang theo dõi' : '+ Theo dõi';
+          const count = dialog.querySelector('[data-public-followers]');
+          if (count) count.textContent = new Intl.NumberFormat('vi-VN').format(Number(result.followers_count || 0));
+          Object.assign(mapped, { is_following:active, followers_count:Number(result.followers_count || 0), following_count:Number(result.following_count || 0), profile_id:targetId });
+          if (typeof toast === 'function') toast(active ? `Bạn đang theo dõi ${name}.` : `Đã bỏ theo dõi ${name}.`, 'success');
+        } catch (error) {
+          publicFollow.textContent = oldLabel;
+          if (typeof toast === 'function') toast(error?.message || 'Không cập nhật được theo dõi.', 'error');
+        } finally { publicFollow.disabled = false; }
+        return;
+      }
       const publicMessage = event.target.closest('[data-public-profile-message], [data-msg]');
       if (publicMessage && !own) {
         closeProfile();
-        openConversation(memberId);
+        try {
+          const opened = await window.PZOpenPrivateChat?.(memberId);
+          if (!opened && typeof toast === 'function') toast('Không mở được cuộc trò chuyện. Hãy kiểm tra bạn còn ở Sảnh Trà Đá không.', 'error');
+        } catch (error) { if (typeof toast === 'function') toast(error?.message || 'Không mở được tin nhắn riêng.', 'error'); }
         return;
       }
       const publicInvite = event.target.closest('[data-public-profile-invite]');
       if (publicInvite && !own) {
         closeProfile();
-        openConversation(memberId);
-        window.setTimeout(() => {
-          const input = $('pzlText');
-          if (input && !input.value.trim()) {
-            input.value = `Chào ${name}, mình muốn mời bạn giao lưu một trận Pickleball. Bạn có muốn chơi cùng không?`;
-            input.dispatchEvent(new Event('input', { bubbles:true }));
-          }
-          input?.focus();
-        }, 850);
+        try {
+          const invitation = `Chào ${name}, mình muốn mời bạn giao lưu một trận Pickleball tại Vân Trì. Bạn có muốn chơi cùng không?`;
+          const sent = await window.PZOpenPrivateChat?.(memberId, invitation);
+          if (!sent && typeof toast === 'function') toast('Chưa gửi được lời mời. Hãy kiểm tra kết nối Sảnh Trà Đá.', 'error');
+          else if (typeof toast === 'function') toast(`Đã gửi lời mời giao lưu cho ${name}.`, 'success');
+        } catch (error) { if (typeof toast === 'function') toast(error?.message || 'Không gửi được lời mời giao lưu.', 'error'); }
         return;
       }
       const publicNav = event.target.closest('[data-public-nav]');

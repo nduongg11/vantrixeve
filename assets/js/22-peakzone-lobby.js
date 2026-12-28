@@ -6354,6 +6354,19 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     if (!opened || !$('pzl')) return false;
     return openFloatingChatWindow(wasVisible, previousTab, 'thread', peerId);
   }
+  // Public profile actions use this bridge instead of guessing a DOM conversation row.
+  // An optional invitation is sent through the same persistent private-chat channel.
+  window.PZOpenPrivateChat = async function (peerId, initialMessage = '') {
+    const id = String(peerId || '');
+    if (!id || id === 'group') return false;
+    const opened = await openFloatingPeerChat(id);
+    if (!opened) return false;
+    const text = String(initialMessage || '').trim().slice(0, 1000);
+    if (!text) return true;
+    const sent = await sendChatPayload({ kind:'text', text }, id, null);
+    if (!sent) throw new Error('Cuộc trò chuyện đã mở nhưng chưa gửi được lời mời.');
+    return true;
+  };
 
   function closeFloatingChatWindow() {
     const root = $('pzl');

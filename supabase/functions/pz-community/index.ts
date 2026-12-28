@@ -4,6 +4,8 @@ const ALLOWED_ORIGINS = new Set([
   'https://xevesanvantri.netlify.app',
   'https://vantrixeve.netlify.app',
   'https://peakzone-0wpi.netlify.app',
+  'https://peakzone-xevevantri.netlify.app',
+  'https://peakzone-xevevt.netlify.app',
   'https://sanpick.edgeone.dev',
   'capacitor://localhost',
   'http://localhost',
@@ -91,6 +93,26 @@ async function ensureProfile(db: any, auth: any) {
   return { ...data, bio: String(data.bio || ''), avatar_url: publicUrl(db, data.avatar_path), cover_url: publicUrl(db, data.cover_path) };
 }
 
+async function getFollowStats(db: any, courtCode: string, viewerProfileId: string, targetProfileId: string) {
+  const followerQuery = db.from('pz_community_follows').select('id', { count:'exact', head:true })
+    .eq('court_code', courtCode).eq('following_profile_id', targetProfileId);
+  const followingQuery = db.from('pz_community_follows').select('id', { count:'exact', head:true })
+    .eq('court_code', courtCode).eq('follower_profile_id', targetProfileId);
+  const relationQuery = viewerProfileId && viewerProfileId !== targetProfileId
+    ? db.from('pz_community_follows').select('id').eq('court_code', courtCode)
+        .eq('follower_profile_id', viewerProfileId).eq('following_profile_id', targetProfileId).maybeSingle()
+    : Promise.resolve({ data:null, error:null });
+  const [followers, following, relation] = await Promise.all([followerQuery, followingQuery, relationQuery]);
+  if (followers.error) throw new Error('Không đọc được số người theo dõi: ' + followers.error.message);
+  if (following.error) throw new Error('Không đọc được danh sách đang theo dõi: ' + following.error.message);
+  if (relation.error) throw new Error('Không đọc được trạng thái theo dõi: ' + relation.error.message);
+  return {
+    followers_count:Number(followers.count || 0),
+    following_count:Number(following.count || 0),
+    is_following:!!relation.data,
+  };
+}
+
 async function isVerifiedCheckin(db: any, auth: any) {
   if (auth.isOwner) return { ok: false, at: null };
   const { data: row, error } = await db.from('peakzone_state').select('data').eq('court_code', auth.courtCode).maybeSingle();
@@ -142,7 +164,7 @@ async function handle(req: Request): Promise<Response> {
         const { error } = await db.from(table).select(column, { head:true, count:'exact' }).limit(1);
         return !error;
       };
-      const [profiles, publicProfiles, posts, reactions, comments, reports, calls, devices, pushDeliveries, feedStats, roomSend, ownerValidator, ownerPing, buckets, profileExtension, publicProfileExtension, notifications, videoAuth, dayControl, dayModeRpc, dayOpenRpc, guardedAttendanceRpc] = await Promise.all([
+      const [profiles, publicProfiles, posts, reactions, comments, reports, calls, devices, pushDeliveries, feedStats, roomSend, ownerValidator, ownerPing, buckets, profileExtension, publicProfileExtension, notifications, videoAuth, dayControl, dayModeRpc, dayOpenRpc, guardedAttendanceRpc, follows] = await Promise.all([
         probe('pz_community_profiles','id'), probe('pz_community_profile_public','id'),
         probe('pz_community_posts','id'), probe('pz_community_reactions','post_id'),
         probe('pz_community_comments','id'), probe('pz_community_reports','id'),
@@ -161,6 +183,7 @@ async function handle(req: Request): Promise<Response> {
         db.rpc('pz_lobby_mode_status',{p_court:''}).then((r:any)=>!r.error && r.data?.status==='invalid_court').catch(()=>false),
         db.rpc('pz_lobby_set_social_mode',{p_owner:'',p_social:false}).then((r:any)=>!r.error && r.data?.status==='unauthorized').catch(()=>false),
         db.rpc('pz_lobby_join_daily',{p_court:'',p_room:'',p_phone:'',p_name:'',p_session_id:null,p_time_slots:[],p_attendance_mode:'invalid'}).then((r:any)=>!r.error && r.data?.status==='bad_phone').catch(()=>false),
+        probe('pz_community_follows','id'),
       ]);
       const checks = {
         migration43_community_tables: [profiles,publicProfiles,posts,reactions,comments,reports,calls,devices].every(Boolean),
@@ -177,10 +200,11 @@ async function handle(req: Request): Promise<Response> {
         migration77_mode_status_rpc: !!dayModeRpc,
         migration77_owner_open_rpc: !!dayOpenRpc,
         migration77_guarded_attendance_rpc: !!guardedAttendanceRpc,
+        migration82_community_follows: !!follows,
       };
       const ready = Object.entries(checks).filter(([key])=>key!=='migration76_lobby_video_auth').every(([,value])=>Boolean(value));
       const video_ready = !!videoAuth;
-      return respond({ok:ready,service:'pz-community',version:'2026-12-27-profile-notifications-video-global-07-search',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
+      return respond({ok:ready,service:'pz-community',version:'2026-12-28-community-follow-dm-actions-01',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
     }
 
     const auth = await authenticate(db, String(input.p_token || ''), String(input.p_owner || ''));
@@ -219,6 +243,33 @@ async function handle(req: Request): Promise<Response> {
 
     if (action === 'profile') return respond({ ok: true, profile });
 
+    if (action === 'follow_toggle') {
+      const targetProfileId = String(input.target_profile_id || '');
+      if (!uuidRe.test(targetProfileId)) return respond({ error:'Mã hồ sơ cần theo dõi không hợp lệ.' },400);
+      if (targetProfileId === profile.id) return respond({ error:'Bạn không thể tự theo dõi chính mình.' },400);
+      const { data: target, error: targetError } = await db.from('pz_community_profile_public')
+        .select('id').eq('id',targetProfileId).eq('court_code',courtCode).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return respond({ error:'Không tìm thấy hồ sơ này trong cộng đồng Vân Trì.' },404);
+      const { data: existing, error: existingError } = await db.from('pz_community_follows')
+        .select('id').eq('court_code',courtCode).eq('follower_profile_id',profile.id)
+        .eq('following_profile_id',targetProfileId).maybeSingle();
+      if (existingError) throw existingError;
+      let isFollowing = false;
+      if (existing) {
+        const { error } = await db.from('pz_community_follows').delete().eq('id',existing.id).eq('court_code',courtCode);
+        if (error) throw new Error('Không bỏ theo dõi được: ' + error.message);
+      } else {
+        const { error } = await db.from('pz_community_follows').insert({
+          court_code:courtCode, follower_profile_id:profile.id, following_profile_id:targetProfileId,
+        });
+        if (error && error.code !== '23505') throw new Error('Không lưu được lượt theo dõi: ' + error.message);
+        isFollowing = true;
+      }
+      const stats = await getFollowStats(db,courtCode,profile.id,targetProfileId);
+      return respond({ ok:true, ...stats, is_following:isFollowing });
+    }
+
     if (action === 'profile_view') {
       const profileId = String(input.profile_id || '');
       if (!uuidRe.test(profileId)) return respond({ error: 'Mã hồ sơ không hợp lệ.' }, 400);
@@ -232,10 +283,11 @@ async function handle(req: Request): Promise<Response> {
         .eq('court_code', courtCode).eq('author_profile_id', profileId).eq('is_deleted', false)
         .order('created_at', { ascending: false }).limit(10);
       if (postsError) throw postsError;
+      const followStats = await getFollowStats(db,courtCode,profile.id,target.id);
       const publicProfile = {
         id: target.id, display_name: target.display_name, bio: String(target.bio || ''),
         avatar_url: publicUrl(db, target.avatar_path), cover_url: publicUrl(db, target.cover_path),
-        updated_at: target.updated_at,
+        updated_at: target.updated_at, ...followStats,
       };
       const items = (targetPosts || []).map((post:any) => ({
         ...post,
@@ -291,8 +343,9 @@ async function handle(req: Request): Promise<Response> {
         .eq('court_code',courtCode).eq('author_profile_id',target.id).eq('is_deleted',false)
         .order('created_at',{ascending:false}).limit(10);
       if (postsError) throw postsError;
+      const followStats = await getFollowStats(db,courtCode,profile.id,target.id);
       const publicProfile = { id:target.id, display_name:target.display_name, bio:String(target.bio||''),
-        avatar_url:publicUrl(db,target.avatar_path), cover_url:publicUrl(db,target.cover_path), updated_at:target.updated_at };
+        avatar_url:publicUrl(db,target.avatar_path), cover_url:publicUrl(db,target.cover_path), updated_at:target.updated_at, ...followStats };
       const items = (targetPosts||[]).map((post:any)=>({ ...post,
         media:(Array.isArray(post.media)?post.media:[]).map((media:any)=>({ ...media, url:publicUrl(db,media.path) })) }));
       return respond({ ok:true, profile:publicProfile, items, member_id:memberId });

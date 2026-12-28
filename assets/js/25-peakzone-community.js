@@ -13,7 +13,7 @@
   const baseUrl = () => (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : window.SUPABASE_URL || '').replace(/\/$/, '');
   const anonKey = () => typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : window.SUPABASE_KEY || '';
   const client = () => typeof sbClient !== 'undefined' ? sbClient : window.sbClient;
-  const COMMUNITY_BUILD = '2026-12-27-profile-notifications-video-global-07-search';
+  const COMMUNITY_BUILD = '2026-12-28-community-follow-dm-actions-01';
   async function resolveContext() {
     const base = ctx();
     if (!base?.token) return base;
@@ -33,7 +33,7 @@
       const failed = Object.entries(data.checks || {}).filter(([name,ok]) => !ok && name !== 'migration76_lobby_video_auth').map(([name]) => name);
       if (!response.ok || !data.ok) {
         const details = failed.length ? ` Các mục chưa đạt: ${failed.join(', ')}.` : '';
-        throw new Error(`${data.error || `Health Check pz-community thất bại (HTTP ${response.status}).`}${details} Kiểm tra migration 43, 49, 66, 67, 75 và 77. Phòng video chung cần migration 76.`);
+        throw new Error(`${data.error || `Health Check pz-community thất bại (HTTP ${response.status}).`}${details} Kiểm tra migration 43, 49, 66, 67, 75, 77 và SQL82. Phòng video chung cần migration 76.`);
       }
       throw new Error(`Phiên bản Cộng đồng không đồng bộ: frontend yêu cầu ${COMMUNITY_BUILD}, nhưng máy chủ trả ${data.version || 'không có version'}. Hãy cập nhật đúng assets/js/25-peakzone-community.js và deploy lại Netlify.`);
     }
@@ -326,6 +326,23 @@
       }
       @media(max-width:350px){#${ROOT_ID} .pzc-top small{display:none}}
     `;
+    style.textContent += `
+      /* High-contrast comment and share actions on the navy feed. */
+      #${ROOT_ID} .pzc-post-actions>button[data-pzc-comments],
+      #${ROOT_ID} .pzc-post-actions>button[data-pzc-share]{
+        min-height:39px!important;padding:7px 12px!important;border:1px solid #5b9ed8!important;
+        border-radius:10px!important;background:linear-gradient(135deg,#1766a7,#0d4d83)!important;
+        color:#fff!important;font-size:13px!important;font-weight:900!important;line-height:1.15!important;
+        text-shadow:0 1px 1px #001b36!important;box-shadow:0 3px 10px #00152c66!important;
+      }
+      #${ROOT_ID} .pzc-post-actions>button[data-pzc-share]{
+        border-color:#ffc46c!important;background:linear-gradient(135deg,#ffbd54,#f18a1b)!important;
+        color:#192b43!important;text-shadow:none!important;
+      }
+      #${ROOT_ID} .pzc-post-actions>button[data-pzc-comments]:active,
+      #${ROOT_ID} .pzc-post-actions>button[data-pzc-share]:active{transform:translateY(1px);filter:brightness(.96)}
+      #${ROOT_ID} .pzc-post-actions>button:focus-visible{outline:3px solid #7dd3fc!important;outline-offset:2px}
+    `;
     document.head.appendChild(style);
   }
   function ensureRoot() {
@@ -609,12 +626,17 @@
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Mã hồ sơ không hợp lệ.');
     return api('profile_view', { profile_id:id });
   }
+  async function toggleFollow(profileId) {
+    const id = String(profileId || '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Mã hồ sơ cần theo dõi không hợp lệ.');
+    return api('follow_toggle', { target_profile_id:id });
+  }
   async function fetchProfileByMemberId(memberId) {
     const id = String(memberId || '');
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Mã thành viên không hợp lệ.');
     const data = await api('member_profile', { member_id:id });
     if (data.profile) {
-      state.profiles.set(id, { member_id:id, profile_id:data.profile.id, display_name:data.profile.display_name, bio:data.profile.bio, avatar_url:data.profile.avatar_url, cover_url:data.profile.cover_url });
+      state.profiles.set(id, { member_id:id, profile_id:data.profile.id, display_name:data.profile.display_name, bio:data.profile.bio, avatar_url:data.profile.avatar_url, cover_url:data.profile.cover_url, is_following:data.profile.is_following, followers_count:data.profile.followers_count, following_count:data.profile.following_count });
       window.dispatchEvent(new CustomEvent('pz-community-profiles-updated'));
     }
     return data;
@@ -758,6 +780,7 @@
   window.addEventListener('pz-lobby-ready',()=>{loadRoomProfiles();subscribeProfileRealtime();injectEntryButtons();void warmHome(true);});
   window.PZCommunityProfileForMember = id => state.profiles.get(String(id)) || null;
   window.PZCommunityFetchProfileById = fetchProfileById;
+  window.PZCommunityToggleFollow = toggleFollow;
   window.PZCommunityFetchProfileByMemberId = fetchProfileByMemberId;
   window.PZCommunityUploadProfileAsset = uploadFile;
   window.PZCommunityUploadCourtImage = uploadCourtImage;

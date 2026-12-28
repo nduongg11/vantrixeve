@@ -1,0 +1,18 @@
+const fs = require('fs');
+const assert = require('assert');
+const home = fs.readFileSync('assets/js/vantri-home.js','utf8');
+const lobby = fs.readFileSync('assets/js/22-peakzone-lobby.js','utf8');
+const community = fs.readFileSync('assets/js/25-peakzone-community.js','utf8');
+const edge = fs.readFileSync('supabase/functions/pz-community/index.ts','utf8');
+const css = fs.readFileSync('assets/css/vantri-mobile.css','utf8');
+assert(home.includes('data-public-profile-follow') && home.includes('PZCommunityToggleFollow'));
+assert(home.includes('PZOpenPrivateChat') && home.includes('Mời giao lưu'));
+assert(home.includes('communityProfileForPerson') && home.includes('p?.lobbyMemberId'));
+assert(lobby.includes('window.PZOpenPrivateChat') && lobby.includes("sendChatPayload({ kind:'text', text }"));
+assert(community.includes('follow_toggle') && community.includes('pzc-post-actions>button[data-pzc-share]'));
+assert(edge.includes("if (action === 'follow_toggle')") && edge.includes('getFollowStats'));
+assert(edge.includes('migration82_community_follows'));
+assert(css.includes('vt-public-social-counts') && css.includes('vt-public-name-wrap>small'));
+const sql = fs.readFileSync('database/82_peakzone_community_follows.sql','utf8');
+assert(sql.includes('CREATE TABLE IF NOT EXISTS public.pz_community_follows'));
+console.log('social-actions regression checks: PASS');

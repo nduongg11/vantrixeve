@@ -13,7 +13,7 @@
   const baseUrl = () => (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : window.SUPABASE_URL || '').replace(/\/$/, '');
   const anonKey = () => typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : window.SUPABASE_KEY || '';
   const client = () => typeof sbClient !== 'undefined' ? sbClient : window.sbClient;
-  const COMMUNITY_BUILD = '2026-12-28-community-r2-media-01';
+  const COMMUNITY_BUILD = '2026-12-28-community-r2-profile-crop-post-02';
   async function resolveContext() {
     const base = ctx();
     if (!base?.token) return base;
@@ -635,7 +635,7 @@
     state.profile = data.profile;
     await loadRoomProfiles();
     window.dispatchEvent(new CustomEvent('pz-community-profile-updated', { detail: data.profile }));
-    return data.profile;
+    return { ...data.profile, profile_post:data.profile_post || null, profile_post_created:data.profile_post_created === true, ...(data.profile_post_error ? { profile_post_error:String(data.profile_post_error) } : {}) };
   }
   async function fetchProfileById(profileId) {
     const id = String(profileId || '');
@@ -684,9 +684,18 @@
     if(!file)return;
     if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)return alert('Avatar dùng JPG, PNG hoặc WebP, tối đa 5 MB.');
     try{
-      const media=await uploadFile(file,'avatars');
-      const data=await api('profile_update',{avatar_path:media.path}); state.profile=data.profile;
+      const cropped = typeof window.PZCropProfileImage === 'function' ? await window.PZCropProfileImage(file,'avatar') : file;
+      if(!cropped)return;
+      const media=await uploadFile(cropped,'avatars');
+      const data=await api('profile_update',{avatar_path:media.path,profile_asset_kind:'avatar',profile_asset_mime:cropped.type});
+      state.profile=data.profile;
+      if(data.profile_post_created && data.profile_post && !state.posts.some(item=>item.id===data.profile_post.id)){
+        state.posts.unshift(data.profile_post);
+        state.filter='all'; state.searchQuery=''; state.searchResults=[]; state.searchError=''; state.searchSequence++; state.newItems=0;
+      }
       render(); await loadRoomProfiles();
+      if(data.profile_post_created) alert('Đã cập nhật ảnh đại diện và đăng bài lên Cộng đồng.');
+      else if(data.profile_post_error) alert('Đã đổi ảnh đại diện nhưng chưa tạo được bài đăng: '+data.profile_post_error);
     }catch(e){alert('Không đổi được avatar: '+e.message);}
   }
   async function listReelsVideos(options = {}) {

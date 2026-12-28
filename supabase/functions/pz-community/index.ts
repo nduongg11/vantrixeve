@@ -226,7 +226,7 @@ async function handle(req: Request): Promise<Response> {
       };
       const ready = Object.entries(checks).filter(([key])=>key!=='migration76_lobby_video_auth').every(([,value])=>Boolean(value));
       const video_ready = !!videoAuth;
-      return respond({ok:ready,service:'pz-community',version:'2026-12-28-community-r2-media-01',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
+      return respond({ok:ready,service:'pz-community',version:'2026-12-28-community-r2-profile-crop-post-02',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
     }
 
     const auth = await authenticate(db, String(input.p_token || ''), String(input.p_owner || ''));
@@ -436,13 +436,39 @@ async function handle(req: Request): Promise<Response> {
         update.bio = safeText(input.bio, 320);
       }
       if (Object.keys(update).length === 1) return respond({ error: 'Không có thông tin hồ sơ cần cập nhật.' }, 400);
-      const { error } = await db.from('pz_community_profiles').update(update).eq('id', profile.id).eq('court_code', courtCode);
-      if (error) throw new Error('Không lưu được hồ sơ: ' + error.message);
-      const { data, error: publicError } = await db.from('pz_community_profile_public')
-        .select('id,display_name,avatar_path,cover_path,bio,updated_at').eq('id', profile.id).eq('court_code', courtCode).single();
-      if (publicError || !data) throw new Error('Không đọc lại được hồ sơ: ' + (publicError?.message || 'unknown'));
+
+      const assetKind = String(input.profile_asset_kind || '');
+      const assetField = assetKind === 'avatar' ? 'avatar_path' : assetKind === 'cover' ? 'cover_path' : '';
+      const assetPath = assetField ? String(input[assetField] || '') : '';
+      const assetMime = String(input.profile_asset_mime || '').toLowerCase();
+      const validAssetMime = ['image/jpeg','image/png','image/webp'].includes(assetMime);
+      const expectedAssetFolder = assetKind === 'avatar' ? 'avatars' : 'covers';
+      const r2AssetPrefix = `${expectedAssetFolder}/${courtCode}/${profile.id}/`;
+      const legacyAssetPrefix = `${courtCode}/${profile.id}/`;
+      const assetChanged = !!assetField && !!assetPath && assetPath !== String(profile[assetField] || '');
+      if (assetChanged && (!validAssetMime || (!assetPath.startsWith(r2AssetPrefix) && !assetPath.startsWith(legacyAssetPrefix)))) {
+        return respond({ error:'Thông tin ảnh hồ sơ không hợp lệ để đăng bài.' },400);
+      }
+
+      const { data, error } = await db.from('pz_community_profiles').update(update)
+        .eq('id', profile.id).eq('court_code', courtCode)
+        .select('id,court_code,display_name,avatar_path,cover_path,bio,updated_at').single();
+      if (error || !data) throw new Error('Không lưu được hồ sơ: ' + (error?.message || 'không có dữ liệu trả về'));
       const updated = { ...data, bio: String(data.bio || ''), avatar_url: publicUrl(db, data.avatar_path), cover_url: publicUrl(db, data.cover_path) };
-      return respond({ ok: true, profile: updated });
+
+      let profilePost: any = null;
+      let profilePostError = '';
+      if (assetChanged && data[assetField] === assetPath) {
+        const content = assetKind === 'avatar' ? 'Đã cập nhật ảnh đại diện.' : 'Đã cập nhật ảnh bìa.';
+        const postMedia = [{ path:assetPath, mime:assetMime, name:assetKind === 'avatar' ? 'Ảnh đại diện' : 'Ảnh bìa', size:0 }];
+        const { data: post, error: postError } = await db.from('pz_community_posts').insert({
+          court_code:courtCode, author_profile_id:profile.id, category:'moment', content, media:postMedia,
+          verified_checkin:false, verified_checkin_at:null, verified_room_code:null,
+        }).select('id,court_code,author_profile_id,category,content,media,verified_checkin,verified_checkin_at,verified_room_code,created_at,updated_at').single();
+        if (postError || !post) profilePostError = postError?.message || 'Không tạo được bài viết hồ sơ.';
+        else profilePost = { ...post, author:{ id:profile.id, display_name:data.display_name, avatar_url:updated.avatar_url }, media:postMedia.map((m:any)=>publicMedia(db,m)), reaction_count:0, comment_count:0, my_reaction:null, comments_preview:[] };
+      }
+      return respond({ ok:true, profile:updated, profile_post:profilePost, profile_post_created:!!profilePost, ...(profilePostError ? { profile_post_error:profilePostError } : {}) });
     }
 
     if (action === 'notifications_list') {

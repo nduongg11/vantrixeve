@@ -1968,3 +1968,16 @@ html body #pzl #vtHome .vt-queue-avatars>.vt-avatar>span {
   height:100%!important;
   border-radius:50%!important;
 }
+
+
+/* 2026-12-28 profile cropper, full-size photo viewer and public bio */
+#pzl #vtProfile .vt-personal-avatar-wrap{display:block!important;position:relative!important;flex:0 0 132px!important;width:132px!important;height:132px!important;overflow:visible!important;}
+#pzl #vtProfile .vt-personal-avatar-wrap .vt-personal-avatar{display:grid!important;position:absolute!important;inset:0!important;overflow:hidden!important;padding:0!important;border:5px solid #07172f!important;border-radius:50%!important;background:#14518a!important;color:#fff!important;}
+#pzl #vtProfile .vt-personal-avatar-wrap .vt-avatar-camera-button{cursor:pointer!important;}
+#pzl #vtProfile .vt-personal-avatar-wrap .vt-personal-avatar>img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important;}
+#pzl #vtProfile .vt-personal-avatar-wrap .vt-personal-avatar .vt-avatar-camera{display:none!important;}
+#pzl #vtProfile .vt-personal-cover[data-profile-cover-view],#pzl #vtProfile .vt-public-cover[data-profile-cover-view],#pzl #vtProfile .vt-public-avatar[data-profile-image-view]{cursor:zoom-in!important;}
+#pzl #vtProfile .vt-public-cover[data-profile-cover-view]{width:100%!important;display:block!important;}
+#pzl #vtProfile .vt-public-avatar[data-profile-image-view]{display:grid!important;place-items:center!important;overflow:hidden!important;appearance:none!important;-webkit-appearance:none!important;background:#16416d!important;}
+#pzl #vtProfile .vt-public-bio{display:block!important;margin:10px 14px!important;padding:11px 13px!important;border:1px solid #28517d!important;border-radius:13px!important;background:#0c2748!important;color:#dcecff!important;font-size:12px!important;line-height:1.5!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;}
+#pzl #vtProfile .vt-public-bio.is-empty{color:#9db6d4!important;font-style:italic!important;}

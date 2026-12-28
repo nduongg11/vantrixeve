@@ -96,6 +96,8 @@
       #vtReelsRoot .vtr-sheet-action{min-height:36px;padding:0 12px;border:1px solid #41658a;border-radius:9px;background:#173653;color:#fff;font-weight:800}
       #vtReelsRoot .vtr-sheet .vtr-danger{background:#792b3b!important;border-color:#aa485a!important;color:#fff!important}
       #vtReelsRoot .vtr-poster{object-position:center center}
+      #vtReelsRoot .vtr-player.is-yt{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+      @media(max-height:720px){#vtReelsRoot .vtr-player.is-yt{bottom:calc(58px + env(safe-area-inset-bottom,0px))}}
       #vtReelsRoot .vtr-tap{position:absolute;inset:0;z-index:2;cursor:pointer}
       @media(max-height:720px){#vtReelsRoot .vtr-head{height:52px}#vtReelsRoot .vtr-community-nav{height:calc(58px + env(safe-area-inset-bottom,0px));min-height:58px}#vtReelsRoot .vtr-community-nav button.vtr-nav-plus{width:44px;height:44px;min-height:44px}#vtReelsRoot .vtr-overlay{inset:auto 0 calc(66px + env(safe-area-inset-bottom,0px));padding-bottom:10px}#vtReelsRoot .vtr-controlbar{bottom:calc(59px + env(safe-area-inset-bottom,0px))}}
       #vtReelsRoot .vtr-comments-list{display:grid;gap:9px;margin:10px 0;max-height:38vh;overflow:auto}#vtReelsRoot .vtr-comment{padding:9px 10px;border-radius:11px;background:#122e4c;color:#e6f1ff;font-size:12px;line-height:1.45;overflow-wrap:anywhere}#vtReelsRoot .vtr-comment b{display:block;margin-bottom:3px;color:#fff}
@@ -150,7 +152,7 @@
         ? `<button type="button" data-vtr-comments="${esc(video.postId)}"><span>▢</span>${video.commentCount}</button>`
         : `<button type="button" data-vtr-source="${esc(video.id)}"><span>▶</span>Nguồn</button>`;
       return `<article class="vtr-card" data-vtr-card data-video-id="${esc(video.id)}">
-        <div class="vtr-player">
+        <div class="vtr-player${video.kind==='youtube'?' is-yt':''}">
           ${player}
           <div class="vtr-tap" data-vtr-tap></div>
           <div class="vtr-load">Đang chuẩn bị video…</div>

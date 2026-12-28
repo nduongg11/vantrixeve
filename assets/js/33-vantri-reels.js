@@ -335,11 +335,19 @@
     try{const frame=player.getIframe?.();frame?.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');frame?.setAttribute('playsinline','');player.mute();player.setPlaybackRate(state.playbackRate);if(resumePlaying)player.playVideo();else player.pauseVideo();}catch(_){}
     const loader=card.querySelector('.vtr-load');if(loader)loader.style.display='none';startProgressTimer();
   }
+  const PRELOAD_AHEAD=5; // máy yếu/nóng thì giảm xuống 2
+  function nextCards(card,count){
+    const list=[];for(let node=card.nextElementSibling;node&&list.length<count;node=node.nextElementSibling)if(node.matches('[data-vtr-card]'))list.push(node);
+    return list;
+  }
   function warmNextPlayer(card){
     if(navigator.connection?.saveData||state.activeCard!==card)return;
-    const next=card.nextElementSibling;
-    if(!next?.dataset?.videoId||!videoById(next.dataset.videoId)?.youtubeId||state.ytPlayers.has(next.dataset.videoId))return;
-    state.warmCard=next;void createYouTubePlayer(next);
+    nextCards(card,PRELOAD_AHEAD).forEach((next,i)=>setTimeout(()=>{
+      if(state.activeCard!==card||state.root?.hidden||!next.isConnected)return;
+      const id=next.dataset.videoId;
+      if(!videoById(id)?.youtubeId||state.ytPlayers.has(id))return;
+      void createYouTubePlayer(next);
+    },i*350));
   }
   async function createYouTubePlayer(card, startSeconds=0, resumePlaying=true){
     let host=card.querySelector('[data-vtr-yt-host]');const video=videoById(card.dataset.videoId);if(!host&&video?.youtubeId){host=document.createElement('div');host.className='vtr-yt-host';host.dataset.vtrYtHost='';host.dataset.videoId=video.youtubeId;host.id='vtr-yt-'+String(card.dataset.videoId).replace(/[^a-zA-Z0-9_-]/g,'-');card.querySelector('.vtr-player')?.appendChild(host);}
@@ -347,7 +355,7 @@
     host.dataset.loading='1';const videoId=host.dataset.videoId;
     try{
       await loadYouTubeApi();
-      if(!card.isConnected||!host.isConnected||(state.activeCard!==card&&state.warmCard!==card)){host.dataset.loading='0';return;}
+      if(!card.isConnected||!host.isConnected||(state.activeCard!==card&&!(state.activeCard&&nextCards(state.activeCard,PRELOAD_AHEAD).includes(card)))){host.dataset.loading='0';return;}
       host.dataset.loading='0';host.dataset.created='1';
       const player=new window.YT.Player(host,{width:'100%',height:'100%',videoId,host:'https://www.youtube-nocookie.com',playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,enablejsapi:1,origin:location.origin,cc_load_policy:state.captionsEnabled?1:0,start:Math.max(0,Math.floor(Number(startSeconds)||0))},events:{
         onReady:event=>{if(!card.isConnected)return;event.target.vtrReady=true;state.ytPlayers.set(card.dataset.videoId,event.target);if(card===state.activeCard){startYouTube(card,event.target,resumePlaying);return;}try{event.target.mute();event.target.pauseVideo();}catch(_){}const loader=card.querySelector('.vtr-load');if(loader)loader.style.display='none';},
@@ -366,14 +374,17 @@
   }
   function preloadNextVideo(card){
     if(navigator.connection?.saveData||state.activeCard!==card)return;
-    const next=card.nextElementSibling?.querySelector?.('video[data-vtr-video]');
-    if(!next||next.getAttribute('src'))return;
-    next.autoplay=false;next.muted=true;next.preload='auto';
-    next.src=next.dataset.src||'';next.load();
+    nextCards(card,PRELOAD_AHEAD).forEach((node,i)=>{
+      const next=node.querySelector('video[data-vtr-video]');
+      if(!next||next.getAttribute('src'))return;
+      // chỉ video ngay sau tải cả file; các video xa hơn tải phần đầu để đỡ tốn mạng
+      next.autoplay=false;next.muted=true;next.preload=i===0?'auto':'metadata';
+      next.src=next.dataset.src||'';next.load();
+    });
   }
   // Giữ trình phát của video liền trước và liền sau (chỉ tạm dừng), xóa những cái ở xa.
   function releasePlayer(other,card){
-    if(other!==card.previousElementSibling&&other!==card.nextElementSibling){destroyPlayerForCard(other);return;}
+    if(other!==card.previousElementSibling&&!nextCards(card,PRELOAD_AHEAD).includes(other)){destroyPlayerForCard(other);return;}
     try{state.ytPlayers.get(other.dataset.videoId)?.pauseVideo?.();}catch(_){}
   }
   function activateCard(card) {

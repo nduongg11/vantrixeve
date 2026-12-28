@@ -349,7 +349,7 @@
     let root = document.getElementById(ROOT_ID);
     if (root) return root;
     root = document.createElement('div'); root.id = ROOT_ID; root.setAttribute('role','dialog'); root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','Cộng đồng Vân Trì');
-    root.innerHTML = `<section class="pzc-shell"><header class="pzc-top"><button class="pzc-back" type="button" data-pzc-close aria-label="Quay lại">‹</button><div class="pzc-brand-mark"><img src="/assets/icons/peakzone-v3-transparent-192.png?v=20261227-community-feed-01" alt="Vân Trì Pickleball Club"></div><div class="pzc-top-copy"><h2>Cộng đồng Vân Trì</h2><small>Kết nối · Chia sẻ · Cùng phát triển</small></div><div class="pzc-top-actions"><button class="pzc-top-action" type="button" data-pzc-search-toggle aria-label="Tìm người chơi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg></button><button class="pzc-top-action" type="button" data-pzc-notifications aria-label="Thông báo"><svg class="pzc-bell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg></button><button class="pzc-top-avatar" type="button" data-pzc-avatar aria-label="Đổi ảnh đại diện"></button><input id="pzcAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div></header><div class="pzc-body"><div id="pzcContent"></div></div><nav class="pzc-bottom-nav" aria-label="Điều hướng cộng đồng"><button type="button" class="active" data-pzc-nav="home"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg></span><span>Trang chủ</span></button><button type="button" data-pzc-nav="chat"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5A2.5 2.5 0 0 1 4 13z"></path><path d="M8 8h8M8 11h5"></path></svg></span><span>Phòng chat</span></button><button type="button" class="pzc-nav-plus" data-pzc-nav="compose" aria-label="Tạo bài viết"><span class="pzc-nav-icon">＋</span></button><button type="button" data-pzc-nav="game"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a4 4 0 0 1 3.8 5.2l-1.1 3.7a2 2 0 0 1-3.2 1l-2.1-1.7h-4.8l-2.1 1.7a2 2 0 0 1-3.2-1l-1.1-3.7A4 4 0 0 1 7 8z"></path><path d="M8 11v4M6 13h4M16.5 12.2h.01M18 14h.01"></path></svg></span><span>Trò chơi</span></button><button type="button" data-pzc-nav="profile"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"></circle><path d="M4.5 21v-1.8A5.2 5.2 0 0 1 9.7 14h4.6a5.2 5.2 0 0 1 5.2 5.2V21z"></path></svg></span><span>Cá nhân</span></button></nav></section>`;
+    root.innerHTML = `<section class="pzc-shell"><header class="pzc-top"><button class="pzc-back" type="button" data-pzc-close aria-label="Quay lại">‹</button><div class="pzc-brand-mark"><img src="/assets/icons/peakzone-v3-transparent-192.png?v=20261227-community-feed-01" alt="Vân Trì Pickleball Club"></div><div class="pzc-top-copy"><h2>Cộng đồng Vân Trì</h2><small>Kết nối · Chia sẻ · Cùng phát triển</small></div><div class="pzc-top-actions"><button class="pzc-top-action" type="button" data-pzc-search-toggle aria-label="Tìm người chơi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg></button><button class="pzc-top-action" type="button" data-pzc-notifications aria-label="Thông báo"><svg class="pzc-bell-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg></button><button class="pzc-top-avatar" type="button" data-pzc-avatar aria-label="Đổi ảnh đại diện"></button><input id="pzcAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div></header><div class="pzc-body"><div id="pzcContent"></div></div><nav class="pzc-bottom-nav" aria-label="Điều hướng cộng đồng"><button type="button" class="active" data-pzc-nav="home"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg></span><span>Trang chủ</span></button><button type="button" data-pzc-nav="chat"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5A2.5 2.5 0 0 1 4 13z"></path><path d="M8 8h8M8 11h5"></path></svg></span><span>Phòng chat</span></button><button type="button" class="pzc-nav-plus" data-pzc-nav="compose" aria-label="Tạo bài viết"><span class="pzc-nav-icon">＋</span></button><button type="button" data-pzc-nav="video" aria-label="Video"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="m10 9 5 3-5 3z"></path><path d="m7 3 2 2M13 3l2 2M19 3l2 2"></path></svg></span><span>Video</span></button><button type="button" data-pzc-nav="profile"><span class="pzc-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"></circle><path d="M4.5 21v-1.8A5.2 5.2 0 0 1 9.7 14h4.6a5.2 5.2 0 0 1 5.2 5.2V21z"></path></svg></span><span>Cá nhân</span></button></nav></section>`;
     root.addEventListener('click', onRootClick);
     root.addEventListener('input', onRootInput);
     root.addEventListener('submit', onRootSubmit);
@@ -673,6 +673,40 @@
       render(); await loadRoomProfiles();
     }catch(e){alert('Không đổi được avatar: '+e.message);}
   }
+  function openCommunityReels() {
+    const openPlayer = () => {
+      if (typeof window.VTReelsOpen !== 'function') throw new Error('Module Video chưa sẵn sàng.');
+      window.VTReelsOpen();
+    };
+    if (typeof window.VTReelsOpen === 'function') { openPlayer(); return; }
+
+    let script = document.getElementById('vtReelsModuleScript');
+    if (script?.dataset.loaded === 'true') { openPlayer(); return; }
+    if (script?.dataset.loading === 'true') {
+      script.addEventListener('load', () => { try { openPlayer(); } catch (e) { alert(e.message); } }, { once:true });
+      script.addEventListener('error', () => alert('Chưa tải được mục Video. Vui lòng tải lại trang.'), { once:true });
+      return;
+    }
+    if (!script) {
+      script = document.createElement('script');
+      script.id = 'vtReelsModuleScript';
+      script.src = '/assets/js/33-vantri-reels.js?v=20261228-community-video-nav-02';
+      script.async = true;
+    }
+    script.dataset.loading = 'true';
+    script.addEventListener('load', () => {
+      script.dataset.loaded = 'true';
+      script.dataset.loading = 'false';
+      try { openPlayer(); } catch (e) { alert(e.message); }
+    }, { once:true });
+    script.addEventListener('error', () => {
+      script.dataset.loading = 'false';
+      script.remove();
+      alert('Chưa tải được mục Video. Kiểm tra file assets/js/33-vantri-reels.js rồi tải lại trang.');
+    }, { once:true });
+    if (!script.isConnected) document.head.appendChild(script);
+  }
+
   async function onRootClick(event) {
     const target=event.target.closest('button, [data-pzc-camera]'); if(!target)return;
     if(target.hasAttribute('data-pzc-close'))return close();
@@ -682,6 +716,7 @@
         state.composeOpen=true;const expanded=document.querySelector('#'+ROOT_ID+' .pzc-compose-expanded');if(expanded)expanded.hidden=false;
         document.querySelector('#'+ROOT_ID+' [data-pzc-compose] textarea')?.focus();
       }else if(destination==='chat'){close();document.getElementById('pzlTab-chat')?.click();}
+      else if(destination==='video'){openCommunityReels();}
       else if(destination==='game'){close();const gameNav=document.querySelector('#vtNav [data-nav="game"]');if(gameNav)gameNav.click();else (document.getElementById('pzlTab-game')||document.getElementById('pzlTab-boardrooms'))?.click();}
       else if(destination==='profile'){close();const profileNav=document.querySelector('#vtNav [data-nav="me"]');if(profileNav)profileNav.click();else{const me=window.__vtMe||{};if(me.id&&typeof window.VTProfile==='function')window.VTProfile(me.id);else document.getElementById('pzcAvatarFile')?.click();}}
       else if(destination==='home'){close();const homeNav=document.querySelector('#vtNav [data-nav="home"]');if(homeNav)homeNav.click();else document.getElementById('pzlTab-list')?.click();}

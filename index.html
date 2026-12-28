@@ -870,7 +870,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
 <link rel="stylesheet" href="/assets/css/vantri-skin.css?v=20261227-10&redesign=20261227-shell-02">
 <link rel="stylesheet" href="/assets/css/vantri-mobile.css?v=20261228-social-follow-align-01">
 <script defer src="/assets/js/vantri-call.js?v=20261227-10"></script>
-<script defer src="/assets/js/vantri-home.js?v=20261228-phone-verified-0966936054-01"></script>
+<script defer src="/assets/js/vantri-home.js?v=20261228-phone-verified-profile-fix-03"></script>
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
 <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
@@ -11960,9 +11960,14 @@ const st=document.createElement('style');st.textContent=`[onclick*="submitGuestR
     const summaryOrders = Array.isArray(p.summaryOrders) ? p.summaryOrders : [];
     const summaryOrderHtml = summaryOrders.length ? `<section style="margin-top:10px;padding:10px;border:1px solid #475569;border-radius:12px;background:#0f172a;color:#e2e8f0"><b style="display:block;margin-bottom:6px">🥤 ĐƠN GỌI ĐỒ TRONG PHIÊN</b>${summaryOrders.map(o => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0"><span>${escapeHtmlVt(o.name)} × ${Math.max(1,Number(o.qty)||1)}${o.paid ? ' ✓' : ' • chưa thu'}</span><b>${escapeHtmlVt(fmtMoney(o.amount))}</b></div>`).join('')}</section>` : '';
     const box = document.createElement('div');
-    box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#020617e6;overflow:auto;padding:12px';
-    box.innerHTML = `<div style="max-width:440px;margin:auto;padding-bottom:14px">
-      <img data-card alt="Kết quả buổi chơi" style="display:block;width:100%;border-radius:18px">
+    // Keep the backdrop fixed and put all summary content in its own touch-scrollable panel.
+    // This prevents long itemized bills from being clipped on short mobile screens.
+    box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#020617e6;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px;box-sizing:border-box;touch-action:pan-y';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'Ảnh tổng kết buổi chơi');
+    box.innerHTML = `<div data-summary-scroll style="width:100%;max-width:440px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;box-sizing:border-box;margin:auto;padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px))">
+      <img data-card alt="Kết quả buổi chơi" style="display:block;width:100%;height:auto;max-height:none;border-radius:18px">
       <div style="padding:0 6%;margin-top:8px">
         <button type="button" data-avatar-trigger style="${btn}border:1.5px solid #3b82f6;background:#12265f">🖼&ensp;CẬP NHẬT AVATAR</button>
         <input type="file" accept="image/*" data-av hidden>
@@ -12294,11 +12299,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 </script>
 <style>body.pz-guest-mode :is([onclick^="openAddPlayerModal"],[onclick="openManualMatchModal()"],[onclick="autoPairMatch()"]){display:none!important}</style>
 <script src="/assets/js/peakzone-dupr-engine.js?v=20261225-dupr-engine-v1-2-0-baseline-2-0"></script>
-<script src="/assets/js/peakzone-dupr-display.js?v=20261228-phone-verified-0966936054-01"></script>
+<script src="/assets/js/peakzone-dupr-display.js?v=20261228-phone-verified-profile-fix-03"></script>
 <script src="/assets/js/peakzone-dupr-match-bridge.js?v=20261225-dupr-stage4-tournament-atomic-01"></script>
 <script src="/assets/js/21-peakzone-games.js?v=20261228-full-card-rules-coins-02"></script>
 <script src="/assets/js/21-peakzone-game.js"></script>
-    <script src="/assets/js/22-peakzone-lobby.js?v=20261228-owner-kick-panel-phone-verified-01"></script>
+    <script src="/assets/js/22-peakzone-lobby.js?v=20261228-owner-kick-panel-phone-verified-fix-03"></script>
     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05&rev=20261225-boardroom-delete-palette-01&ui=20261225-chess-room-focus-01&fix=20261226-board-server-03&restore=20261228-boardroom-entry-02&multiGames=20261228-full-rules-wallet-ui-02"></script>
 <script src="/assets/js/17-push-notifications.js?v=20261228-hide-enabled-push-card-03&base=private-member-id-01"></script>
 <script src="/assets/js/25-peakzone-community.js?v=20261228-reels-controls-14"></script>

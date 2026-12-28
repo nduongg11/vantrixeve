@@ -608,14 +608,14 @@
   async function uploadFile(file) {
     const signed=await api('upload_sign',{mime:file.type,size:file.size});
     const sb=client(); if(!sb?.storage)throw new Error('Storage chưa sẵn sàng.');
-    const {error}=await sb.storage.from('pz-community').uploadToSignedUrl(signed.path,signed.token,file,{contentType:file.type,upsert:false});
+    const {error}=await sb.storage.from('pz-community').uploadToSignedUrl(signed.path,signed.token,file,{contentType:file.type,upsert:false,cacheControl:'2592000'});
     if(error)throw error;
     return {path:signed.path,mime:file.type,name:file.name,size:file.size};
   }
   async function uploadCourtImage(file) {
     const signed=await api('court_image_upload_sign',{mime:file.type,size:file.size});
     const sb=client(); if(!sb?.storage)throw new Error('Storage chưa sẵn sàng.');
-    const {error}=await sb.storage.from('pz-community').uploadToSignedUrl(signed.path,signed.token,file,{contentType:file.type,upsert:false});
+    const {error}=await sb.storage.from('pz-community').uploadToSignedUrl(signed.path,signed.token,file,{contentType:file.type,upsert:false,cacheControl:'2592000'});
     if(error)throw error;
     return {path:signed.path,url:signed.url};
   }
@@ -759,7 +759,7 @@
     if (!script) {
       script = document.createElement('script');
       script.id = 'vtReelsModuleScript';
-      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-transparent-autoplay-04';
+      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-preload-06';
       script.async = true;
     }
     script.dataset.loading = 'true';

@@ -180,13 +180,19 @@
     const r=cardRank(id), s=['♠','♣','♦','♥'][cardSuit(id)]||'';
     return `${r<=10?r:r===11?'J':r===12?'Q':r===13?'K':r===14?'A':'2'}${s}`;
   };
-  const shuffledDeck = (rng) => {
+  const shuffledDeck = (rng, openingHandSize = 0) => {
     const a=Array.from({length:52},(_,i)=>i);
     const random=typeof rng==='function'?rng:()=>{
       if(typeof crypto!=='undefined'&&crypto.getRandomValues){const b=new Uint32Array(1);crypto.getRandomValues(b);return b[0]/4294967296;}
       return Math.random();
     };
     for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+    // A required opening card must be in a uniformly selected dealt slot.
+    const opener = a.indexOf(0);
+    if (openingHandSize && opener >= openingHandSize) {
+      const slot = Math.floor(random() * openingHandSize);
+      [a[opener],a[slot]] = [a[slot],a[opener]];
+    }
     return a;
   };
   const cardScore = id => {const r=cardRank(id);return r===14?1:r===15?2:r;};
@@ -232,7 +238,7 @@
   const samPenalty = hand => hand.reduce((sum,c)=>sum+(cardRank(c)===15?15:cardRank(c)===14?10:cardRank(c)>=11?10:1),0);
   const samloc = {
     start(players,rng){
-      const seats=players.slice(0,4),deck=shuffledDeck(rng),hands={};
+      const seats=players.slice(0,4),deck=shuffledDeck(rng,seats.length*10),hands={};
       seats.forEach(s=>hands[s]=deck.splice(0,10));
       const starter=seats.find(s=>hands[s].includes(0))||seats[0];
       const state={players:seats,hands,turn:starter,trick:null,passed:[],lastPlayer:null,firstMove:true,moveHistory:[],winner:null,samCaller:null,samBlocked:false,samBlocker:null,handCounts:Object.fromEntries(seats.map(s=>[s,hands[s].length]))};

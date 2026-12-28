@@ -272,6 +272,7 @@
     if(loading) return; loading=true;
     try {
       const res=await call('pz_board_list_rooms',{p_token:a.token});
+      if(!host || a.token!==actorToken())return;
       if(res?.status==='unauthorized') throw new Error('Phiên khách đã hết hạn. Hãy vào lại phòng xé vé.');
       if(res?.status!=='ok') throw new Error('Không tải được danh sách phòng cờ.');
       rooms=Array.isArray(res.rooms)?res.rooms.filter(r=>Number(r.coin_bet??0)===0):[];
@@ -300,6 +301,7 @@
     if(host && host!==root) {
       host.removeEventListener('click',onClick);
       host.removeEventListener('submit',onSubmit);
+      delete host.dataset.pzbBound;
     }
     host=root;
     ensureStateChannel();
@@ -383,7 +385,7 @@
       <small>Bạn giữ ghế đầu tiên. Người khác có thể vào xem và xin tham gia.</small>
     </form>
     <div id="pzb-room-list-live">${renderRoomListLive()}</div>
-    <div class="pzb-note">Tài khoản khách: <b>${esc(a?.name||'Khách')}</b>. Danh sách phòng giới hạn theo mã sân của phiên đăng nhập hiện tại.</div>`;
+    <div class="pzb-note">Tài khoản khách: <b>${window.PZVerifiedPhoneHtml({name:a?.name||'Khách',member_id:actorId()})}</b>. Danh sách phòng giới hạn theo mã sân của phiên đăng nhập hiện tại.</div>`;
   }
 
   function roomCard(room) {
@@ -393,7 +395,7 @@
     return `<article class="pzb-room-card"><div class="pzb-room-top"><span class="pzb-game-chip">${room.game_type==='chess'?'♞ CỜ VUA':room.game_type==='xiangqi'?'帥 CỜ TƯỚNG':room.game_type==='samloc'?'🂡 SÂM LỐC':'🃏 PHỎM'}</span><span class="pzb-status">${status}</span></div>
       <h3>${esc(room.name)}</h3><div class="pzb-room-code">MÃ PHÒNG: <b>${esc(room.code)}</b></div>
       <div class="pzb-counts"><span>🎮 ${players.length}/${cap} người chơi</span><span>👁 ${viewers.length} người xem</span></div>
-      <div class="pzb-small-list">${players.map(m=>`<span>${esc(SEAT_LABEL[m.seat]||m.seat)} · ${esc(m.name)} · ${m.online?'Đang online':'Offline · vẫn giữ ghế'}</span>`).join('')||'<span>Chưa có người chơi</span>'}</div>
+      <div class="pzb-small-list">${players.map(m=>`<span>${esc(SEAT_LABEL[m.seat]||m.seat)} · ${window.PZVerifiedPhoneHtml(m)} · ${m.online?'Đang online':'Offline · vẫn giữ ghế'}</span>`).join('')||'<span>Chưa có người chơi</span>'}</div>
       <div class="pzb-room-card-actions"><button type="button" class="pzb-primary" data-act="open" data-room="${esc(room.id)}">Vào phòng / Xem bàn cờ</button>${room.is_creator?`<button type="button" class="pzb-danger" data-act="delete-room" data-room="${esc(room.id)}">🗑 Xóa phòng</button>`:''}</div></article>`;
   }
 
@@ -405,11 +407,11 @@
     const side=me?.seat==='white'?'w':me?.seat==='black'?'b':me?.seat||'';
     const gameStatus=game?statusLabel(game,side):`Đang chờ ${required}–${cap} người chơi`;
     const seatText=me?.seat?(SEAT_LABEL[me.seat]||me.seat):'Đang xem';
-    const memberMarkup=(room.members||[]).map(m=>`<div class="pzb-member"><span class="pzb-member-role">${m.seat?(SEAT_LABEL[m.seat]||m.seat):'👁 Người xem'}</span><b>${esc(m.name)}${String(m.member_id)===actorId()?' (Bạn)':''}</b><span class="pzb-mic-state">${m.online?'🟢 Đang online':'🟡 Offline · vẫn giữ vị trí'} · ${m.mic_enabled?'🎙️ Mic bật':'🔇 Mic tắt'}</span></div>`).join('')||'<p>Chưa có ai trong phòng.</p>';
+    const memberMarkup=(room.members||[]).map(m=>`<div class="pzb-member"><span class="pzb-member-role">${m.seat?(SEAT_LABEL[m.seat]||m.seat):'👁 Người xem'}</span><b>${window.PZVerifiedPhoneHtml(m)}${String(m.member_id)===actorId()?' (Bạn)':''}</b><span class="pzb-mic-state">${m.online?'🟢 Đang online':'🟡 Offline · vẫn giữ vị trí'} · ${m.mic_enabled?'🎙️ Mic bật':'🔇 Mic tắt'}</span></div>`).join('')||'<p>Chưa có ai trong phòng.</p>';
     const seatOptions=cardGame?['p1','p2','p3','p4'].map((v,i)=>`<option value="${v}">Người chơi ${i+1}</option>`).join(''):'<option value="white">Trắng / Đỏ</option><option value="black">Đen</option>';
     const seatRequest=me&&!me.seat?`<div class="pzb-request"><label>Xin vào vị trí<select id="pzb-request-seat"><option value="auto">Vị trí còn trống bất kỳ</option>${seatOptions}</select></label><button class="pzb-primary" data-act="request" ${minePending?'disabled':''}>${minePending?'Đã gửi yêu cầu':'Xin vào chơi'}</button></div>`:'';
     const joinView=!me?'<button class="pzb-primary" data-act="join-active">Vào xem phòng</button>':'';
-    const requestMarkup=canReview(room)&&(room.requests||[]).length?`<h4 class="pzb-subtitle">Yêu cầu xin vào chơi</h4>${room.requests.map(q=>`<div class="pzb-request-row"><span><b>${esc(q.name)}</b><small>Xin: ${q.requested_seat==='auto'?'vị trí trống':(SEAT_LABEL[q.requested_seat]||q.requested_seat)}</small></span><span><button data-act="review" data-request="${esc(q.id)}" data-approve="1" class="pzb-approve">Duyệt</button><button data-act="review" data-request="${esc(q.id)}" data-approve="0" class="pzb-reject">Từ chối</button></span></div>`).join('')}`:'';
+    const requestMarkup=canReview(room)&&(room.requests||[]).length?`<h4 class="pzb-subtitle">Yêu cầu xin vào chơi</h4>${room.requests.map(q=>`<div class="pzb-request-row"><span><b>${window.PZVerifiedPhoneHtml(q)}</b><small>Xin: ${q.requested_seat==='auto'?'vị trí trống':(SEAT_LABEL[q.requested_seat]||q.requested_seat)}</small></span><span><button data-act="review" data-request="${esc(q.id)}" data-approve="1" class="pzb-approve">Duyệt</button><button data-act="review" data-request="${esc(q.id)}" data-approve="0" class="pzb-reject">Từ chối</button></span></div>`).join('')}`:'';
     const deleteRoom=room.is_creator?`<button type="button" class="pzb-danger" data-act="delete-room" data-room="${esc(room.id)}">Xóa phòng cờ</button>`:'';
     const startButton=canStart?`<button class="pzb-primary pzb-focus-start" data-act="start-game">Bắt đầu ván</button>`:'';
     const resignButton=game?.status==='playing'&&me?.seat?'<button class="pzb-danger pzb-resign" data-act="resign">Xin thua</button>':'';
@@ -483,7 +485,7 @@
     const whiteName=room.members.find(m=>m.seat==='white')?.name||'Chờ người chơi';
     const blackName=room.members.find(m=>m.seat==='black')?.name||'Chờ người chơi';
     const whiteActive=game.status==='playing'&&pos.turn==='w', blackActive=game.status==='playing'&&pos.turn==='b';
-    const playerMarkup=`<div class="pzb-player-strip"><div class="pzb-player-card white ${whiteActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'帥':'♔'}</span><span class="pzb-player-meta"><b>${esc(whiteName)}</b><small>${kind==='xiangqi'?'ĐỎ':'TRẮNG'} · ${whiteActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div><div class="pzb-player-card black ${blackActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'將':'♚'}</span><span class="pzb-player-meta"><b>${esc(blackName)}</b><small>ĐEN · ${blackActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div></div>`;
+    const playerMarkup=`<div class="pzb-player-strip"><div class="pzb-player-card white ${whiteActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'帥':'♔'}</span><span class="pzb-player-meta"><b>${window.PZVerifiedPhoneHtml(room.members.find(m=>m.seat==='white') || {name:whiteName})}</b><small>${kind==='xiangqi'?'ĐỎ':'TRẮNG'} · ${whiteActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div><div class="pzb-player-card black ${blackActive?'active':''}"><span class="pzb-player-badge">${kind==='xiangqi'?'將':'♚'}</span><span class="pzb-player-meta"><b>${window.PZVerifiedPhoneHtml(room.members.find(m=>m.seat==='black') || {name:blackName})}</b><small>ĐEN · ${blackActive?'ĐANG ĐI':'CHỜ LƯỢT'}</small></span></div></div>`;
     return `<div class="pzb-board-wrap">${playerMarkup}
       ${kind==='chess'?'<div class="pzb-chess-wrap">'+boardMarkup+'</div>':boardMarkup}
       <div class="pzb-board-status">${game.status==='playing'?(canMove?'Đến lượt bạn':`Đang chờ ${pos.turn==='w'?'Trắng/Đỏ':'Đen'} đi`):esc(game.result_reason||'Ván cờ chờ bắt đầu')}</div>
@@ -500,7 +502,7 @@
     const count=seat=>Number(bundle.handCounts?.[seat] ?? hands[seat]?.length ?? 0);
     const playerCards=players.map((seat,i)=>{
       const member=room.members.find(m=>m.seat===seat), active=game.status==='playing'&&bundle.turn===seat;
-      return `<div class="pzb-card-player ${active?'active':''}"><span class="pzb-card-avatar">${i+1}</span><span><b>${esc(member?.name||'Đang chờ người chơi')}</b><small>${active?'ĐANG ĐẾN LƯỢT':SEAT_LABEL[seat]||seat} · ${count(seat)} lá</small></span></div>`;
+      return `<div class="pzb-card-player ${active?'active':''}"><span class="pzb-card-avatar">${i+1}</span><span><b>${member ? window.PZVerifiedPhoneHtml(member) : 'Đang chờ người chơi'}</b><small>${active?'ĐANG ĐẾN LƯỢT':SEAT_LABEL[seat]||seat} · ${count(seat)} lá</small></span></div>`;
     }).join('');
     const cardBtn=id=>`<button type="button" class="pzb-playing-card ${selectedCards.has(id)?'picked':''}" data-act="card-tap" data-card="${id}" ${myTurn?'':'disabled'} aria-pressed="${selectedCards.has(id)}">${esc(G.cardText(id))}</button>`;
     const handMarkup=hand.slice().sort((a,b)=>G.cardRank(a)-G.cardRank(b)||G.cardSuit(a)-G.cardSuit(b)).map(cardBtn).join('');
@@ -586,8 +588,16 @@
     if(ev.target?.id!=='pzb-create-form')return;
     ev.preventDefault();
     const form=ev.target, fd=new FormData(form), code=String(fd.get('code')||'').trim().toUpperCase(), name=String(fd.get('name')||'').trim(), kind=String(fd.get('game_type')||'chess');
+    if (form.dataset.pending) return;
+    if (!/^[A-Z0-9][A-Z0-9_-]{2,15}$/.test(code) || name.length < 2 || name.length > 60 || !Object.hasOwn(LABEL,kind))
+      return notify('Kiểm tra mã phòng và tên phòng (2–60 ký tự).','error');
+    const submit = form.querySelector('[type=submit]');
+    form.dataset.pending = '1';
+    form.setAttribute('aria-busy','true');
+    submit.disabled = true;
+    submit.textContent = 'Đang tạo phòng…';
     try {
-      const res=await call('pz_board_create_room',{p_token:actorToken(),p_code:code,p_name:name,p_game_type:kind,p_initial_state:initialBundle(kind),p_coin_bet:0});
+      const res=await call('pz_board_create_room',{p_token:actorToken(),p_code:code,p_name:name,p_game_type:kind,p_initial_state:initialBundle(kind)});
       if(res.status==='code_taken')return notify('Mã phòng đã có người sử dụng. Hãy chọn mã khác.','error');
       if(res.status==='name_taken')return notify('Tên phòng đang được sử dụng. Hãy đặt tên riêng khác.','error');
       if(res.status==='invalid')return notify('Thông tin chưa hợp lệ: mã phòng cần 3–16 ký tự, bắt đầu bằng chữ/số; tên phòng tối thiểu 2 ký tự.','error');
@@ -596,6 +606,12 @@
       if(res.status!=='ok')throw new Error('Không tạo được phòng: '+String(res.status||'lỗi không xác định'));
       activeRoomId=res.room_id; selectedSquare=-1; selectedCards.clear(); await refresh(); await ensureVoiceChannel(currentRoom()); notify('Đã tạo phòng công khai.','success');
     } catch(e){showError(e);}
+    finally {
+      delete form.dataset.pending;
+      form.removeAttribute('aria-busy');
+      submit.disabled = false;
+      submit.textContent = 'Tạo phòng công khai';
+    }
   }
 
   async function onClick(ev) {
@@ -742,6 +758,7 @@
     if(!room||!sb())return;
     if(voiceChannel&&voiceRoomId===String(room.id))return;
     await disconnectVoice();
+    if (String(activeRoomId) !== String(room.id) || !actorToken()) return;
     voiceRoomId=String(room.id);
     const a=auth();
     voiceChannel=sb().channel('pz-board-voice:'+room.id,{config:{broadcast:{self:false},presence:{key:String(a.memberId)}}})
@@ -819,53 +836,79 @@
       peer=peer||makePeer(id,name); if(peer.pc.remoteDescription)await peer.pc.addIceCandidate(m.data);else peer.ice.push(m.data);
     }
   }
+  let micEpoch = 0, requestingMic = false;
   async function toggleMic() {
+    if (requestingMic) return;
     if(!activeRoomId)return;
     if(micOn) {await setMic(false);return;}
     if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return notify('Trình duyệt cần HTTPS và hỗ trợ micro/WebRTC.','error');
+    const epoch = ++micEpoch, id = activeRoomId;
+    requestingMic = true;
+    const cancelled = () => epoch !== micEpoch || activeRoomId !== id;
     try {
       peerIce=[...baseIce,...await fetchTurnServers()];
-      voiceStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      if (cancelled()) return;
+      const capture=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      if (cancelled()) { capture.getTracks().forEach(track=>track.stop()); return; }
+      voiceStream=capture;
       micOn=true;
       const res=await call('pz_board_set_mic',{p_token:actorToken(),p_room_id:activeRoomId,p_enabled:true});
+      if (cancelled()) return;
       if(res.status!=='ok')throw new Error('Không cập nhật được trạng thái mic.');
       const a=auth(); if(voiceChannel)await voiceChannel.track({memberId:String(a.memberId),name:a.name||'Khách',mic:true});
       for(const id of [...peers.keys()])closePeer(id,true);
       await refresh();await syncVoicePeers();
     } catch(e) {
+      if (cancelled()) return;
       micOn=false;voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;
       try{await call('pz_board_set_mic',{p_token:actorToken(),p_room_id:activeRoomId,p_enabled:false});}catch(_){}
       notify('Không bật được mic: '+(e?.message||'cần cấp quyền micro hoặc cấu hình kết nối'),'error');
-    }
+    } finally { if (epoch === micEpoch) requestingMic = false; }
   }
   async function setMic(on) {
     if(!activeRoomId)return;
     const roomId=activeRoomId;
     if(!on) {
       micOn=false;
+      voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;
       try{await call('pz_board_set_mic',{p_token:actorToken(),p_room_id:roomId,p_enabled:false});}catch(_){}
       if(voiceChannel){try{const a=auth();await voiceChannel.track({memberId:String(a?.memberId||''),name:a?.name||'Khách',mic:false});}catch(_){}}
       for(const id of [...peers.keys()])closePeer(id,true);
-      voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;
       await syncVoicePeers();await refresh();
     }
   }
   async function disconnectVoice() {
-    if(micOn&&activeRoomId)try{await call('pz_board_set_mic',{p_token:actorToken(),p_room_id:activeRoomId,p_enabled:false});}catch(_){}
-    micOn=false;
-    for(const id of [...peers.keys()])closePeer(id,true);
+    micEpoch++; requestingMic=false;
+    const channel=voiceChannel, room=activeRoomId, token=actorToken(), wasOn=micOn;
+    voiceChannel=null;voiceRoomId='';micOn=false;
     voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;
-    if(voiceChannel){try{await voiceChannel.untrack();}catch(_){}try{await sb()?.removeChannel(voiceChannel);}catch(_){}voiceChannel=null;}
-    voiceRoomId='';
+    for(const id of [...peers.keys()])closePeer(id,true);
+    if(wasOn && room && token) call('pz_board_set_mic',{p_token:token,p_room_id:room,p_enabled:false}).catch(()=>{});
+    if(channel){
+      try{await channel.untrack();}catch{}
+      try{await sb()?.removeChannel(channel);}catch{}
+    }
   }
 
+  let leavingRoom = false;
   async function leaveActive(opts={}) {
-    const id=activeRoomId, token=actorToken(); if(!id)return;
-    await disconnectVoice();
-    try{await call('pz_board_leave_room',{p_token:token,p_room_id:id});}catch(e){if(!opts.silent)showError(e);}
-    activeRoomId='';selectedSquare=-1;selectedRevision=-1;
-    if(host)await refresh().catch(()=>{});
-    if(!opts.silent)notify('Đã rời phòng cờ. Mic và kết nối phòng đã ngắt.','success');
+    const id=activeRoomId, token=actorToken();
+    if(!id || leavingRoom)return false;
+    leavingRoom=true;
+    try {
+      await disconnectVoice();
+      if (id !== activeRoomId || token !== actorToken()) return false;
+      const result=await call('pz_board_leave_room',{p_token:token,p_room_id:id});
+      if(!['ok','no_room'].includes(result?.status)) throw new Error('Chưa xác nhận rời phòng. Hãy thử lại.');
+      if (id !== activeRoomId || token !== actorToken()) return false;
+      activeRoomId='';selectedSquare=-1;selectedRevision=-1;selectedCards.clear();
+      if(host)await refresh().catch(showError);
+      if(!opts.silent)notify('Đã rời phòng cờ. Mic và kết nối phòng đã ngắt.','success');
+      return true;
+    } catch(e) {
+      if(!opts.silent)showError(e);
+      return false;
+    } finally { leavingRoom=false; }
   }
 
   // Local logout / switching views may stop media, but never sends a server-side
@@ -876,9 +919,20 @@
     activeRoomId='';selectedSquare=-1;selectedRevision=-1;
   }
 
+  window.addEventListener('vt-session-ended',()=>{
+    clearTimeout(refreshTimer);
+    const old=stateChannel;
+    stateChannel=null;stateCourt='';rooms=[];activeRoomId='';selectedCards.clear();
+    turnCredentials=null;turnExpiresAt=0;
+    if(host){
+      host.removeEventListener('click',onClick);host.removeEventListener('submit',onSubmit);
+      delete host.dataset.pzbBound;host.replaceChildren();host=null;
+    }
+    if(old) Promise.resolve(sb()?.removeChannel(old)).catch(()=>{});
+  });
   window.PZBoardRooms={mount,leaveActive,suspendActive,refresh};
   setInterval(()=>{if(host&&host.isConnected&&activeRoomId&&auth()?.token){call('pz_board_heartbeat',{p_token:actorToken(),p_room_id:activeRoomId}).catch(()=>{});}},12000);
-  setInterval(()=>{if(host&&host.isConnected&&document.visibilityState!=='hidden')refresh().catch(()=>{});},7000);
+  setInterval(()=>{if(host&&host.isConnected&&document.visibilityState!=='hidden'&&!host.closest('[hidden]'))refresh().catch(()=>{});},7000);
   // Closing/reloading a tab only drops local media. It must NOT release the
   // board-room membership or seat; only an explicit leave action may do that.
   window.addEventListener('pagehide',()=>{

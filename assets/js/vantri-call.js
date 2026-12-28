@@ -2,6 +2,7 @@
 (() => {
   let sink = '';
   setInterval(async () => {
+    if (document.hidden || !document.getElementById('pzl')) return;
     const end = document.querySelector('#pzl [data-call="end"]');
     document.querySelectorAll('#pzlVideos .pzl-meet-tile').forEach(tile => {
       const id = tile.id.replace('pzlVid-', '');
@@ -37,6 +38,7 @@
 })();
 /* Phòng Chat Vân Trì: một lối vào cho chat, gọi thoại, gọi video. Gọi lại đúng nút cũ. */
 setInterval(() => {
+  if (document.hidden || !document.getElementById('pzl')) return;
   const head = document.querySelector('#pzl .pzl-conversations .pzl-conv-head');
   if (!head || document.getElementById('vtModes')) return;
   const bar = document.createElement('div');

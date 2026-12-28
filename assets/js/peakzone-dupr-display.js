@@ -56,25 +56,60 @@
     }).join('');
   }
 
-  const VERIFIED_PHONE = '0966936054';
-  const digitsOnly = value => {
-    const digits = String(value ?? '').replace(/\D/g, '');
-    return digits.startsWith('84') && digits.length === 11 ? '0' + digits.slice(2) : digits;
+  // Only server-linked profile and lobby IDs may select the badge.
+  let identities = new Set();
+  const identityKey = value => {
+    if (!value || typeof value !== 'object') return '';
+    const profile = value.profile_id || value.profileId;
+    const member = value.lobbyMemberId || value.member_id || value.memberId || value.id;
+    const id = String(profile || member || '');
+    return /^[a-f0-9-]{36}$/i.test(id) ? (profile ? 'p-' : 'm-') + id : '';
   };
-
-  // The verified mark belongs only to the account linked to this exact phone.
-  // Never infer verification from a display name or nickname.
   function isPeakZoneVerifiedPhone(value) {
-    const phone = value && typeof value === 'object'
-      ? (value.phone || value.mobile || value.phone_number || value.phoneNumber || '')
-      : value;
-    return digitsOnly(phone) === VERIFIED_PHONE;
+    return identities.has(identityKey(value));
   }
-
+  let sequence = 0;
+  function repaint() {
+    root.document?.querySelectorAll('[data-vt-identity]').forEach(el => {
+      const on = identities.has(el.dataset.vtIdentity);
+      if (on !== !!el.firstElementChild) el.innerHTML = on ? badge : '';
+    });
+  }
+  async function refreshVerification() {
+    const current = ++sequence;
+    const ctx = root.PZLobbyCommunityContext?.();
+    const owner = ctx?.token ? ctx.ownerToken : root.PZOwner?.token?.();
+    if (identities.size) { identities.clear(); repaint(); }
+    if ((!ctx?.token && !owner) || typeof sbClient === 'undefined' || !sbClient) return;
+    try {
+      const {data,error} = await sbClient.rpc('vt_verified_ids', {
+        p_token: ctx?.token || '', p_owner: owner || ''
+      });
+      if (error || current !== sequence || !Array.isArray(data)) return;
+      identities = new Set(data.filter(id => /^[pm]-[a-f0-9-]{36}$/i.test(id)));
+      repaint();
+    } catch { /* No trusted result, no badge. */ }
+  }
+  let rosterTimer;
+  root.addEventListener?.('vt-roster-changed', () => {
+    clearTimeout(rosterTimer);
+    rosterTimer = setTimeout(refreshVerification, 450);
+  });
+  root.addEventListener?.('vt-session-ended', () => {
+    clearTimeout(rosterTimer);
+    sequence++;
+    identities.clear();
+    repaint();
+  });
+  for (const event of ['pz-lobby-ready','vt-owner-ready','online','load'])
+    root.addEventListener?.(event, refreshVerification);
+  root.document?.addEventListener('visibilitychange', () => {
+    if (!root.document.hidden) refreshVerification();
+  });
+  const badge = '<span class="pz-verified-user" role="img" aria-label="Tài khoản đã xác minh" title="Tài khoản đã xác minh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 8.2l3 3.1 6.2-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   function verifiedBadgeHtml(value) {
-    return isPeakZoneVerifiedPhone(value)
-      ? '<span class="pz-verified-user" role="img" aria-label="Tài khoản đã xác minh" title="Tài khoản đã xác minh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 8.2l3 3.1 6.2-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
-      : '';
+    const key = identityKey(value);
+    return key ? `<span data-vt-identity="${key}">${identities.has(key) ? badge : ''}</span>` : '';
   }
 
   function verifiedNameHtml(value) {

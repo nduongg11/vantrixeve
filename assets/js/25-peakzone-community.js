@@ -57,13 +57,14 @@
   }
   const api = async (action, extra = {}) => {
     const c = await resolveContext();
-    if (!c?.token) throw new Error('Hãy vào Sảnh chờ hoặc Trà đá Vân Trì trước khi sử dụng Cộng đồng.');
+    if (!c?.token || c.token !== ctx()?.token) throw new Error('Hãy vào Sảnh chờ hoặc Trà đá Vân Trì trước khi sử dụng Cộng đồng.');
     const response = await fetch(baseUrl() + '/functions/v1/pz-community', {
       method:'POST',
       headers:{ 'Content-Type':'application/json', apikey:anonKey(), Authorization:'Bearer ' + anonKey() },
       body:JSON.stringify({ action, p_token:c.token, ...(c.ownerToken ? {p_owner:c.ownerToken} : {}), ...extra })
     });
     const data = await response.json().catch(() => ({}));
+    if (ctx()?.token !== c.token) throw new Error('Phiên đã thay đổi. Hãy mở lại Cộng đồng.');
     if (!response.ok || !data.ok) throw new Error(data.error || `Không kết nối được Cộng đồng (${response.status}).`);
     return data;
   };
@@ -379,7 +380,10 @@
     const stale = document.querySelector('#pzlPane-chat .pzl-chat-header [data-pzc-open="tea"]');
     if (stale && title?.textContent?.trim() !== 'Trà đá Vân Trì') stale.remove();
   }
+  let postMatches = [];
+  const searchingPosts = () => state.searchOpen && state.searchQuery.trim().length >= 2;
   function currentFeedRows() {
+    if (searchingPosts()) return postMatches;
     return state.posts.filter(p => state.filter === 'all' || p.category === state.filter);
   }
   function playerDirectory() {
@@ -413,9 +417,8 @@
     const pid = String(profileId || ''), mid = String(memberId || '');
     return playerDirectory().find(player => (pid && String(player.profile_id || '') === pid) || (mid && String(player.member_id || '') === mid)) || null;
   }
-  function verifiedCommunityName(name, profileId = '', phone = '', memberId = '') {
-    const linked = directoryMemberForProfile(profileId, memberId);
-    const person = { name: String(name || 'Thành viên'), phone: phone || linked?.phone || '' };
+  function verifiedCommunityName(name, profileId = '', memberId = '') {
+    const person = { name: String(name || 'Thành viên'), profile_id:profileId, member_id:memberId };
     return window.PZVerifiedPhoneHtml ? window.PZVerifiedPhoneHtml(person) : esc(person.name);
   }
   function renderPlayerSearchResults() {
@@ -427,7 +430,7 @@
     return matches.map(player => {
       const initials = esc(player.display_name.trim().split(/\s+/).slice(-2).map(part => part[0] || '').join('').toUpperCase() || 'VT');
       const face = player.avatar_url ? `<img src="${esc(player.avatar_url)}" alt="" loading="lazy" decoding="async">` : initials;
-      return `<button type="button" class="pzc-player-result" data-pzc-player="${esc(player.member_id)}"><span class="pzc-player-result-avatar">${face}</span><span class="pzc-player-result-copy"><b>${verifiedCommunityName(player.display_name, player.profile_id, player.phone, player.member_id)}</b><small>${player.online === true ? 'Đang online' : player.online === false ? 'Ngoại tuyến' : 'Thành viên sảnh'}</small></span><span aria-hidden="true">›</span></button>`;
+      return `<button type="button" class="pzc-player-result" data-pzc-player="${esc(player.member_id)}"><span class="pzc-player-result-avatar">${face}</span><span class="pzc-player-result-copy"><b>${verifiedCommunityName(player.display_name, player.profile_id, player.member_id)}</b><small>${player.online === true ? 'Đang online' : player.online === false ? 'Ngoại tuyến' : 'Thành viên sảnh'}</small></span><span aria-hidden="true">›</span></button>`;
     }).join('');
   }
   function render() {
@@ -436,7 +439,7 @@
     const filtered = currentFeedRows();
     const queryReady = state.searchQuery.trim().length >= 2;
     const status = queryReady ? `${playerDirectory().filter(player => player.display_name.toLocaleLowerCase('vi').includes(state.searchQuery.trim().toLocaleLowerCase('vi'))).length} người chơi phù hợp` : (state.searchQuery.trim() ? 'Nhập ít nhất 2 ký tự.' : 'Tìm kiếm theo tên người chơi trong sảnh');
-    const empty = 'Chưa có bài viết. Hãy là người đầu tiên chia sẻ khoảnh khắc tại Vân Trì! 🎾';
+    const empty = searchingPosts() ? searchMessage() : 'Chưa có bài viết. Hãy là người đầu tiên chia sẻ khoảnh khắc tại Vân Trì! 🎾';
     const avatarHtml = avatar(state.profile?.avatar_url,state.profile?.display_name,'44px');
     const topAvatar = document.querySelector('#'+ROOT_ID+' .pzc-top-avatar');
     if (topAvatar) topAvatar.innerHTML = avatarHtml;
@@ -446,16 +449,16 @@
         <div class="pzc-compose-collapsed"><span class="pzc-compose-avatar">${avatar(state.profile?.avatar_url,state.profile?.display_name,'44px')}</span><button class="pzc-compose-open" type="button" data-pzc-compose-open>Chia sẻ điều gì đó...</button><label class="pzc-camera-button" data-pzc-camera aria-label="Chọn ảnh hoặc video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.4-2h7.2l1.4 2h3A2 2 0 0 1 22 9.5v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"></path><circle cx="12" cy="14" r="4"></circle></svg><input name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple hidden></label></div>
         <div class="pzc-compose-expanded" ${state.composeOpen?'':'hidden'}><textarea name="content" maxlength="2200" placeholder="Hôm nay bạn có khoảnh khắc nào muốn chia sẻ?" aria-label="Nội dung bài đăng" inputmode="text" autocomplete="off"></textarea><div class="pzc-compose-row"><select name="category" aria-label="Loại bài viết"><option value="moment">Khoảnh khắc</option><option value="checkin">Check-in tại sân</option><option value="achievement">Thành tích</option><option value="gathering">Giao lưu</option></select><button class="pzc-file-label" type="button" data-pzc-media-pick>📷 Chọn ảnh / video</button><span data-pzc-file-note>Tối đa 10 ảnh hoặc 1 video (60 giây)</span><button class="pzc-compose-close" type="button" data-pzc-compose-close>Thu gọn</button><button class="pzc-primary" type="submit">ĐĂNG BÀI</button></div></div>
       </form>
-      <div class="pzc-search-row" ${state.searchOpen?'':'hidden'}><span aria-hidden="true">⌕</span><input type="search" data-pzc-search maxlength="80" value="${esc(state.searchQuery)}" placeholder="Tìm tên người chơi…" aria-label="Tìm tên người chơi"><button type="button" data-pzc-search-clear aria-label="Xóa tìm kiếm" ${state.searchQuery ? '' : 'hidden'}>×</button></div>
+      <div class="pzc-search-row" ${state.searchOpen?'':'hidden'}><span aria-hidden="true">⌕</span><input type="search" data-pzc-search maxlength="80" value="${esc(state.searchQuery)}" placeholder="Tìm người chơi hoặc bài viết…" aria-label="Tìm người chơi hoặc bài viết"><button type="button" data-pzc-search-clear aria-label="Xóa tìm kiếm" ${state.searchQuery ? '' : 'hidden'}>×</button></div>
       <div class="pzc-search-status" id="pzcSearchStatus" role="status" aria-live="polite" ${state.searchOpen?'':'hidden'}>${esc(status)}</div>
       <div class="pzc-player-search-results" id="pzcPlayerSearchResults" ${state.searchOpen?'':'hidden'}>${state.searchOpen ? renderPlayerSearchResults() : ''}</div>
       <div id="pzcNewBanner"></div>
       <div id="pzcPosts">${filtered.map(renderPost).join('') || `<div class="pzc-empty">${esc(empty)}</div>`}</div>
-      ${state.hasMore?'<button type="button" class="pzc-more" data-pzc-more>TẢI THÊM BÀI CŨ</button>':''}
+      ${state.hasMore && !searchingPosts()?'<button type="button" class="pzc-more" data-pzc-more>TẢI THÊM BÀI CŨ</button>':''}
     `;
   }
   function findPost(postId) {
-    return state.posts.find(p => String(p.id) === String(postId)) || null;
+    return currentFeedRows().find(p => String(p.id) === String(postId)) || state.posts.find(p => String(p.id) === String(postId)) || null;
   }
   function updateSearchFeed() {
     const status = document.getElementById('pzcSearchStatus');
@@ -471,13 +474,49 @@
     }
     if (results) results.innerHTML = renderPlayerSearchResults();
   }
+  function searchMessage() {
+    return state.searchBusy ? 'Đang tìm bài viết…' : state.searchError || 'Không có bài viết phù hợp.';
+  }
+  function paintSearchPosts() {
+    const posts = document.getElementById('pzcPosts');
+    if (!posts) return;
+    const empty = searchingPosts() ? searchMessage() : 'Chưa có bài viết.';
+    posts.innerHTML = currentFeedRows().map(renderPost).join('') || `<div class="pzc-empty">${esc(empty)}</div>`;
+    const more = document.querySelector('#'+ROOT_ID+' [data-pzc-more]');
+    if (more) more.hidden = searchingPosts() || !state.hasMore;
+  }
+  async function searchPosts(query, sequence) {
+    try {
+      const data = await api('search_posts', { query, limit:20 });
+      if (sequence !== state.searchSequence) return;
+      postMatches = data.items || [];
+    } catch {
+      if (sequence === state.searchSequence) state.searchError = 'Không tải được bài viết. Hãy thử lại.';
+    } finally {
+      if (sequence === state.searchSequence && state.open && state.searchOpen) {
+        state.searchBusy = false;
+        paintSearchPosts();
+      }
+    }
+  }
+  function clearSearch() {
+    state.searchSequence++;
+    window.clearTimeout(state.searchTimer);
+    state.searchQuery = ''; state.searchResults = []; state.searchError = '';
+    state.searchBusy = false; postMatches = [];
+  }
   function onRootInput(event) {
     const input = event.target.closest('[data-pzc-search]'); if (!input) return;
     state.searchQuery = String(input.value || '').slice(0,80);
     state.searchError = ''; state.searchResults = []; state.searchBusy = false;
     state.searchSequence++;
     if (state.searchTimer) window.clearTimeout(state.searchTimer);
+    postMatches = [];
+    const query = state.searchQuery.trim(), sequence = state.searchSequence;
+    state.searchBusy = query.length >= 2;
+    if (state.searchBusy) state.searchTimer = window.setTimeout(() => searchPosts(query,sequence),300);
     updateSearchFeed();
+    paintSearchPosts();
   }
   function renderPost(p) {
     const author = p.author || {};
@@ -491,12 +530,14 @@
     const selectedReaction = REACTIONS.find(r => r.id === p.my_reaction || (r.id === 'love' && p.my_reaction === 'like'));
     const reactionOpen = state.reactionOpen.has(p.id);
     const reactionButtons = REACTIONS.map(r=>`<button type="button" data-pzc-react="${esc(p.id)}" data-pzc-reaction="${r.id}" class="${selectedReaction?.id===r.id?'active':''}" aria-label="${r.label}" aria-pressed="${selectedReaction?.id===r.id?'true':'false'}">${r.emoji}</button>`).join('');
-    const authorName = verifiedCommunityName(author.display_name || 'Thành viên', p.author_profile_id || author.id || author.profile_id || '', author.phone || '', p.author_member_id || author.member_id || '');
+    const authorName = verifiedCommunityName(author.display_name || 'Thành viên', p.author_profile_id || author.id || author.profile_id || '', p.author_member_id || author.member_id || '');
     return `<article class="pzc-post" data-pzc-post="${esc(p.id)}"><div class="pzc-post-head">${avatar(author.avatar_url,author.display_name,'54px')}<div class="pzc-post-author"><b>${authorName}${verified}</b><small>${ageLabel(p.created_at)} · ${cat}</small></div><div class="pzc-post-menu"><button type="button" data-pzc-post-menu="${esc(p.id)}" aria-label="Tùy chọn bài viết">⋮</button><div class="pzc-post-menu-panel" data-pzc-post-menu-panel="${esc(p.id)}" hidden>${mine?`<button type="button" data-pzc-edit="${esc(p.id)}">Chỉnh sửa</button><button type="button" data-pzc-delete="${esc(p.id)}">Xóa bài</button>`:`<button type="button" data-pzc-report="${esc(p.id)}">Báo cáo</button>`}</div></div></div><p>${esc(p.content)}</p>${media}<div class="pzc-post-actions"><button type="button" class="pzc-reaction-trigger ${selectedReaction?'liked':''}" data-pzc-reaction-toggle="${esc(p.id)}" aria-expanded="${reactionOpen?'true':'false'}"><span class="pzc-action-emoji">👍 ❤️</span><span>${reactionTotal}</span></button><div class="pzc-reaction-picker" data-pzc-reaction-picker="${esc(p.id)}" ${reactionOpen?'':'hidden'}>${reactionButtons}</div><button type="button" data-pzc-comments="${esc(p.id)}"><svg class="pzc-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8.5 8 9.5 9.5 0 0 1-4-.9L3 20l1.4-4A8.5 8.5 0 1 1 20 11.5Z"></path></svg><span>${Number(p.comment_count)||0}</span></button><button type="button" data-pzc-share="${esc(p.id)}"><svg class="pzc-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l7 7-7 7"></path><path d="M21 12H9a6 6 0 0 0-6 6"></path></svg><span>Chia sẻ</span></button></div><div class="pzc-comments" data-pzc-comment-area="${esc(p.id)}" ${state.commentsOpen.has(p.id)?'':'hidden'}><div>${preview}</div><form class="pzc-comment-form" data-pzc-comment-form="${esc(p.id)}"><input type="hidden" name="parent_comment_id" value="${state.replyingTo?.postId===p.id?esc(state.replyingTo.commentId):''}"><input name="content" maxlength="1200" placeholder="${state.replyingTo?.postId===p.id?'Trả lời '+esc(state.replyingTo.authorName):'Viết bình luận…'}" required><button type="submit" style="border:0;color:#fff;padding:0 15px;font-size:13px;font-weight:900">GỬI</button></form><div class="pzc-comment-tools"><button type="button" class="pzc-sticker-toggle" data-pzc-sticker-toggle="${esc(p.id)}">😊 Gửi nhãn dán</button><div class="pzc-sticker-picker" data-pzc-sticker-picker="${esc(p.id)}" hidden>${stickerPickerHtml(p.id)}</div></div></div></article>`;
   }
   async function loadRoomProfiles() {
     try {
+      const token = ctx()?.token;
       const result = await api('room_profiles');
+      if (!token || ctx()?.token !== token) return;
       state.profiles = new Map((result.members || []).map(x => [String(x.member_id), x]));
       window.PZCommunityProfileForMember = id => state.profiles.get(String(id)) || null;
       window.dispatchEvent(new CustomEvent('pz-community-profiles-updated'));
@@ -533,18 +574,13 @@
       .subscribe();
   }
   async function refreshTop() {
-    const old = state.posts[0]?.created_at;
+    const token=ctx()?.token;
     const data = await api('bootstrap',{limit:20});
+    if (!state.open || token!==ctx()?.token) return;
     state.profile=data.profile;
     const incoming = data.items || [];
-    const existing = new Set(state.posts.map(p=>p.id));
-    const fresh = incoming.filter(p=>!existing.has(p.id));
-    if (fresh.length) state.posts = [...fresh,...state.posts];
-    else if (!old) state.posts=incoming;
-    else {
-      const updated = new Map(incoming.map(p=>[p.id,p]));
-      state.posts = state.posts.map(p=>updated.get(p.id) || p);
-    }
+    const updated = new Map(incoming.map(p => [p.id,p]));
+    state.posts = [...updated.values(), ...state.posts.filter(p => !updated.has(p.id))];
     state.lastLoadedAt=Date.now(); state.newItems=0; render();
   }
   let homeWarmPromise = null;
@@ -558,7 +594,7 @@
       const profile = profileMember(post.author_profile_id || author.id);
       const memberId = profile?.member_id || '';
       const name = author.display_name || 'Thành viên';
-      const nameHtml = verifiedCommunityName(name, post.author_profile_id || author.id || '', author.phone || '');
+      const nameHtml = verifiedCommunityName(name, post.author_profile_id || author.id || '');
       const initials = String(name || 'VT').trim().split(/\s+/).slice(-2).map(part => part[0] || '').join('').toUpperCase() || 'VT';
       const face = `<button type="button" class="vt-feed-avatar" ${memberId ? `data-user="${esc(memberId)}"` : 'disabled'} aria-label="Xem hồ sơ ${esc(name)}">${author.avatar_url ? `<img src="${esc(author.avatar_url)}" alt="" loading="lazy" decoding="async">` : `<span>${esc(initials)}</span>`}</button>`;
       const text = String(post.content || '').trim();
@@ -581,6 +617,7 @@
       }
       state.cacheKey = cacheKey;
       const data = await api('bootstrap', { limit: 6 });
+      if (ctx()?.token !== c.token || state.open) return false;
       state.profile = data.profile;
       state.posts = data.items || [];
       state.nextBefore = data.next_before;
@@ -599,13 +636,15 @@
     state.busy=true;
     if (!state.posts.length) renderLoading();
     try {
+      const token=ctx()?.token;
       const data=await api('bootstrap',{limit:20});
+      if (!state.open || token!==ctx()?.token) return;
       state.profile=data.profile; state.posts=data.items||[]; state.nextBefore=data.next_before; state.hasMore=!!data.has_more;
       state.lastLoadedAt=Date.now();
       // Paint the feed immediately. Room avatars and profile subscriptions are
       // background enrichment and must never block opening the feed.
       render();
-      subscribeProfileRealtime(); subscribeRealtime();
+      if (state.open) { subscribeProfileRealtime(); subscribeRealtime(); }
       void loadRoomProfiles();
     } finally { state.busy=false; }
   }
@@ -613,7 +652,7 @@
   async function loadMore() {
     if(state.busy||!state.hasMore||!state.nextBefore)return;
     state.busy=true; const btn=document.querySelector('#'+ROOT_ID+' [data-pzc-more]'); if(btn){btn.disabled=true;btn.textContent='ĐANG TẢI…';}
-    try { const data=await api('bootstrap',{limit:20,before:state.nextBefore}); state.posts.push(...(data.items||[]));state.nextBefore=data.next_before;state.hasMore=!!data.has_more;render(); }
+    try { const data=await api('bootstrap',{limit:20,before:state.nextBefore}); state.posts = [...new Map([...state.posts,...(data.items||[])].map(p=>[p.id,p])).values()];state.nextBefore=data.next_before;state.hasMore=!!data.has_more;render(); }
     catch(e){alert(e.message);} finally{state.busy=false;}
   }
   async function transferSignedUpload(file, signed) {
@@ -790,7 +829,7 @@
     if (!script) {
       script = document.createElement('script');
       script.id = 'vtReelsModuleScript';
-      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-controls-15';
+      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-controls-15&rev=vt2&hash=31d159ae2026';
       script.async = true;
     }
     script.dataset.loading = 'true';
@@ -823,7 +862,7 @@
       else close();
       return;
     }
-    if(target.hasAttribute('data-pzc-search-toggle')){state.searchOpen=!state.searchOpen;render();if(state.searchOpen){if(!state.profiles.size)void loadRoomProfiles().then(()=>{if(state.open&&state.searchOpen)updateSearchFeed();});document.querySelector('#'+ROOT_ID+' [data-pzc-search]')?.focus();}return;}
+    if(target.hasAttribute('data-pzc-search-toggle')){clearSearch();state.searchOpen=!state.searchOpen;render();if(state.searchOpen){if(!state.profiles.size)void loadRoomProfiles().then(()=>{if(state.open&&state.searchOpen)updateSearchFeed();});document.querySelector('#'+ROOT_ID+' [data-pzc-search]')?.focus();}return;}
     if(target.hasAttribute('data-pzc-player')){const memberId=String(target.dataset.pzcPlayer||'');const player=state.searchResults.find(item=>String(item.member_id)===memberId)||playerDirectory().find(item=>String(item.member_id)===memberId);if(player&&typeof window.VTCommunityProfile==='function'){window.VTCommunityProfile({id:player.profile_id||player.member_id,member_id:player.member_id,display_name:player.display_name,avatar_url:player.avatar_url});}else if(player&&typeof window.VTProfile==='function'){window.VTProfile(player.member_id,player,false);}return;}
     if(target.hasAttribute('data-pzc-notifications')){const bell=document.querySelector('#vtHome [data-vt="bell"]');if(bell){close();bell.click();}else alert('Mục thông báo sẽ xuất hiện tại trang chủ Vân Trì.');return;}
     if(target.hasAttribute('data-pzc-compose-open')){state.composeOpen=true;const expanded=document.querySelector('#'+ROOT_ID+' .pzc-compose-expanded');if(expanded)expanded.hidden=false;document.querySelector('#'+ROOT_ID+' [data-pzc-compose] textarea')?.focus();return;}
@@ -831,7 +870,7 @@
     if(target.hasAttribute('data-pzc-media-pick')){document.querySelector('#'+ROOT_ID+' [data-pzc-compose] input[name="media"]')?.click();return;}
     if(target.hasAttribute('data-pzc-camera')){state.composeOpen=true;const expanded=document.querySelector('#'+ROOT_ID+' .pzc-compose-expanded');if(expanded)expanded.hidden=false;return;}
     if(target.hasAttribute('data-pzc-post-menu')){const id=target.dataset.pzcPostMenu;const panel=document.querySelector(`[data-pzc-post-menu-panel="${CSS.escape(id)}"]`);if(panel)panel.hidden=!panel.hidden;return;}
-    if(target.hasAttribute('data-pzc-search-clear')){state.searchQuery='';state.searchResults=[];state.searchError='';state.searchBusy=false;state.searchSequence++;if(state.searchTimer)window.clearTimeout(state.searchTimer);render();document.querySelector('#'+ROOT_ID+' [data-pzc-search]')?.focus();return;}
+    if(target.hasAttribute('data-pzc-search-clear')){clearSearch();updateSearchFeed();paintSearchPosts();return;}
     if(target.hasAttribute('data-pzc-avatar')){document.getElementById('pzcAvatarFile')?.click();return;}
     if(target.dataset.pzcFilter){state.filter=target.dataset.pzcFilter;render();return;}
     if(target.hasAttribute('data-pzc-more')){await loadMore();return;}
@@ -901,7 +940,7 @@
       if(box)box.innerHTML=`<div class="pzc-error">${esc(e.message)}<br><br>Hãy kiểm tra migration 43, migration 49 và Edge Function pz-community đã được triển khai.</div>`;
     }
   }
-  function close(){const root=document.getElementById(ROOT_ID);root?.classList.remove('open');state.open=false;state.searchSequence++;if(state.searchTimer)window.clearTimeout(state.searchTimer);document.documentElement.classList.remove('pzc-modal-open');document.body.classList.remove('pzc-modal-open');if(state.channel){try{client()?.removeChannel(state.channel);}catch(_){}state.channel=null;}if(state.profileChannel){try{client()?.removeChannel(state.profileChannel);}catch(_){}state.profileChannel=null;}}
+  function close(){clearSearch();state.searchOpen=false;const root=document.getElementById(ROOT_ID);root?.classList.remove('open');state.open=false;document.documentElement.classList.remove('pzc-modal-open');document.body.classList.remove('pzc-modal-open');if(state.channel){try{client()?.removeChannel(state.channel);}catch(_){}state.channel=null;}if(state.profileChannel){try{client()?.removeChannel(state.profileChannel);}catch(_){}state.profileChannel=null;}}
   document.addEventListener('change',event=>{
     if(event.target?.id==='pzcAvatarFile'){changeAvatar(event.target.files?.[0]);event.target.value='';}
     if(event.target?.matches('#'+ROOT_ID+' input[name="media"]')){const files=[...(event.target.files||[])];const note=document.querySelector('#'+ROOT_ID+' [data-pzc-file-note]');if(note)note.textContent=files.length?files.map(f=>f.name).join(', ').slice(0,120):'Tối đa 10 ảnh hoặc 1 video (60 giây)';}
@@ -912,7 +951,14 @@
   const observer = new MutationObserver(() => { if(!state.open)injectEntryButtons(); });
   const start = () => { injectEntryButtons(); observer.observe(document.body,{childList:true,subtree:true,characterData:true}); };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
-  window.addEventListener('pz-lobby-ready',()=>{loadRoomProfiles();subscribeProfileRealtime();injectEntryButtons();void warmHome(true);});
+  window.addEventListener('vt-session-ended', () => {
+    close();
+    state.posts=[]; state.profiles.clear(); state.profile=null; state.cacheKey='';
+    state.lastLoadedAt=0; state.nextBefore=null; state.hasMore=false;
+    state.commentsOpen.clear(); state.reactionOpen.clear(); state.replyingTo=null;
+    document.getElementById('pzcContent')?.replaceChildren();
+  });
+  window.addEventListener('pz-lobby-ready',()=>{subscribeProfileRealtime();injectEntryButtons();void warmHome(true);});
   window.PZCommunityProfileForMember = id => state.profiles.get(String(id)) || null;
   window.PZCommunityFetchProfileById = fetchProfileById;
   window.PZCommunityToggleFollow = toggleFollow;
@@ -949,7 +995,7 @@
     const d = document.createElement('div');
     d.className = 'vt-author';
     d.style.cssText = 'position:fixed;inset:0;z-index:2147483000;overflow:auto;background:#f1f5f9;color:#0f172a;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 30px';
-    d.innerHTML = `<button type="button" style="min-height:44px;padding:8px 14px">‹ Quay lại</button><div style="display:flex;flex-direction:column;align-items:center">${avatar(author.avatar_url, author.display_name, '96px')}<h2>${verifiedCommunityName(author.display_name, author.id || '', author.phone || '')}</h2></div><div style="pointer-events:none">${state.posts.filter(p => p.author_profile_id === author.id).map(renderPost).join('')}</div>`;
+    d.innerHTML = `<button type="button" style="min-height:44px;padding:8px 14px">‹ Quay lại</button><div style="display:flex;flex-direction:column;align-items:center">${avatar(author.avatar_url, author.display_name, '96px')}<h2>${verifiedCommunityName(author.display_name, author.id || '')}</h2></div><div style="pointer-events:none">${state.posts.filter(p => p.author_profile_id === author.id).map(renderPost).join('')}</div>`;
     d.querySelector('button').onclick = ev => { ev.stopPropagation(); d.remove(); };
     root.append(d);
   });

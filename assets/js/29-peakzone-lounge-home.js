@@ -409,7 +409,7 @@
     const onlineMembers = members.filter(member => member.online !== false).slice(0, 6);
     card.innerHTML = `
       <div class="pz-home-side-heading"><span class="pz-home-online-dot"></span><b>Thành viên online</b><small>${members.length ? `${members.filter(member => member.online !== false).length} người` : 'Đang đồng bộ'}</small></div>
-      <div class="pz-home-online-list">${onlineMembers.length ? onlineMembers.map(member => `<div class="pz-home-online-row">${memberAvatar(member)}<span>${esc(member.name || 'Thành viên')}</span><i></i></div>`).join('') : '<p class="pz-home-empty">Chưa có dữ liệu thành viên online từ sảnh.</p>'}</div>
+      <div class="pz-home-online-list">${onlineMembers.length ? onlineMembers.map(member => `<div class="pz-home-online-row">${memberAvatar(member)}<span>${window.PZVerifiedPhoneHtml(member)}</span><i></i></div>`).join('') : '<p class="pz-home-empty">Chưa có dữ liệu thành viên online từ sảnh.</p>'}</div>
       ${members.length > 6 ? '<button type="button" data-home-online-more>Xem thêm⌄</button>' : ''}`;
     card.querySelector('[data-home-online-more]')?.addEventListener('click', () => window.PZLobbyOpen?.());
   }

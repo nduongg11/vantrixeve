@@ -9,13 +9,6 @@
 
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  // Blue verification mark used in both personal and public profile headers.
-  if (!document.getElementById('vtVerifiedPhoneBadgeStyle')) {
-    const verifiedStyle = document.createElement('style');
-    verifiedStyle.id = 'vtVerifiedPhoneBadgeStyle';
-    verifiedStyle.textContent = '.vt-profile-verified{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:16px;height:16px;min-width:16px;margin-left:4px;border-radius:50%;background:#1d9bf0;color:#fff;font:900 10px/16px Arial,sans-serif;vertical-align:-3px;box-shadow:0 1px 3px rgba(0,0,0,.22);flex:0 0 16px}';
-    (document.head || document.documentElement).appendChild(verifiedStyle);
-  }
 
   // The guest lounge redesign and the PeakZone main home share #tab-rooms.
   // Keep two explicit presentation modes so the Home action can return to the
@@ -361,7 +354,6 @@
   const isUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ''));
 
   const phoneDigits = value => String(value || '').replace(/\D/g, '');
-  const isVerifiedPhone = value => { const digits = phoneDigits(value); return digits === '0966936054' || digits === '84966936054'; };
   const getMembers = () => {
     // Prefer the live lobby closure over the last rendered public cache.
     const liveRows = window.PZGetCurrentLobbyMembers?.();
@@ -597,7 +589,7 @@
         const app = appState() || {};
         // Personal profile can be opened from a partial lobby row that omits
         // phone. Resolve the linked phone from the signed-in session and the
-        // matched PeakZone player as well; verification remains phone-only.
+        // matched PeakZone player as well.
         const linkedPhones = [member.phone, member.mobile, me?.phone, window.session?.phone,
           mapped.phone, mapped.mobile, data.phone, data.mobile]
           .map(value => String(value || '').replace(/\D/g, ''))
@@ -638,8 +630,6 @@
         const username = usernameSource
           ? '@' + String(usernameSource).replace(/^@+/, '')
           : '@' + String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '').slice(0,24);
-        // Verified badge is assigned only to the account linked to this exact phone.
-        const isVerified = linkedPhones.some(isVerifiedPhone) || isVerifiedPhone(player?.phone || '');
         const maskedPhone = phoneDigits.length >= 4 ? `${'•'.repeat(Math.max(0, phoneDigits.length - 3))}${phoneDigits.slice(-3)}` : 'Chưa liên kết số điện thoại';
         dialog.classList.add('vt-personal-profile-screen');
         dialog.innerHTML = `
@@ -656,7 +646,7 @@
             <div class="vt-personal-identity">
               <button type="button" class="vt-personal-avatar" data-profile-avatar aria-label="Đổi ảnh đại diện">${avatarMarkup}<span class="vt-avatar-camera">📷</span></button>
               <div class="vt-personal-name">
-                <h2>${esc(name)}${isVerified ? (window.PZVerifiedBadgeHtml?.({phone:'0966936054'}) || '<span class="vt-profile-verified" aria-label="Tài khoản đã xác minh">✓</span>') : ''}</h2>
+                <h2>${window.PZVerifiedPhoneHtml({name,member_id:memberId,profile_id:data.id || mapped.profile_id || member.profile_id})}</h2>
                 <small class="vt-personal-handle">${esc(username)}</small>
                 <span class="vt-online ${isOnline(member) || own ? 'is-online' : ''}"><i></i>${isOnline(member) || own ? 'Đang online' : 'Thành viên Vân Trì'}</span>
               </div>
@@ -740,8 +730,6 @@
         const singleRating = formatRating(rawSingles);
         const doubleRating = formatRating(rawDoubles);
         const formatCount = value => Number.isFinite(Number(value)) ? new Intl.NumberFormat('vi-VN').format(Number(value)) : '—';
-        // Do not trust a nickname or a client-side verified flag; check phone digits only.
-        const verified = isVerifiedPhone(memberPhone) || isVerifiedPhone(player?.phone || '');
         const usernameSource = data.username || data.handle || mapped.username || mapped.handle || member.username || member.handle || '';
         const handle = usernameSource
           ? '@' + String(usernameSource).replace(/^@+/, '')
@@ -774,7 +762,7 @@
             <div class="vt-public-identity">
               <div class="vt-public-avatar">${avatarMarkup}</div>
               <div class="vt-public-name-wrap">
-                <h2>${esc(name)}${verified ? (window.PZVerifiedBadgeHtml?.({phone:'0966936054'}) || '<span class="vt-profile-verified" aria-label="Tài khoản đã xác minh">✓</span>') : ''}</h2>
+                <h2>${window.PZVerifiedPhoneHtml({name,member_id:memberId,profile_id:data.id || mapped.profile_id || member.profile_id})}</h2>
                 <small>${esc(handle)}</small>
                 <span class="vt-online ${isOnline(member) ? 'is-online' : ''}"><i></i>${isOnline(member) ? 'Đang online' : 'Thành viên Vân Trì'}</span>
               </div>
@@ -1005,6 +993,12 @@
     }
     return true;
   }
+  window.addEventListener('vt-session-ended', () => {
+    window.__vtMe = null;
+    window.__vtList = [];
+    lastMarkup = '';
+    if ($('vtProfile')) closeProfile();
+  });
   function closeProfile() {
     $('vtProfile')?.remove();
     $('pzl')?.classList.remove('vt-profile-mode');
@@ -1065,7 +1059,7 @@
 
     const isGuestMain = document.body.classList.contains('pz-guest-mode')
       || window.session?.role === 'guest'
-      || !!$('guestHomeCard');
+      || (!window.session?.role && !!$('guestHomeCard'));
     const targetTab = isGuestMain ? 'rooms' : 'dashboard';
     let switched = false;
     try {
@@ -1330,7 +1324,7 @@
       list.innerHTML = rows.length ? rows.map(item => {
         const actor = item.actor || {}; const name = actor.display_name || 'Thành viên';
         const face = actor.avatar_url ? `<img src="${esc(actor.avatar_url)}" alt="" loading="lazy">` : `<span>${esc(initials(name))}</span>`;
-        return `<button type="button" class="vt-notif-row ${item.read_at ? '' : 'unread'}" data-notif-id="${esc(item.id)}" data-post-id="${esc(item.post_id || '')}"><span class="vt-notif-avatar">${face}</span><span class="vt-notif-copy"><b>${esc(name)}</b><span>${esc(item.message || 'Có hoạt động mới trong cộng đồng.')}</span><small>${esc(notificationTime(item.created_at))}</small></span><i></i></button>`;
+        return `<button type="button" class="vt-notif-row ${item.read_at ? '' : 'unread'}" data-notif-id="${esc(item.id)}" data-post-id="${esc(item.post_id || '')}"><span class="vt-notif-avatar">${face}</span><span class="vt-notif-copy"><b>${window.PZVerifiedPhoneHtml({name,profile_id:actor.id || item.actor_profile_id})}</b><span>${esc(item.message || 'Có hoạt động mới trong cộng đồng.')}</span><small>${esc(notificationTime(item.created_at))}</small></span><i></i></button>`;
       }).join('') : '<div class="vt-empty"><span>♧</span><b>Chưa có thông báo</b><small>Khi có người bình luận hoặc tương tác với bài viết của bạn, thông báo sẽ xuất hiện ở đây.</small></div>';
     } catch (error) {
       list.innerHTML = `<div class="vt-empty"><b>Chưa tải được thông báo</b><small>${esc(error?.message || 'Kiểm tra migration 75 và Edge Function pz-community.')}</small></div>`;
@@ -1386,7 +1380,7 @@
     const slots = asArray(p.time_slots || p.timeSlots);
     const online = isOnline(p);
     return `<button type="button" class="vt-member-row" data-user="${esc(p.id)}" data-member-row data-search="${esc(name.toLocaleLowerCase('vi'))}" data-online="${online ? '1' : '0'}" data-slots="${slots.length ? '1' : '0'}">
-      ${avatarStatic(p)}<span><b>${esc(name)}</b><small>${esc(slots.join(' · ') || (online ? 'Đang hoạt động' : 'Thành viên phòng'))}</small></span><i class="vt-online-dot ${online ? 'on' : ''}"></i><span class="vt-row-chevron">›</span></button>`;
+      ${avatarStatic(p)}<span><b>${window.PZVerifiedPhoneHtml({name,member_id:p.id,profile_id:p.profile_id})}</b><small>${esc(slots.join(' · ') || (online ? 'Đang hoạt động' : 'Thành viên phòng'))}</small></span><i class="vt-online-dot ${online ? 'on' : ''}"></i><span class="vt-row-chevron">›</span></button>`;
   };
 
   const parseLiveTimestamp = value => {
@@ -1464,7 +1458,8 @@
         <div class="vt-top-title"><b>Sảnh Trà Đá</b><small>Cùng chơi · Cùng vui · Cùng phát triển</small></div>
         <div class="vt-top-actions">
           <button type="button" data-vt="main-interface" aria-label="Về giao diện trang chủ chính" title="Trang chủ chính · Trực tiếp, Đăng ký, Giải đấu">${iconSvg('home')}</button>
-          <button type="button" data-vt="bell" aria-label="Thông báo" title="Thông báo">${iconSvg('bell')}</button>
+          <button type="button" data-vt="chat" aria-label="Phòng Chat Vân Trì" title="Nhắn tin">${iconSvg('chat')}</button>
+          <button type="button" data-vt="bell"  aria-label="Thông báo" title="Thông báo">${iconSvg('bell')}</button>
           ${avatar(me || {}, 'vt-header-avatar')}
         </div>
       </header>
@@ -1498,7 +1493,7 @@
           </div>
           <aside class="vt-home-aside">
             <section class="vt-panel vt-online-panel"><div class="vt-panel-heading"><div class="vt-title-with-icon"><i class="vt-online-heading-dot"></i><h2>Thành viên online</h2></div><span class="vt-online-total">${online.length}</span></div>
-              <div class="vt-online-list">${online.slice(0,5).map(p => `<button type="button" class="vt-online-person" data-user="${esc(p.id)}">${avatarStatic(p)}<span><b>${esc(getName(p))}</b></span><i class="vt-online-person-dot"></i></button>`).join('') || '<div class="vt-empty compact"><small>Chưa có trạng thái online được đồng bộ.</small></div>'}</div>
+              <div class="vt-online-list">${online.slice(0,5).map(p => `<button type="button" class="vt-online-person" data-user="${esc(p.id)}">${avatarStatic(p)}<span><b>${window.PZVerifiedPhoneHtml({name:getName(p),member_id:p.id})}</b></span><i class="vt-online-person-dot"></i></button>`).join('') || '<div class="vt-empty compact"><small>Chưa có trạng thái online được đồng bộ.</small></div>'}</div>
               <button type="button" class="vt-outline-wide" data-vt="members">Xem thêm ${iconSvg('chevron')}</button>
             </section>
             <section class="vt-panel vt-room-info"><span class="vt-eyebrow">THÔNG TIN SẢNH</span><h2>${esc(me?.room ? `Phòng ${me.room}` : 'Trà đá Vân Trì')}</h2><p>${esc(safeRoom()?.name || 'Kết nối và giao lưu cùng cộng đồng Vân Trì.')}</p><div class="vt-info-line"><span>Thành viên phòng</span><b>${members.length}</b></div><div class="vt-info-line"><span>Sân trong phòng</span><b>${courts.length}</b></div><button type="button" data-vt="wait">Mở phòng chờ ${iconSvg('chevron')}</button></section>
@@ -1593,7 +1588,7 @@
           : 'Chưa xác định nội dung ghép';
     const waitingMembers = waiting.length ? waiting.map(person => {
       const online = isOnline(person) || person.lobbyOnline === true;
-      return `<button type="button" class="vt-wait-member" data-user="${esc(person.id)}" aria-label="Xem hồ sơ ${esc(getName(person))}"><span class="vt-wait-member-face">${avatarStatic(person)}${online ? '<i class="vt-wait-online-dot" aria-label="Đang online"></i>' : ''}</span><b>${esc(getName(person))}${String(person.id) === String(me?.id) ? ' · Bạn' : ''}</b></button>`;
+      return `<button type="button" class="vt-wait-member" data-user="${esc(person.id)}" aria-label="Xem hồ sơ ${esc(getName(person))}"><span class="vt-wait-member-face">${avatarStatic(person)}${online ? '<i class="vt-wait-online-dot" aria-label="Đang online"></i>' : ''}</span><b>${window.PZVerifiedPhoneHtml({name:getName(person),member_id:person.id})}${String(person.id) === String(me?.id) ? ' · Bạn' : ''}</b></button>`;
     }).join('') : `<div class="vt-wait-empty"><span>${iconSvg('users')}</span><b>Chưa có thành viên trong hàng chờ</b><small>Người chơi sẽ xuất hiện ở đây khi bắt đầu xé vé.</small></div>`;
     return `<div class="vt-wait-screen">
       <header class="vt-wait-topbar">

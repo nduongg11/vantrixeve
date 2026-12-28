@@ -24,6 +24,7 @@
       if (r.status === 'ok') {
         mem = { court: courtKey(), token: r.token };
         try { sessionStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {}
+        window.dispatchEvent(new Event('vt-owner-ready'));
         return r.token;
       }
       toast({ not_set: 'Chưa đặt mã quản lý. Xem lệnh ở cuối file SQL 21.', blocked: 'Máy chủ vẫn đang áp dụng giới hạn đăng nhập cũ. Hãy chạy SQL29 trong Supabase.' }[r.status] || 'Sai mã quản lý.', 'error');

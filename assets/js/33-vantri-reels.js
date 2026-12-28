@@ -126,7 +126,7 @@
       url:youtube ? '' : media.url, captionUrl:!youtube && /^https:\/\//i.test(String(media.caption_url || media.subtitle_url || '')) ? String(media.caption_url || media.subtitle_url) : '', sourceUrl:youtube ? (media.source_url || `https://www.youtube.com/watch?v=${media.video_id}`) : media.url,
       title:String(post.content || '').trim().slice(0,100) || (youtube ? 'Video YouTube từ cộng đồng' : 'Video thành viên Vân Trì'),
       caption:String(post.content || '').trim(), creator:String(post.author?.display_name || 'Thành viên Vân Trì'),
-      avatarUrl:String(post.author?.avatar_url || ''), authorId:String(post.author?.id || ''),
+      avatarUrl:String(post.author?.avatar_url || ''), authorId:String(post.author_profile_id || post.author?.id || ''),
       category:'community', createdAt:post.created_at || '', curated:false,
       likeCount:Number(post.reaction_count || 0), commentCount:Number(post.comment_count || 0), reacted:!!post.my_reaction,
       isMine:!!(post.author_profile_id && api()?.currentProfileId?.() && post.author_profile_id === api().currentProfileId()),
@@ -152,7 +152,7 @@
         ? `<img class="vtr-poster" data-vtr-poster src="${esc(poster)}" alt="" loading="lazy" decoding="async"><div class="vtr-yt-host" id="vtr-yt-${esc(safeId)}" data-vtr-yt-host data-video-id="${esc(video.youtubeId)}"></div>`
         : `<video data-vtr-video data-src="${esc(video.url)}" autoplay muted playsinline webkit-playsinline loop preload="none" disablepictureinpicture>${video.captionUrl ? `<track kind="captions" src="${esc(video.captionUrl)}" srclang="vi" label="Tiếng Việt">` : ''}</video>`;
       const avatar = video.avatarUrl ? `<img class="vtr-avatar" src="${esc(video.avatarUrl)}" alt="" loading="lazy" decoding="async">` : '<span class="vtr-avatar">VT</span>';
-      const creatorLine = video.curated ? `${esc(video.creator)} · Video tuyển chọn` : `${avatar}<span>${esc(video.creator)}</span>`;
+      const creatorLine = video.curated ? `${esc(video.creator)} · Video tuyển chọn` : `${avatar}<span>${window.PZVerifiedPhoneHtml({name:video.creator,profile_id:video.authorId})}</span>`;
       const likeButton = video.postId
         ? `<button type="button" data-vtr-like="${esc(video.postId)}" class="${video.reacted?'is-liked':''}"><span>♥</span>${video.likeCount}</button>`
         : `<button type="button" data-vtr-repost="${esc(video.id)}"><span>＋</span>Đăng lại</button>`;
@@ -387,6 +387,11 @@
     if(other!==card.previousElementSibling&&!nextCards(card,PRELOAD_AHEAD).includes(other)){destroyPlayerForCard(other);return;}
     try{state.ytPlayers.get(other.dataset.videoId)?.pauseVideo?.();}catch(_){}
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !state.root) return;
+    state.root.querySelectorAll('[data-vtr-video]').forEach(video => video.pause());
+    state.ytPlayers.forEach(player => { try { player.pauseVideo?.(); } catch {} });
+  });
   function activateCard(card) {
     if (!card || state.activeCard===card) return;
     const previous=state.activeCard;
@@ -539,6 +544,24 @@
     void refreshVideos();
   }
 
+  window.addEventListener('vt-session-ended', () => {
+    if (state.root && !state.root.hidden) {
+      document.body.classList.remove('vt-reels-open');
+      document.body.style.overflow = state.returnContext?.bodyOverflow || '';
+    }
+    state.returnContext = null;
+    if (state.root) {
+      state.observer?.disconnect();
+      stopProgressTimer();
+      clearTimeout(state.tapTimer);
+      state.ytPlayers.forEach(player=>{try{player.destroy?.();}catch{}});
+      state.ytPlayers.clear();
+      state.root.querySelectorAll('video').forEach(video=>video.pause());
+      state.root.remove();
+      state.root=null;state.activeCard=null;state.warmCard=null;
+    }
+    state.videos=[];
+  });
   function close() {
     if(!state.root||state.root.hidden)return;
     state.observer?.disconnect();state.observer=null;stopProgressTimer();

@@ -544,7 +544,7 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
       if (main) { main.classList.remove('hidden'); main.removeAttribute('aria-hidden'); }
       const guestMain = document.body.classList.contains('pz-guest-mode')
         || window.session?.role === 'guest'
-        || !!document.getElementById('guestHomeCard');
+        || (!window.session?.role && !!document.getElementById('guestHomeCard'));
       const target = guestMain ? 'rooms' : 'dashboard';
       if (typeof window.PZSwitchMainTab === 'function') window.PZSwitchMainTab(target);
       else document.getElementById(guestMain ? 'nav-rooms' : 'nav-dashboard')?.click();

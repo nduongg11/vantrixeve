@@ -1,0 +1,145 @@
+/* ==========================================================================
+   Vân Trì Pickleball - Sâm Lốc & Phỏm Landscape Mobile UI Patch
+   ========================================================================== */
+
+:root {
+  --vt-table-bg-inner: #0d3a9c;
+  --vt-table-bg-outer: #071a4a;
+  --vt-table-border: rgba(56, 189, 248, 0.55);
+  --vt-panel-bg: rgba(7, 20, 56, 0.92);
+  --vt-gold: #f59e0b;
+  --vt-accent: #22d3ee;
+}
+
+.vt-cardroom-shell {
+  display: grid;
+  grid-template-rows: 48px 1fr 56px;
+  width: 100vw;
+  height: 100dvh;
+  background: radial-gradient(circle at 38% 45%, #0c2c7a 0%, #050f2e 70%, #03091f 100%);
+  color: #f1f5f9;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.vt-cardroom-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  background: rgba(4, 12, 34, 0.9);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.vt-cardroom-main {
+  display: grid;
+  grid-template-columns: 1fr 270px;
+  gap: 10px;
+  padding: 8px 12px;
+  min-height: 0;
+}
+
+.vt-table-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+}
+
+.vt-poker-table {
+  position: relative;
+  flex: 1;
+  min-height: 180px;
+  margin: 6px 8px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, var(--vt-table-bg-inner) 0%, var(--vt-table-bg-outer) 82%);
+  border: 6px solid #0b2e7a;
+  box-shadow:
+    0 0 0 2px var(--vt-table-border),
+    0 0 36px rgba(14, 165, 233, 0.35),
+    inset 0 0 40px rgba(0, 0, 0, 0.45);
+  overflow: visible;
+}
+
+/* Logo chìm hòa lẫn hoàn toàn vào mặt bàn - không có màu nền riêng */
+.vt-table-watermark {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  width: clamp(120px, 22vw, 200px);
+  pointer-events: none;
+  user-select: none;
+  background: transparent !important;
+  filter: grayscale(100%) brightness(1.45) contrast(0.95);
+  opacity: 0.18;
+  mix-blend-mode: soft-light;
+}
+
+.vt-hand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.vt-btn-pass {
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+  color: #ffffff;
+  border: 1px solid rgba(147, 197, 253, 0.5);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vt-btn-play {
+  background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+  color: #ffffff;
+  border: 1px solid rgba(186, 230, 253, 0.65);
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vt-sidebar-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  background: var(--vt-panel-bg);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 14px;
+  padding: 8px;
+}
+
+.vt-invite-btn {
+  width: 100%;
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+  color: #081226;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.vt-owner-reclaim-btn {
+  background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) and (orientation: landscape) {
+  .vt-cardroom-main {
+    grid-template-columns: 1fr 220px;
+  }
+}

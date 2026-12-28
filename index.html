@@ -2288,9 +2288,9 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
                 .map(([k,label]) => `<option value="${k}" ${v===k?'selected':''}>${label}</option>`).join('');
         }
         function validateMatchPlayers(type, teamA, teamB) {
-            const t = normMatchType(type), ids = [...(teamA||[]), ...(teamB||[])];
+            const t = normMatchType(type), ids = [...(teamA||[]), ...(teamB||[])].map(id => String(id ?? ''));
             const expected = isSinglesType(t) ? 2 : 4;
-            if (ids.length !== expected || new Set(ids).size !== expected) return `Nội dung ${MATCH_TYPES[t].label} cần đúng ${expected} người khác nhau (${isSinglesType(t)?'mỗi đội 1 người':'mỗi đội 2 người'}).`;
+            if (ids.some(id => !id) || ids.length !== expected || new Set(ids).size !== expected) return `Nội dung ${MATCH_TYPES[t].label} cần đúng ${expected} người khác nhau (${isSinglesType(t)?'mỗi đội 1 người':'mỗi đội 2 người'}).`;
             const ps = ids.map(getPlayer);
             if (ps.some(p => !p)) return 'Không tìm thấy đầy đủ hồ sơ người chơi. Vui lòng chọn lại.';
             const genders = ps.map(p => String(p.gender||'').toUpperCase());
@@ -2988,13 +2988,69 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
             const slot = c.byRoom[p.roomId] = c.byRoom[p.roomId] || { code: getRoom(p.roomId)?.code || '', revenue: 0, collected: 0 };
             slot.revenue += d.revenue; slot.collected += d.collected;
         }
-        function busyPlayerIds() { return new Set(state.matches.flatMap(m => [...m.teamA, ...m.teamB])); }
+        function busyPlayerIds() { return new Set(state.matches.flatMap(m => [...(m.teamA || []), ...(m.teamB || [])].map(id => String(id)))); }
         function courtsOfRoom(r) { return Array.isArray(r?.courts) && r.courts.length ? r.courts : String(r?.courtName || 'Sân 1').split(',').map(s => s.trim()).filter(Boolean); }
         function freeCourtFor(r) { const busy = new Set(state.matches.map(m => m.courtName)); return courtsOfRoom(r).find(c => !busy.has(c)) || null; }
         function pushLog(l) { state.logs.unshift(l); if (state.logs.length > 2000) state.logs.length = 2000; }
 
-        const getRoom = id => (state.rooms || []).find(r => r.id === id);
-        const getPlayer = id => (state.players || []).find(p => p.id === id);
+        const getRoom = id => (state.rooms || []).find(r => String(r.id) === String(id));
+        // Match selects and lobby projections can stringify ids. Resolve by stable
+        // string identity and, as a fallback, the persistent Lobby member id.
+        const getPlayer = id => {
+            const key = String(id ?? '');
+            if (!key) return undefined;
+            return (state.players || []).find(p => String(p.id ?? '') === key)
+                || (state.players || []).find(p => String(p.lobbyMemberId ?? '') === key);
+        };
+        function ensureMatchPlayerRecord(candidate, room) {
+            if (!candidate || !room) return null;
+            const candidateId = String(candidate.id ?? '').trim();
+            const memberId = String(candidate.lobbyMemberId ?? '').trim();
+            const phone = String(candidate.phone ?? '').replace(/\D/g, '').slice(0, 20);
+            let stored = (state.players || []).find(p => candidateId && String(p.id ?? '') === candidateId);
+            if (!stored && memberId) stored = (state.players || []).find(p =>
+                String(p.roomId) === String(room.id) && String(p.lobbyMemberId ?? '') === memberId);
+            if (!stored && phone) stored = (state.players || []).find(p =>
+                String(p.roomId) === String(room.id) && String(p.phone ?? '').replace(/\D/g, '') === phone);
+
+            if (!stored) {
+                // PZLobbyWaitingPlayers can return a live queue projection before
+                // the owner snapshot has persisted it in peakzone_state. Materialize
+                // that selected player now so match validation and later score
+                // settlement always resolve to a durable state.players record.
+                const id = candidateId || (memberId ? `p_lbm_${room.id}_${memberId}` : '');
+                if (!id) return null;
+                stored = {
+                    ...candidate, id, roomId: room.id,
+                    name: String(candidate.name || 'Khách').slice(0, 60), phone,
+                    level: String(candidate.level || 'Trung Bình'),
+                    gender: String(candidate.gender || 'U').toUpperCase(),
+                    won: Math.max(0, Math.floor(num(candidate.won))),
+                    lost: Math.max(0, Math.floor(num(candidate.lost))),
+                    redeemed: Math.max(0, Math.floor(num(candidate.redeemed))),
+                    playedCount: Math.max(0, Math.floor(num(candidate.playedCount))),
+                    approved: true, left: false, viaLobby: candidate.viaLobby !== false,
+                    ticketPaid: !!candidate.ticketPaid,
+                    ticketPaidAmt: Math.max(0, num(candidate.ticketPaidAmt)),
+                    lostPaid: Math.max(0, num(candidate.lostPaid)),
+                    waterPaidAmt: Math.max(0, num(candidate.waterPaidAmt)),
+                    redeemHistory: Array.isArray(candidate.redeemHistory) ? candidate.redeemHistory : [],
+                    lastFinishedAt: Math.max(0, num(candidate.lastFinishedAt))
+                };
+                if (memberId) stored.lobbyMemberId = memberId;
+                if (candidate.queueSessionId) stored.queueSessionId = String(candidate.queueSessionId);
+                state.players.push(stored);
+            } else {
+                if (memberId && !stored.lobbyMemberId) stored.lobbyMemberId = memberId;
+                if (phone && !stored.phone) stored.phone = phone;
+                if (candidate.name && (!stored.name || stored.name === 'Khách')) stored.name = String(candidate.name).slice(0, 60);
+                if ((!stored.gender || stored.gender === 'U') && candidate.gender) stored.gender = String(candidate.gender).toUpperCase();
+                if (candidate.queueSessionId && !stored.queueSessionId) stored.queueSessionId = String(candidate.queueSessionId);
+                stored.approved = stored.approved !== false;
+                stored.left = false;
+            }
+            return stored;
+        }
         const isGuest = () => session.role === 'guest';
         const fmtMoney = n => (Number(n) || 0).toLocaleString('vi-VN') + 'đ';
         const nowTime = () => new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -3892,12 +3948,16 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
             if (pk.length < required) { say(`Nội dung ${MATCH_TYPES[roomMt].label} cần ${required} người phù hợp giới tính đang rảnh.`, 'error'); return; }
             const bet = Math.max(0, num(r.defaultBet));
             if (isSinglesType(roomMt)) {
-                pk = pk.slice(0,2).sort((a, b) => effectiveDupr(b, 'singles') - effectiveDupr(a, 'singles'));
+                pk = pk.slice(0,2).map(p => ensureMatchPlayerRecord(p, r)).filter(Boolean)
+                    .sort((a, b) => effectiveDupr(b, 'singles') - effectiveDupr(a, 'singles'));
+                if (pk.length < 2) { say('Hồ sơ người chơi trong hàng chờ chưa được đồng bộ. Hãy làm mới sảnh rồi ghép lại.', 'error'); return; }
                 const invalid = validateMatchPlayers(roomMt, [pk[0].id], [pk[1].id]); if (invalid) { say(invalid,'error'); return; }
                 pk.forEach(p => p.playedCount = (p.playedCount || 0) + 1);
                 state.matches.push({ id: uid('m'), roomId: r.id, courtName: court, matchType: roomMt, teamA: [pk[0].id], teamB: [pk[1].id], startedAt: Date.now(), betEnabled: bet > 0, betQty: bet });
             } else {
-                pk = pk.slice(0,4).sort((a, b) => (b.won - b.lost) - (a.won - a.lost));
+                pk = pk.slice(0,4).map(p => ensureMatchPlayerRecord(p, r)).filter(Boolean)
+                    .sort((a, b) => (b.won - b.lost) - (a.won - a.lost));
+                if (pk.length < 4) { say('Hồ sơ người chơi trong hàng chờ chưa được đồng bộ. Hãy làm mới sảnh rồi ghép lại.', 'error'); return; }
                 let A, B;
                 if (roomMt === 'XD') { const men=pk.filter(p=>p.gender==='M'), women=pk.filter(p=>p.gender==='F'); A=[men[0],women[0]]; B=[men[1],women[1]]; }
                 else { A=[pk[0],pk[3]]; B=[pk[1],pk[2]]; }

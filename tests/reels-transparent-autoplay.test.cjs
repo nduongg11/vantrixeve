@@ -5,7 +5,7 @@ const js25 = fs.readFileSync(path.join(root, 'assets/js/25-peakzone-community.js
 const js33 = fs.readFileSync(path.join(root, 'assets/js/33-vantri-reels.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
-const version = '20261228-reels-controls-14';
+const version = '20261228-reels-controls-15';
 assert(html.includes(`25-peakzone-community.js?v=${version}`), 'index.html community cache key missing');
 assert(js25.includes(`33-vantri-reels.js?v=${version}`), 'JS25 reels cache key missing');
 assert(js33.includes('.vtr-filters{display:none!important}'), 'top filter tabs must be hidden in Reels');

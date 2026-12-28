@@ -335,7 +335,7 @@
     try{const frame=player.getIframe?.();frame?.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');frame?.setAttribute('playsinline','');player.mute();player.setPlaybackRate(state.playbackRate);if(resumePlaying)player.playVideo();else player.pauseVideo();}catch(_){}
     const loader=card.querySelector('.vtr-load');if(loader)loader.style.display='none';startProgressTimer();
   }
-  const PRELOAD_AHEAD=5; // máy yếu/nóng thì giảm xuống 2
+  const PRELOAD_AHEAD=1; // tăng số này sẽ tốn bộ nhớ, iPhone dễ tự tải lại trang
   function nextCards(card,count){
     const list=[];for(let node=card.nextElementSibling;node&&list.length<count;node=node.nextElementSibling)if(node.matches('[data-vtr-card]'))list.push(node);
     return list;

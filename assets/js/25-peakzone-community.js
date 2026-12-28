@@ -790,7 +790,7 @@
     if (!script) {
       script = document.createElement('script');
       script.id = 'vtReelsModuleScript';
-      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-controls-14';
+      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-controls-15';
       script.async = true;
     }
     script.dataset.loading = 'true';

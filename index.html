@@ -20,7 +20,7 @@
 <link rel="shortcut icon" href="/assets/icons/peakzone-v3-transparent-favicon.ico?v=20261226-vantri-brand-01">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/peakzone-v3-transparent-apple-touch-icon.png?v=20261226-vantri-brand-01">
 <title>Sân Pickleball Vân Trì — Quản lý hoạt động sân &amp; cộng đồng Pickleball</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -882,6 +882,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
 #guestHomeCard .pz-main-home-greeting-row>h2{flex:1;min-width:0;margin:0}
 #guestHomeCard .pz-main-home-greeting-row>.pz-guest-logout{flex:0 0 auto;min-height:38px;padding:8px 15px;border-radius:999px;background:#e11d48;border-color:#fecdd3;color:#fff;font-weight:900;text-transform:uppercase}
 </style>
+<link rel="stylesheet" href="/assets/css/tailwind.built.css?v=20261228-01">
 </head>
 <body class="min-h-screen flex flex-col">
     <div id="pzPoweredByMark" aria-hidden="true" class="fixed top-3 right-4 z-[60] pointer-events-none select-none flex items-center gap-1.5 text-[9px] sm:text-[10px] tracking-[0.12em] text-slate-500/70"><span class="font-medium">POWERED BY</span><span class="font-semibold tracking-[0.16em] text-slate-500/90">THÙY DƯƠNG</span></div>
@@ -893,7 +894,25 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
     <div id="toastContainer" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
     <!-- LOGIN GATE -->
-    <div id="loginGate" class="fixed inset-0 z-50 bg-[#142238] flex flex-col items-center justify-center p-4 overflow-y-auto">
+    <div id="pzRestoreSplash" hidden style="position:fixed;inset:0;z-index:2147483000;background:#101c2c;color:#e2e8f0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;font:600 15px sans-serif">Đang khôi phục phiên…<button type="button" hidden style="padding:9px 18px;border-radius:999px;border:1px solid #67e8f9;background:none;color:#e2e8f0">Về màn đăng nhập</button></div>
+<script>
+(function(){
+  var KEY='pz_guest_session_persistent_v2',box=document.getElementById('pzRestoreSplash');
+  function saved(){try{return !!localStorage.getItem(KEY);}catch(e){return false;}}
+  if(!saved())return;
+  box.hidden=false;
+  var button=box.querySelector('button'),start=Date.now();
+  function done(){box.remove();clearInterval(timer);}
+  button.onclick=done;
+  var timer=setInterval(function(){
+    var app=document.getElementById('mainApp');
+    if(!saved()||(app&&!app.classList.contains('hidden')))done();
+    else if(Date.now()-start>8000)button.hidden=false;
+  },200);
+})();
+</script>
+<style>#pzRestoreSplash[hidden]{display:none!important}</style>
+<div id="loginGate" class="fixed inset-0 z-50 bg-[#142238] flex flex-col items-center justify-center p-4 overflow-y-auto">
         <div class="w-full max-w-4xl my-auto">
             <div class="text-center mb-8">
                 <div class="inline-flex items-center justify-center gap-3 mb-3" aria-label="Pickleball Vân Trì">
@@ -12336,7 +12355,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
     <script src="/assets/js/22-peakzone-lobby.js?v=20261228-verified-circle-global-04"></script>
     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05&rev=20261225-boardroom-delete-palette-01&ui=20261225-chess-room-focus-01&fix=20261226-board-server-03&restore=20261228-boardroom-entry-02&multiGames=20261228-full-rules-wallet-ui-02"></script>
 <script src="/assets/js/17-push-notifications.js?v=20261228-hide-enabled-push-card-03&base=private-member-id-01"></script>
-<script src="/assets/js/25-peakzone-community.js?v=20261228-verified-circle-global-04"></script>
+<script src="/assets/js/25-peakzone-community.js?v=20261228-reels-controls-15"></script>
 <script src="/assets/js/26-peakzone-native-calls.js?v=20261228-native-owner-auth-fix-01"></script>
 <script src="/assets/js/27-peakzone-tournaments.js?v=20261226-poster-dynamic-frame-fix-02&rev=20261226-poster-dynamic-frame-fix-02"></script>
 <script>

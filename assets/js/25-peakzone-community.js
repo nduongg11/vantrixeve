@@ -13,7 +13,7 @@
   const baseUrl = () => (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : window.SUPABASE_URL || '').replace(/\/$/, '');
   const anonKey = () => typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : window.SUPABASE_KEY || '';
   const client = () => typeof sbClient !== 'undefined' ? sbClient : window.sbClient;
-  const COMMUNITY_BUILD = '2026-12-28-community-reels-upload-02';
+  const COMMUNITY_BUILD = '2026-12-28-community-r2-media-01';
   async function resolveContext() {
     const base = ctx();
     if (!base?.token) return base;
@@ -605,18 +605,29 @@
     try { const data=await api('bootstrap',{limit:20,before:state.nextBefore}); state.posts.push(...(data.items||[]));state.nextBefore=data.next_before;state.hasMore=!!data.has_more;render(); }
     catch(e){alert(e.message);} finally{state.busy=false;}
   }
-  async function uploadFile(file) {
-    const signed=await api('upload_sign',{mime:file.type,size:file.size});
+  async function transferSignedUpload(file, signed) {
+    if (signed.backend === 'r2') {
+      const response = await fetch(signed.upload_url, {
+        method:'PUT',
+        headers:signed.upload_headers || { 'Content-Type':file.type },
+        body:file,
+      });
+      if (!response.ok) throw new Error(`Cloudflare R2 không nhận được tệp (HTTP ${response.status}). Hãy kiểm tra CORS của bucket và thử lại.`);
+      return;
+    }
     const sb=client(); if(!sb?.storage)throw new Error('Storage chưa sẵn sàng.');
     const {error}=await sb.storage.from('pz-community').uploadToSignedUrl(signed.path,signed.token,file,{contentType:file.type,upsert:false,cacheControl:'2592000'});
     if(error)throw error;
-    return {path:signed.path,mime:file.type,name:file.name,size:file.size};
+  }
+  async function uploadFile(file, folder) {
+    const targetFolder = String(folder || (String(file.type || '').startsWith('video/') ? 'videos' : 'posts'));
+    const signed=await api('upload_sign',{mime:file.type,size:file.size,folder:targetFolder});
+    await transferSignedUpload(file,signed);
+    return {path:signed.path,mime:file.type,name:file.name,size:file.size,url:signed.url};
   }
   async function uploadCourtImage(file) {
     const signed=await api('court_image_upload_sign',{mime:file.type,size:file.size});
-    const sb=client(); if(!sb?.storage)throw new Error('Storage chưa sẵn sàng.');
-    const {error}=await sb.storage.from('pz-community').uploadToSignedUrl(signed.path,signed.token,file,{contentType:file.type,upsert:false,cacheControl:'2592000'});
-    if(error)throw error;
+    await transferSignedUpload(file,signed);
     return {path:signed.path,url:signed.url};
   }
   async function updateCurrentProfile(fields = {}) {
@@ -662,7 +673,7 @@
     if(video){try{const url=URL.createObjectURL(video);const duration=await new Promise(resolve=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{URL.revokeObjectURL(url);resolve(v.duration||0);};v.onerror=()=>{URL.revokeObjectURL(url);resolve(0);};v.src=url;});if(duration>60.5)return alert('Video tối đa 60 giây.');}catch(_){} }
     state.busy=true; const button=form.querySelector('[type=submit]'); if(button){button.disabled=true;button.textContent='ĐANG ĐĂNG…';}
     try{
-      const media=[]; for(const f of files)media.push(await uploadFile(f));
+      const media=[]; for(const f of files)media.push(await uploadFile(f, f.type.startsWith('video/') ? 'videos' : 'posts'));
       const data=await api('post_create',{content,category,media});
       if(!state.posts.some(item=>item.id===data.post.id))state.posts.unshift(data.post); state.filter='all'; state.searchQuery=''; state.searchResults=[]; state.searchError=''; state.searchSequence++; state.newItems=0; state.composeOpen=false; render();
       const body=document.querySelector('#'+ROOT_ID+' .pzc-body');if(body)body.scrollTop=0;
@@ -673,7 +684,7 @@
     if(!file)return;
     if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)return alert('Avatar dùng JPG, PNG hoặc WebP, tối đa 5 MB.');
     try{
-      const media=await uploadFile(file);
+      const media=await uploadFile(file,'avatars');
       const data=await api('profile_update',{avatar_path:media.path}); state.profile=data.profile;
       render(); await loadRoomProfiles();
     }catch(e){alert('Không đổi được avatar: '+e.message);}

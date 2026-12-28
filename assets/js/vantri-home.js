@@ -961,9 +961,9 @@
       if (file.size > 8 * 1024 * 1024) { toast('Ảnh hồ sơ tối đa 8 MB.', 'error'); input.value=''; return; }
       input.disabled = true;
       try {
-        const upload = await window.PZCommunityUploadProfileAsset?.(file);
-        if (!upload?.path) throw new Error('Storage chưa trả đường dẫn ảnh.');
         const field = input.matches('[data-profile-cover-file]') ? 'cover_path' : 'avatar_path';
+        const upload = await window.PZCommunityUploadProfileAsset?.(file, field === 'cover_path' ? 'covers' : 'avatars');
+        if (!upload?.path) throw new Error('Storage chưa trả đường dẫn ảnh.');
         const updated = await window.PZCommunityUpdateCurrentProfile?.({ [field]:upload.path });
         if (!updated) throw new Error('API cập nhật hồ sơ chưa sẵn sàng.');
         Object.assign(mapped, { bio:updated.bio || '', avatar_url:updated.avatar_url || '', cover_url:updated.cover_url || '', display_name:updated.display_name || mapped.display_name, profile_id:updated.id || profileId });

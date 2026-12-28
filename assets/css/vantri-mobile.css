@@ -1917,3 +1917,54 @@ html body.vt-profile-open #pzl #vtProfile.vt-public-member-profile .vt-public-so
 html body.vt-profile-open #pzl #vtProfile.vt-public-member-profile .vt-public-actions>.vt-public-follow.is-following{
   border-color:#4ade80!important;background:linear-gradient(120deg,#14532d,#166534)!important;color:#f0fdf4!important;
 }
+
+
+/* 2026-12-28: force member-list avatar frames to be circular on mobile and desktop. */
+html body #pzl #vtHome .vt-member-row>.vt-avatar,
+html body #pzl #vtProfile .vt-member-row>.vt-avatar,
+html body #pzl #vtHome .vt-online-person>.vt-avatar,
+html body #pzl #vtHome .vt-wait-member-face>.vt-avatar,
+html body #pzl #vtHome .vt-wait-avatar-strip>.vt-avatar,
+html body #pzl #vtHome .vt-queue-avatars>.vt-avatar {
+  display:inline-flex!important;
+  flex:0 0 42px!important;
+  width:42px!important;
+  min-width:42px!important;
+  height:42px!important;
+  min-height:42px!important;
+  max-width:42px!important;
+  max-height:42px!important;
+  aspect-ratio:1 / 1!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+  border-radius:50%!important;
+  overflow:hidden!important;
+  clip-path:circle(50%)!important;
+}
+html body #pzl #vtHome .vt-member-row>.vt-avatar img,
+html body #pzl #vtProfile .vt-member-row>.vt-avatar img,
+html body #pzl #vtHome .vt-online-person>.vt-avatar img,
+html body #pzl #vtHome .vt-wait-member-face>.vt-avatar img,
+html body #pzl #vtHome .vt-wait-avatar-strip>.vt-avatar img,
+html body #pzl #vtHome .vt-queue-avatars>.vt-avatar img {
+  display:block!important;
+  width:100%!important;
+  min-width:100%!important;
+  height:100%!important;
+  min-height:100%!important;
+  object-fit:cover!important;
+  border-radius:50%!important;
+  clip-path:circle(50%)!important;
+}
+html body #pzl #vtHome .vt-member-row>.vt-avatar>span,
+html body #pzl #vtProfile .vt-member-row>.vt-avatar>span,
+html body #pzl #vtHome .vt-online-person>.vt-avatar>span,
+html body #pzl #vtHome .vt-wait-member-face>.vt-avatar>span,
+html body #pzl #vtHome .vt-wait-avatar-strip>.vt-avatar>span,
+html body #pzl #vtHome .vt-queue-avatars>.vt-avatar>span {
+  display:grid!important;
+  place-items:center!important;
+  width:100%!important;
+  height:100%!important;
+  border-radius:50%!important;
+}

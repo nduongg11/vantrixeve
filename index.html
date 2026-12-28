@@ -9070,7 +9070,8 @@ function renderGuestHomeCard() {
     const phoneDigits = digitsOf(s.phone);
     const myAthlete = allPlayers.find(p => digitsOf(p.phone) === phoneDigits && p.roomId === currentRoom.id)
         || allPlayers.find(p => digitsOf(p.phone) === phoneDigits) || null;
-    const myNamePlayer = myAthlete || { name: (s.name || 'Khách'), phone: (s.phone || s.mobile || '') };\n    const myName = window.PZVerifiedPhoneHtml ? window.PZVerifiedPhoneHtml(myNamePlayer) : esc(myNamePlayer.name);
+    const myNamePlayer = myAthlete || { name: (s.name || 'Khách'), phone: (s.phone || s.mobile || '') };
+    const myName = window.PZVerifiedPhoneHtml ? window.PZVerifiedPhoneHtml(myNamePlayer) : esc(myNamePlayer.name);
     const myPending = !!(myAthlete && myAthlete.approved === false);
 
     // Bảng xếp hạng / thống kê: dùng đúng công thức của tab Bảng xếp hạng

@@ -25,7 +25,7 @@
   const state = {
     root:null, observer:null, activeCard:null, videos:[...CURATED], nextBefore:null, hasMore:false,
     loading:false, filter:'all', returnFocus:null, returnContext:null, commentsPost:null, scrollRaf:0,
-    soundEnabled:safeStore.get('vtReelsSound','0') === '1', captionsEnabled:safeStore.get('vtReelsCaptions','0') === '1', playbackRate:Number(safeStore.get('vtReelsRate','1')) || 1,
+    soundEnabled:safeStore.get('vtReelsSound','0') === '1', captionsEnabled:false, playbackRate:Number(safeStore.get('vtReelsRate','1')) || 1,
     ytPlayers:new Map(), progressTimer:0, editPostId:null, settingsVideoId:null, seeking:false
   };
   let ytApiPromise = null;
@@ -98,6 +98,7 @@
       #vtReelsRoot .vtr-poster{object-position:center center}
       #vtReelsRoot .vtr-player.is-yt{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
       @media(max-height:720px){#vtReelsRoot .vtr-player.is-yt{bottom:calc(58px + env(safe-area-inset-bottom,0px))}}
+      #vtReelsRoot.vtr-hide-seek .vtr-controlbar{display:none}
       #vtReelsRoot .vtr-tap{position:absolute;inset:0;z-index:2;cursor:pointer}
       @media(max-height:720px){#vtReelsRoot .vtr-head{height:52px}#vtReelsRoot .vtr-community-nav{height:calc(58px + env(safe-area-inset-bottom,0px));min-height:58px}#vtReelsRoot .vtr-community-nav button.vtr-nav-plus{width:44px;height:44px;min-height:44px}#vtReelsRoot .vtr-overlay{inset:auto 0 calc(66px + env(safe-area-inset-bottom,0px));padding-bottom:10px}#vtReelsRoot .vtr-controlbar{bottom:calc(59px + env(safe-area-inset-bottom,0px))}}
       #vtReelsRoot .vtr-comments-list{display:grid;gap:9px;margin:10px 0;max-height:38vh;overflow:auto}#vtReelsRoot .vtr-comment{padding:9px 10px;border-radius:11px;background:#122e4c;color:#e6f1ff;font-size:12px;line-height:1.45;overflow-wrap:anywhere}#vtReelsRoot .vtr-comment b{display:block;margin-bottom:3px;color:#fff}
@@ -156,7 +157,7 @@
           ${player}
           <div class="vtr-tap" data-vtr-tap></div>
           <div class="vtr-load">Đang chuẩn bị video…</div>
-          <div class="vtr-player-tools"><button type="button" data-vtr-sound aria-label="Bật/tắt âm thanh">${state.soundEnabled?'🔊':'🔇'}</button><button type="button" data-vtr-captions aria-label="${state.captionsEnabled?'Tắt phụ đề':'Bật phụ đề'}" aria-pressed="${state.captionsEnabled?'true':'false'}" title="Bật/tắt phụ đề" class="${state.captionsEnabled?'is-on':''}">CC</button><button type="button" data-vtr-settings="${esc(video.id)}" aria-label="Cài đặt video">⚙</button></div>
+          <div class="vtr-player-tools"><button type="button" data-vtr-sound aria-label="Bật/tắt âm thanh">${state.soundEnabled?'🔊':'🔇'}</button><button type="button" data-vtr-settings="${esc(video.id)}" aria-label="Cài đặt video">⚙</button></div>
           <button type="button" class="vtr-play-center" data-vtr-play aria-label="Phát hoặc tạm dừng">▶</button>
           <div class="vtr-controlbar"><button type="button" data-vtr-play aria-label="Phát hoặc tạm dừng">▶</button><time data-vtr-current>0:00</time><input class="vtr-seek" data-vtr-seek type="range" min="0" max="1000" step="1" value="0" aria-label="Tua video"><time data-vtr-duration>0:00</time></div>
         </div>
@@ -184,7 +185,7 @@
       </nav>
       <div class="vtr-modal" data-vtr-publish-modal hidden><form class="vtr-sheet" data-vtr-publish-form><h3>Đăng video vào Cộng đồng</h3><label for="vtrCaption">Mô tả video</label><textarea id="vtrCaption" name="content" maxlength="2200" placeholder="Chia sẻ khoảnh khắc Pickleball của bạn…"></textarea><label for="vtrFile">Tải video từ điện thoại</label><input id="vtrFile" name="file" type="file" accept="video/mp4,video/webm,video/quicktime"><p class="vtr-hint">MP4, WebM hoặc MOV · tối đa 25 MB · tối đa 60 giây.</p><label for="vtrYoutube">Hoặc dán link YouTube</label><input id="vtrYoutube" name="url" type="url" inputmode="url" placeholder="https://youtu.be/... hoặc youtube.com/watch?v=..."><p class="vtr-hint">Chỉ chọn một cách: tải video hoặc dán link. Video YouTube cần cho phép nhúng để phát trong PeakZone.</p><div class="vtr-sheet-actions"><button type="button" data-vtr-publish-cancel>Hủy</button><button type="submit">ĐĂNG VIDEO</button></div></form></div>
       <div class="vtr-modal" data-vtr-comments-modal hidden><div class="vtr-sheet"><h3>Bình luận video</h3><div class="vtr-comments-list" data-vtr-comments-list>Đang tải bình luận…</div><form data-vtr-comment-form><label for="vtrCommentInput">Viết bình luận</label><input id="vtrCommentInput" name="content" maxlength="1200" required placeholder="Nhập bình luận…"><div class="vtr-sheet-actions"><button type="button" data-vtr-comments-close>Đóng</button><button type="submit">GỬI</button></div></form></div></div>
-      <div class="vtr-modal" data-vtr-settings-modal hidden><section class="vtr-sheet" role="dialog" aria-modal="true" aria-label="Cài đặt video"><h3>Cài đặt video</h3><div class="vtr-settings-row"><span>Chất lượng</span><select data-vtr-quality><option value="auto">Tự động</option></select></div><div class="vtr-settings-row"><span>Tốc độ phát</span><select data-vtr-rate><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1">Bình thường</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></div><div class="vtr-settings-row"><span>Phụ đề</span><button type="button" data-vtr-settings-captions class="vtr-sheet-action">${state.captionsEnabled?'Đang bật':'Đang tắt'}</button></div><div class="vtr-settings-row"><span>Âm thanh cho video tiếp theo</span><button type="button" data-vtr-global-sound class="vtr-sheet-action">${state.soundEnabled?'Đang bật':'Đang tắt'}</button></div><div class="vtr-sheet-actions"><button type="button" data-vtr-settings-close>Đóng</button></div></section></div>
+      <div class="vtr-modal" data-vtr-settings-modal hidden><section class="vtr-sheet" role="dialog" aria-modal="true" aria-label="Cài đặt video"><h3>Cài đặt video</h3><div class="vtr-settings-row"><span>Chất lượng</span><select data-vtr-quality><option value="auto">Tự động</option></select></div><div class="vtr-settings-row"><span>Tốc độ phát</span><select data-vtr-rate><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1">Bình thường</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></div><div class="vtr-settings-row"><span>Âm thanh cho video tiếp theo</span><button type="button" data-vtr-global-sound class="vtr-sheet-action">${state.soundEnabled?'Đang bật':'Đang tắt'}</button></div><div class="vtr-sheet-actions"><button type="button" data-vtr-settings-close>Đóng</button></div></section></div>
       <div class="vtr-modal" data-vtr-manage-modal hidden><form class="vtr-sheet" data-vtr-edit-form><h3>Quản lý video của bạn</h3><label for="vtrEditCaption">Mô tả video</label><textarea id="vtrEditCaption" name="content" maxlength="2200" required></textarea><div class="vtr-sheet-actions"><button type="button" data-vtr-manage-close>Hủy</button><button type="submit">Lưu chỉnh sửa</button></div><div class="vtr-sheet-actions"><button type="button" class="vtr-danger" data-vtr-delete>🗑 Xóa video đã đăng</button></div></form></div>`;
     root.addEventListener('click', onClick);
     root.addEventListener('submit', onSubmit);
@@ -245,7 +246,7 @@
     const active=currentPlayer();if(!active)return;
     let current=0,duration=0,playing=false;
     try{
-      if(active.kind==='youtube'){current=Number(active.player.getCurrentTime?.()||0);duration=Number(active.player.getDuration?.()||0);playing=active.player.getPlayerState?.()===1;}
+      if(active.kind==='youtube'){current=Number(active.player.getCurrentTime?.()||0);duration=Number(active.player.getDuration?.()||0);playing=[1,3].includes(active.player.getPlayerState?.());}
       else{current=Number(active.player.currentTime||0);duration=Number(active.player.duration||0);playing=!active.player.paused;}
     }catch(_){return;}
     const card=active.card,seek=card.querySelector('[data-vtr-seek]');
@@ -315,7 +316,15 @@
     if(!card)return;const id=card.dataset.videoId;const player=state.ytPlayers.get(id);
     if(player){try{player.pauseVideo?.();player.destroy?.();}catch(_){}state.ytPlayers.delete(id);card.querySelectorAll('.vtr-player iframe,[data-vtr-yt-host]').forEach(node=>node.remove());}
   }
+  function keepPlaying(card,player){
+    for(const delay of [800,2000,4000])setTimeout(()=>{
+      if(state.activeCard!==card||state.root?.hidden||player.vtrUserPaused)return;
+      const now=player.getPlayerState?.();if(now===1||now===3||now===0)return;
+      player.vtrMutedResume=true;try{player.mute();player.playVideo();}catch(_){}
+    },delay);
+  }
   function startYouTube(card,player,resumePlaying=true){
+    player.vtrMutedResume=false;player.vtrUserPaused=false;if(resumePlaying)keepPlaying(card,player);
     try{const frame=player.getIframe?.();frame?.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');frame?.setAttribute('playsinline','');player.mute();player.setPlaybackRate(state.playbackRate);if(resumePlaying)player.playVideo();else player.pauseVideo();}catch(_){}
     const loader=card.querySelector('.vtr-load');if(loader)loader.style.display='none';startProgressTimer();
   }
@@ -355,20 +364,25 @@
     next.autoplay=false;next.muted=true;next.preload='auto';
     next.src=next.dataset.src||'';next.load();
   }
+  // Giữ trình phát của video liền trước và liền sau (chỉ tạm dừng), xóa những cái ở xa.
+  function releasePlayer(other,card){
+    if(other!==card.previousElementSibling&&other!==card.nextElementSibling){destroyPlayerForCard(other);return;}
+    try{state.ytPlayers.get(other.dataset.videoId)?.pauseVideo?.();}catch(_){}
+  }
   function activateCard(card) {
     if (!card || state.activeCard===card) return;
     const previous=state.activeCard;
     stopProgressTimer();
-    if(previous){destroyPlayerForCard(previous);previous.querySelectorAll('[data-vtr-video]').forEach(video=>{try{video.pause();}catch(_){};});}
+    if(previous){releasePlayer(previous,card);previous.querySelectorAll('[data-vtr-video]').forEach(video=>{try{video.pause();}catch(_){};});}
     state.activeCard=card;
     state.root?.querySelectorAll('[data-vtr-card]').forEach(other=>{
       if(other===card)return;
       other.querySelectorAll('[data-vtr-video]').forEach(video=>{try{video.pause();}catch(_){};});
-      destroyPlayerForCard(other);
+      releasePlayer(other,card);
     });
     if(videoById(card.dataset.videoId)?.youtubeId){
       const ready=state.ytPlayers.get(card.dataset.videoId);
-      if(ready?.vtrReady){startYouTube(card,ready);warmNextPlayer(card);}else{void createYouTubePlayer(card);}
+      if(ready?.vtrReady){startYouTube(card,ready);warmNextPlayer(card);}else if(!ready){void createYouTubePlayer(card);}
     }
     const video=card.querySelector('[data-vtr-video]');
     if(video){
@@ -376,7 +390,7 @@
       if(video.readyState>=3&&!video.paused)preloadNextVideo(card);else video.addEventListener('playing',()=>preloadNextVideo(card),{once:true});
       video.autoplay=true;video.playsInline=true;video.muted=true;video.playbackRate=state.playbackRate;
       for(let i=0;i<(video.textTracks?.length||0);i++)video.textTracks[i].mode=state.captionsEnabled?'showing':'disabled';
-      video.play().then(()=>{const loading=card.querySelector('.vtr-load');if(loading)loading.style.display='none';if(state.soundEnabled){try{video.muted=false;}catch(_){video.muted=true;}}}).catch(error=>{card.classList.add('is-paused');const loading=card.querySelector('.vtr-load');if(loading){loading.textContent=error?.name==='NotAllowedError'?'Trình duyệt đang hạn chế tự phát video.':'Video đang tải, vui lòng thử lại';loading.style.display='block';}});
+      video.play().then(()=>{const loading=card.querySelector('.vtr-load');if(loading)loading.style.display='none';if(state.soundEnabled){try{video.muted=false;}catch(_){video.muted=true;}setTimeout(()=>{if(state.activeCard===card&&video.paused){video.muted=true;video.play().catch(()=>{});}},250);}}).catch(error=>{card.classList.add('is-paused');const loading=card.querySelector('.vtr-load');if(loading){loading.textContent=error?.name==='NotAllowedError'?'Trình duyệt đang hạn chế tự phát video.':'Video đang tải, vui lòng thử lại';loading.style.display='block';}});
       startProgressTimer();
     }
     warmNextPoster(card);
@@ -534,16 +548,17 @@
     else if(item.kind==='file'){const opt=document.createElement('option');opt.value='source';opt.textContent='Chất lượng gốc';quality.appendChild(opt);}
     rate.value=String(state.playbackRate||1);setGlobalSound(state.soundEnabled);syncCaptionsButtons();modal.hidden=false;
   }
-  function seekActive(value){
+  function seekActive(value,commit){
     const active=currentPlayer();if(!active)return;let duration=0;
-    try{duration=active.kind==='youtube'?Number(active.player.getDuration?.()||0):Number(active.player.duration||0);const time=Math.max(0,Math.min(duration,duration*(Number(value)/1000)));if(active.kind==='youtube')active.player.seekTo(time,true);else active.player.currentTime=time;}catch(_){}
+    try{duration=active.kind==='youtube'?Number(active.player.getDuration?.()||0):Number(active.player.duration||0);const time=Math.max(0,Math.min(duration,duration*(Number(value)/1000)));if(!commit){const label=active.card.querySelector('[data-vtr-current]');if(label)label.textContent=formatTime(time);return;}if(active.kind==='youtube')active.player.seekTo(time,true);else active.player.currentTime=time;}catch(_){}
   }
   function togglePlay(){
     const active=currentPlayer();if(!active)return;
     try{
       if(active.kind==='youtube'){
         const player=active.player,now=player.getPlayerState?.();
-        if(now===1||now===3)player.pauseVideo();
+        player.vtrUserPaused=now===1||now===3;
+        if(player.vtrUserPaused)player.pauseVideo();
         else{
           player.playVideo();
           // Điện thoại có thể chặn phát tiếp khi đang bật tiếng: phát lại ở chế độ tắt tiếng.
@@ -594,7 +609,8 @@
     if(event.target.closest('[data-vtr-settings-close]')){state.root.querySelector('[data-vtr-settings-modal]').hidden=true;return;}
     if(event.target.closest('[data-vtr-manage-close]')){state.root.querySelector('[data-vtr-manage-modal]').hidden=true;state.editPostId=null;return;}
     if(event.target.closest('[data-vtr-delete]')){await deleteManagedVideo();return;}
-    if(event.target.closest('[data-vtr-play],[data-vtr-tap]')){togglePlay();return;}
+    if(event.target.closest('[data-vtr-play]')){togglePlay();return;}
+    if(event.target.closest('[data-vtr-tap]')){state.root.classList.toggle('vtr-hide-seek');return;}
     if(event.target.closest('[data-vtr-sound]')){setGlobalSound(!state.soundEnabled);const active=currentPlayer();if(active?.kind==='youtube'){try{if(state.soundEnabled){active.player.vtrMutedResume=false;active.player.unMute();active.player.setVolume(100);}else active.player.mute();}catch(_){}}else if(active?.kind==='file'){active.player.muted=!state.soundEnabled;}return;}
     if(event.target.closest('[data-vtr-captions]')||event.target.closest('[data-vtr-settings-captions]')){void toggleCaptions();return;}
     if(event.target.closest('[data-vtr-global-sound]')){setGlobalSound(!state.soundEnabled);return;}
@@ -647,10 +663,11 @@
   }
 
   function onInput(event){
-    if(event.target.matches('[data-vtr-seek]')){state.seeking=true;seekActive(event.target.value);state.seeking=false;updateProgress();}
+    if(event.target.matches('[data-vtr-seek]')){state.seeking=true;clearTimeout(state.seekTimer);seekActive(event.target.value,false);}
   }
 
   function onChange(event){
+    if(event.target.matches('[data-vtr-seek]')){seekActive(event.target.value,true);clearTimeout(state.seekTimer);state.seekTimer=setTimeout(()=>{state.seeking=false;updateProgress();},800);return;}
     if(event.target.matches('[data-vtr-rate]'))setPlaybackRate(event.target.value);
     if(event.target.matches('[data-vtr-quality]'))setQuality(event.target.value);
     if(event.target.matches('#vtrFile')){

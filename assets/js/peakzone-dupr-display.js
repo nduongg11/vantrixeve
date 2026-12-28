@@ -56,11 +56,43 @@
     }).join('');
   }
 
+  function normalizeVerifiedName(value) {
+    return String(value ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLocaleLowerCase('vi')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+      .replace(/\s+/g, ' ');
+  }
+
+  // Display-only PeakZone verification mark for the exact requested nickname.
+  // This is not an authentication/security signal; the server-side owner role
+  // continues to control privileged actions such as kicking lounge members.
+  function isPeakZoneVerifiedName(value) {
+    const raw = value && typeof value === 'object'
+      ? (value.name || value.display_name || value.displayName || value.full_name || '')
+      : value;
+    return normalizeVerifiedName(raw) === 'thuy duong';
+  }
+
+  function verifiedNameHtml(value) {
+    const raw = value && typeof value === 'object'
+      ? (value.name || value.display_name || value.displayName || value.full_name || 'Thành viên')
+      : (value || 'Thành viên');
+    const name = esc(raw);
+    const verified = isPeakZoneVerifiedName(raw)
+      ? '<span class="pz-verified-user" role="img" aria-label="Tài khoản Thùy Dương đã xác minh" title="Tài khoản Thùy Dương đã xác minh"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M10 0.8l2.15 1.1 2.4-.1 1.2 2.1 2.1 1.2-.1 2.4 1.1 2.15-1.1 2.15.1 2.4-2.1 1.2-1.2 2.1-2.4-.1L10 18.8l-2.15-1.1-2.4.1-1.2-2.1-2.1-1.2.1-2.4L1.15 10l1.1-2.15-.1-2.4 2.1-1.2 1.2-2.1 2.4.1L10 .8z"/><path d="M5.7 10.2l2.8 2.7 5.9-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+      : '';
+    return `${name}${verified}`;
+  }
+
   function playerNameHtml(player, matchOrMode = 'both') {
-    const name = esc(player?.name || 'VĐV');
+    const name = player?.name || player?.display_name || player?.displayName || 'VĐV';
     const mode = matchOrMode === 'both' ? 'both' : matchMode(matchOrMode);
     const badges = ratingBadgeHtml(player, mode);
-    return `<span class="pz-dupr-player-name">${name}${badges ? `<span class="pz-dupr-badges">${badges}</span>` : ''}</span>`;
+    return `<span class="pz-dupr-player-name">${verifiedNameHtml(name)}${badges ? `<span class="pz-dupr-badges">${badges}</span>` : ''}</span>`;
   }
 
   function teamNameHtml(ids, players, matchOrMode = 'both') {
@@ -79,16 +111,19 @@
       .pz-dupr-badge--singles{color:#fde68a;background:#92400e30;border-color:#fbbf2466}
       .pz-dupr-badge--doubles{color:#a5f3fc;background:#155e7530;border-color:#22d3ee66}
       .pz-dupr-team-separator{display:inline-block;padding:0 5px;color:#94a3b8;font-weight:500}
+      .pz-verified-user{display:inline-flex;width:15px;height:15px;vertical-align:-2px;margin-left:3px;align-items:center;justify-content:center;color:#1d9bf0;flex:0 0 auto}
+      .pz-verified-user svg{display:block;width:100%;height:100%}
       .pz-dupr-option{color:inherit}
       @media(max-width:520px){.pz-dupr-badge{font-size:8px;padding:1px 5px}.pz-dupr-player-name{gap:4px}}
     `;
     root.document.head.appendChild(style);
   }
 
-  const api = Object.freeze({ normalizeMode, matchMode, rating, ratingText, ratingBadgeHtml, playerNameHtml, teamNameHtml, installStyles });
+  const api = Object.freeze({ normalizeMode, matchMode, rating, ratingText, ratingBadgeHtml, normalizeVerifiedName, isPeakZoneVerifiedName, verifiedNameHtml, playerNameHtml, teamNameHtml, installStyles });
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.PZDuprDisplay = api;
   root.PZDuprPlayerNameHtml = playerNameHtml;
+  root.PZVerifiedNameHtml = verifiedNameHtml;
   root.PZDuprTeamNameHtml = teamNameHtml;
   installStyles();
 })(typeof window !== 'undefined' ? window : globalThis);

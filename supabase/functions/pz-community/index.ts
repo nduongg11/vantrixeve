@@ -36,6 +36,26 @@ function publicUrl(db: any, path: string | null | undefined) {
   if (!path) return '';
   return db.storage.from('pz-community').getPublicUrl(path).data.publicUrl;
 }
+function publicMedia(db: any, media: any) {
+  if (!media || typeof media !== 'object') return media;
+  if (media.mime === 'video/youtube') {
+    const id = String(media.video_id || '');
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return { ...media, url: '' };
+    return { ...media, url: `https://www.youtube-nocookie.com/embed/${id}`, source_url: `https://www.youtube.com/watch?v=${id}` };
+  }
+  return { ...media, url: publicUrl(db, media.path) };
+}
+function extractYouTubeId(value: string) {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (!['youtube.com','m.youtube.com','youtu.be','youtube-nocookie.com'].includes(host)) return '';
+    let id = '';
+    if (host === 'youtu.be') id = url.pathname.split('/').filter(Boolean)[0] || '';
+    else id = url.searchParams.get('v') || (url.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})/) || [])[1] || '';
+    return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
+  } catch { return ''; }
+}
 
 const normalizeCode = (value: unknown) => String(value || '').trim().toUpperCase();
 async function authenticate(db: any, token: string, ownerToken = '') {
@@ -204,7 +224,7 @@ async function handle(req: Request): Promise<Response> {
       };
       const ready = Object.entries(checks).filter(([key])=>key!=='migration76_lobby_video_auth').every(([,value])=>Boolean(value));
       const video_ready = !!videoAuth;
-      return respond({ok:ready,service:'pz-community',version:'2026-12-28-community-follow-dm-actions-01',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
+      return respond({ok:ready,service:'pz-community',version:'2026-12-28-community-reels-upload-02',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
     }
 
     const auth = await authenticate(db, String(input.p_token || ''), String(input.p_owner || ''));
@@ -291,7 +311,7 @@ async function handle(req: Request): Promise<Response> {
       };
       const items = (targetPosts || []).map((post:any) => ({
         ...post,
-        media: (Array.isArray(post.media) ? post.media : []).map((media:any) => ({ ...media, url: publicUrl(db, media.path) })),
+        media: (Array.isArray(post.media) ? post.media : []).map((media:any) => publicMedia(db, media)),
       }));
       return respond({ ok: true, profile: publicProfile, items });
     }
@@ -347,7 +367,7 @@ async function handle(req: Request): Promise<Response> {
       const publicProfile = { id:target.id, display_name:target.display_name, bio:String(target.bio||''),
         avatar_url:publicUrl(db,target.avatar_path), cover_url:publicUrl(db,target.cover_path), updated_at:target.updated_at, ...followStats };
       const items = (targetPosts||[]).map((post:any)=>({ ...post,
-        media:(Array.isArray(post.media)?post.media:[]).map((media:any)=>({ ...media, url:publicUrl(db,media.path) })) }));
+        media:(Array.isArray(post.media)?post.media:[]).map((media:any)=>publicMedia(db,media)) }));
       return respond({ ok:true, profile:publicProfile, items, member_id:memberId });
     }
 
@@ -481,7 +501,7 @@ async function handle(req: Request): Promise<Response> {
         })) : [];
         return { ...p,
           author: author ? { id:author.id, display_name:author.display_name, avatar_url:publicUrl(db,author.avatar_path) } : null,
-          media: (Array.isArray(p.media) ? p.media : []).map((m: any) => ({ ...m, url:publicUrl(db,m.path) })),
+          media: (Array.isArray(p.media) ? p.media : []).map((m: any) => publicMedia(db,m)),
           reaction_count: Object.values(counts).reduce((sum: number, value: any) => sum + Number(value || 0), 0),
           reaction_counts:counts, my_reaction:stats.my_reaction || null,
           comment_count:Number(stats.comment_count || 0), comments_preview:preview,
@@ -524,7 +544,7 @@ async function handle(req: Request): Promise<Response> {
         })) : [];
         return { ...p,
           author: author ? { id: author.id, display_name: author.display_name, avatar_url: publicUrl(db, author.avatar_path) } : null,
-          media: (Array.isArray(p.media) ? p.media : []).map((m: any) => ({ ...m, url: publicUrl(db, m.path) })),
+          media: (Array.isArray(p.media) ? p.media : []).map((m: any) => publicMedia(db,m)),
           reaction_count: Object.values(counts).reduce((sum: number, value: any) => sum + Number(value || 0), 0),
           reaction_counts: counts,
           my_reaction: stats.my_reaction || null,
@@ -533,6 +553,85 @@ async function handle(req: Request): Promise<Response> {
         };
       });
       return respond({ ok: true, profile, items, has_more: items.length === limit, next_before: items.length ? items[items.length - 1].created_at : null });
+    }
+
+    if (action === 'video_feed') {
+      const before = String(input.before || '');
+      const limit = Math.max(1, Math.min(30, Number(input.limit) || 24));
+      let query = db.from('pz_community_posts')
+        .select('id,court_code,author_profile_id,category,content,media,created_at,updated_at')
+        .eq('court_code', courtCode).eq('is_deleted', false)
+        .order('created_at', { ascending:false }).limit(limit);
+      if (before) {
+        const stamp = new Date(before);
+        if (!Number.isNaN(stamp.getTime())) query = query.lt('created_at', stamp.toISOString());
+      }
+      // Every uploaded or linked Reels post stores exactly one video as media[0].
+      let result = await query.filter('media->0->>mime', 'like', 'video/%');
+      if (result.error) {
+        // Compatibility fallback for PostgREST versions that do not accept JSON path filters.
+        let fallback = db.from('pz_community_posts')
+          .select('id,court_code,author_profile_id,category,content,media,created_at,updated_at')
+          .eq('court_code', courtCode).eq('is_deleted', false)
+          .order('created_at', { ascending:false }).limit(250);
+        if (before) {
+          const stamp = new Date(before);
+          if (!Number.isNaN(stamp.getTime())) fallback = fallback.lt('created_at', stamp.toISOString());
+        }
+        const backup = await fallback;
+        if (backup.error) throw backup.error;
+        result = { data:(backup.data || []).filter((p:any) => Array.isArray(p.media) && p.media.some((m:any) => String(m?.mime || '').startsWith('video/'))).slice(0, limit), error:null } as any;
+      }
+      if (result.error) throw result.error;
+      const posts: any[] = result.data || [];
+      const postIds = posts.map((p:any) => p.id);
+      const profileIds = [...new Set(posts.map((p:any) => p.author_profile_id))];
+      const [profileResult, statsResult] = await Promise.all([
+        profileIds.length
+          ? db.from('pz_community_profile_public').select('id,display_name,avatar_path').in('id', profileIds)
+          : Promise.resolve({ data:[], error:null }),
+        postIds.length
+          ? db.rpc('pz_community_feed_stats', { p_post_ids:postIds, p_profile_id:profile.id })
+          : Promise.resolve({ data:[], error:null }),
+      ]);
+      if (profileResult.error) throw profileResult.error;
+      if (statsResult.error) throw new Error('Không tải được tương tác video: ' + statsResult.error.message);
+      const pMap = new Map((profileResult.data || []).map((p:any) => [p.id,p]));
+      const statsMap = new Map((statsResult.data || []).map((row:any) => [row.post_id,row]));
+      const items = posts.map((post:any) => {
+        const author:any = pMap.get(post.author_profile_id);
+        const stats:any = statsMap.get(post.id) || {};
+        const counts = stats.reaction_counts && typeof stats.reaction_counts === 'object' ? stats.reaction_counts : {};
+        return {
+          ...post,
+          author:author ? { id:author.id, display_name:author.display_name, avatar_url:publicUrl(db,author.avatar_path) } : null,
+          media:(Array.isArray(post.media) ? post.media : []).map((m:any) => publicMedia(db,m)),
+          reaction_count:Object.values(counts).reduce((sum:number,value:any) => sum + Number(value || 0),0),
+          reaction_counts:counts,
+          my_reaction:stats.my_reaction || null,
+          comment_count:Number(stats.comment_count || 0),
+        };
+      });
+      return respond({ ok:true, items, has_more:items.length === limit, next_before:items.length ? items[items.length - 1].created_at : null });
+    }
+
+    if (action === 'video_link_create') {
+      const rawUrl = safeText(input.url, 700);
+      const videoId = extractYouTubeId(rawUrl);
+      if (!videoId) return respond({ error:'Link YouTube không hợp lệ. Hãy dùng link youtube.com hoặc youtu.be công khai.' },400);
+      const content = safeText(input.content, 2200);
+      const media = [{ mime:'video/youtube', video_id:videoId, source_url:`https://www.youtube.com/watch?v=${videoId}`, name:'Video YouTube', size:0 }];
+      const { data, error } = await db.from('pz_community_posts').insert({
+        court_code:courtCode, author_profile_id:profile.id, category:'moment', content, media,
+        verified_checkin:false, verified_checkin_at:null, verified_room_code:null,
+      }).select('id,court_code,author_profile_id,category,content,media,created_at,updated_at').single();
+      if (error || !data) throw new Error('Không đăng được link video: ' + (error?.message || 'unknown'));
+      return respond({ ok:true, post:{
+        ...data,
+        author:{ id:profile.id, display_name:profile.display_name, avatar_url:profile.avatar_url },
+        media:media.map((m:any) => publicMedia(db,m)),
+        reaction_count:0, comment_count:0, my_reaction:null,
+      }});
     }
 
     if (action === 'post_create') {
@@ -557,7 +656,7 @@ async function handle(req: Request): Promise<Response> {
         verified_room_code: verification.ok ? (verification.roomCode || auth.roomCode) : null,
       }).select('id,court_code,author_profile_id,category,content,media,verified_checkin,verified_checkin_at,verified_room_code,created_at,updated_at').single();
       if (error || !data) throw new Error('Không đăng được bài: ' + (error?.message || 'unknown'));
-      return respond({ ok: true, post: { ...data, author: { id: profile.id, display_name: profile.display_name, avatar_url: profile.avatar_url }, media: normalizedMedia.map((m: any) => ({ ...m, url: publicUrl(db, m.path) })), reaction_count: 0, comment_count: 0, my_reaction: null, comments_preview: [] } });
+      return respond({ ok: true, post: { ...data, author: { id: profile.id, display_name: profile.display_name, avatar_url: profile.avatar_url }, media: normalizedMedia.map((m: any) => publicMedia(db,m)), reaction_count: 0, comment_count: 0, my_reaction: null, comments_preview: [] } });
     }
 
     if (action === 'react_toggle') {

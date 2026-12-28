@@ -13,7 +13,7 @@
   const baseUrl = () => (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : window.SUPABASE_URL || '').replace(/\/$/, '');
   const anonKey = () => typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : window.SUPABASE_KEY || '';
   const client = () => typeof sbClient !== 'undefined' ? sbClient : window.sbClient;
-  const COMMUNITY_BUILD = '2026-12-28-community-follow-dm-actions-01';
+  const COMMUNITY_BUILD = '2026-12-28-community-reels-upload-02';
   async function resolveContext() {
     const base = ctx();
     if (!base?.token) return base;
@@ -76,6 +76,11 @@
     return `<div class="pzc-media ${list.length > 1 ? 'multi' : ''}">${list.map(m => {
       const url = String(m.url || '');
       if (!/^https:\/\//i.test(url)) return '';
+      if (String(m.mime || '') === 'video/youtube') {
+        const videoId = String(m.video_id || '');
+        if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return '';
+        return `<iframe title="Video YouTube cộng đồng" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?playsinline=1&rel=0" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy" style="display:block;width:100%;aspect-ratio:16/9;border:0;background:#06172e"></iframe>`;
+      }
       return String(m.mime || '').startsWith('video/')
         ? `<video controls playsinline preload="metadata" src="${esc(url)}"></video>`
         : `<img src="${esc(url)}" alt="Ảnh cộng đồng" loading="lazy" decoding="async">`;
@@ -673,6 +678,61 @@
       render(); await loadRoomProfiles();
     }catch(e){alert('Không đổi được avatar: '+e.message);}
   }
+  async function listReelsVideos(options = {}) {
+    const limit = Math.max(1, Math.min(30, Number(options.limit) || 24));
+    const data = await api('video_feed', { limit, before: String(options.before || '') });
+    return { items: Array.isArray(data.items) ? data.items : [], has_more: !!data.has_more, next_before: data.next_before || null };
+  }
+  async function publishReelsVideo(file, content = '') {
+    if (!(file instanceof File)) throw new Error('Bạn chưa chọn video.');
+    if (!['video/mp4','video/webm','video/quicktime'].includes(file.type)) throw new Error('Video chỉ hỗ trợ MP4, WebM hoặc MOV.');
+    if (file.size <= 0 || file.size > 25 * 1024 * 1024) throw new Error('Video tối đa 25 MB.');
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const duration = await new Promise((resolve, reject) => {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => { const value = Number(video.duration || 0); URL.revokeObjectURL(objectUrl); resolve(value); };
+        video.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Không đọc được video.')) };
+        video.src = objectUrl;
+      });
+      if (!Number.isFinite(duration) || duration <= 0) throw new Error('Không xác định được thời lượng video.');
+      if (duration > 60.5) throw new Error('Video đăng Reels tối đa 60 giây.');
+    } catch (error) {
+      try { URL.revokeObjectURL(objectUrl); } catch (_) {}
+      throw error;
+    }
+    const media = await uploadFile(file);
+    const data = await api('post_create', { content: String(content || '').trim().slice(0, 2200), category:'moment', media:[media] });
+    if (data.post && !state.posts.some(post => post.id === data.post.id)) state.posts.unshift(data.post);
+    state.lastLoadedAt = 0;
+    return data.post;
+  }
+  async function publishReelsYouTube(url, content = '') {
+    const data = await api('video_link_create', { url: String(url || '').trim(), content: String(content || '').trim().slice(0, 2200) });
+    if (data.post && !state.posts.some(post => post.id === data.post.id)) state.posts.unshift(data.post);
+    state.lastLoadedAt = 0;
+    return data.post;
+  }
+  async function reactReelsVideo(postId) {
+    return api('react_toggle', { post_id:String(postId || ''), reaction:'love' });
+  }
+  async function listReelsComments(postId) {
+    const data = await api('comments_list', { post_id:String(postId || '') });
+    return Array.isArray(data.comments) ? data.comments : [];
+  }
+  async function addReelsComment(postId, content) {
+    return api('comment_create', { post_id:String(postId || ''), content:String(content || '').trim().slice(0, 1200) });
+  }
+  window.PZCommunityVideoAPI = {
+    list:listReelsVideos,
+    publishFile:publishReelsVideo,
+    publishYouTube:publishReelsYouTube,
+    react:reactReelsVideo,
+    comments:listReelsComments,
+    comment:addReelsComment,
+  };
+
   function openCommunityReels() {
     const openPlayer = () => {
       if (typeof window.VTReelsOpen !== 'function') throw new Error('Module Video chưa sẵn sàng.');
@@ -690,7 +750,7 @@
     if (!script) {
       script = document.createElement('script');
       script.id = 'vtReelsModuleScript';
-      script.src = '/assets/js/33-vantri-reels.js?v=20261228-community-video-nav-02';
+      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-upload-02';
       script.async = true;
     }
     script.dataset.loading = 'true';

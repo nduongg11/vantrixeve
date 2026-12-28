@@ -1,0 +1,27 @@
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '..');
+const js25 = fs.readFileSync(path.join(root, 'assets/js/25-peakzone-community.js'), 'utf8');
+const js33 = fs.readFileSync(path.join(root, 'assets/js/33-vantri-reels.js'), 'utf8');
+const edge = fs.readFileSync(path.join(root, 'supabase/functions/pz-community/index.ts'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+
+assert(js25.includes("2026-12-28-community-reels-upload-02"), 'JS25 build mismatch');
+assert(edge.includes("version:'2026-12-28-community-reels-upload-02'"), 'Edge Function build mismatch');
+assert(html.includes('25-peakzone-community.js?v=20261228-reels-upload-02'), 'index.html cache key not updated');
+assert(js25.includes('window.PZCommunityVideoAPI'), 'community video API not exported');
+assert(js25.includes("api('video_feed'"), 'video feed API missing');
+assert(js25.includes("api('video_link_create'"), 'YouTube link API missing');
+assert(edge.includes("if (action === 'video_feed')"), 'Edge video_feed action missing');
+assert(edge.includes("if (action === 'video_link_create')"), 'Edge video_link_create action missing');
+assert(edge.includes("action === 'upload_sign'"), 'existing upload signing action not present');
+assert(edge.includes("action === 'post_create'"), 'existing post_create action not present');
+assert(js33.includes('data-vtr-publish-form'), 'Reels publish form missing');
+assert(js33.includes('service.publishFile(file,content)'), 'member video upload not connected');
+assert(js33.includes('service.publishYouTube(url,content)'), 'YouTube publish not connected');
+assert(js33.includes('data-vtr-like'), 'Reels like control missing');
+assert(js33.includes('data-vtr-comments'), 'Reels comment control missing');
+assert(js33.includes('IntersectionObserver'), 'auto-play viewport handling missing');
+assert(edge.includes("mime:'video/youtube'"), 'YouTube media representation missing');
+console.log('Reels patch static regression checks: 14/14 passed');

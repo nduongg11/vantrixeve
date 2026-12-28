@@ -18,6 +18,7 @@ const helperExpression = source.slice(helperStart, helperEnd).trim()
 
 function renderWith(fixture) {
   const helpers = {
+    window: {PZVerifiedPhoneHtml: require('../assets/js/peakzone-dupr-display.js').verifiedNameHtml},
     getMe: () => fixture.me,
     ownLobbyRow: () => (fixture.members || []).find(person => String(person?.id || '') === String(fixture.me?.id || ''))
       || (fixture.members || []).find(person => String(person?.phone || '').replace(/\D/g, '') === String(fixture.me?.phone || '').replace(/\D/g, ''))

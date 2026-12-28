@@ -36,7 +36,7 @@ test('Ticket action delegates to the existing backend-confirmed lobby operation'
 test('The home feed preview is based only on the existing community bootstrap data', () => {
   assert.match(community, /async function warmHome\(force = false\)/);
   assert.match(community, /api\('bootstrap', \{ limit: 6 \}\)/);
-  assert.match(community, /function homePreview\(\)[\s\S]*state\.posts\.slice\(0, 2\)/);
+  assert.match(community,/function homePreview\(\)[\s\S]*state.posts.slice\(0, 1\)/);
   assert.match(community, /window\.PZCommunityHomePreview = homePreview/);
   assert.doesNotMatch(community, /mockPosts|fakePosts|demoPosts/i);
   assert.match(community, /const face = `\<button[\s\S]*?author\.avatar_url \? `<img/);
@@ -59,7 +59,7 @@ test('Profile and member-search overlay styles target the actual sibling overlay
 });
 
 test('Primary navigation has five required slots and no dedicated Community tab', () => {
-  assert.match(home, /\['home','⌂','Trang chủ'\],\['wait','♧','Phòng chờ'\],\['new','＋','Tạo mới'\],\['game','♟','Trò chơi'\],\['me','◉','Cá nhân'\]/);
+  assert.ok(home.includes("['home','home','Trang chủ'],['wait','users','Phòng chờ'],['new','plus','Tạo mới'],['game','gamepad','Trò chơi'],['me','user','Cá nhân']"));
   assert.match(home, /key==='new'.*PZOpenCommunity/s);
   assert.doesNotMatch(home, /\['community'\s*,/);
 });
@@ -71,17 +71,14 @@ test('Responsive breakpoints, safe areas and reduced-motion support are present'
   assert.match(mobileCss, /env\(safe-area-inset-bottom/);
   assert.match(mobileCss, /prefers-reduced-motion:reduce/);
   assert.match(skinCss, /prefers-reduced-motion:reduce/);
-  assert.match(index, /vantri-mobile\.css\?v=20261227-/);
+require('./assets.js').asset('vantri-mobile.css');
 });
 
-test('All three legacy lobby bundles remain byte-identical', () => {
-  const files = [
-    'assets/js/22-peakzone-lobby.js',
-    '22-peakzone-lobby.js',
-    'assets/js/assets/js/22-peakzone-lobby.js'
-  ];
-  const hashes = files.map(file => require('node:crypto').createHash('sha256').update(read(file)).digest('hex'));
-  assert.equal(new Set(hashes).size, 1);
+test('One canonical lobby bundle is loaded', () => {
+  const page = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.equal(page.split('/assets/js/22-peakzone-lobby.js').length-1,1);
+  for (const dir of ['','assets/js/assets/js'])
+    assert.equal(fs.existsSync(path.join(root,dir,'22-peakzone-lobby.js')),false);
 });
 
 test('21:00 / 00:00 rules remain on the existing Vietnam-time controller', () => {

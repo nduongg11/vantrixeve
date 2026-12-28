@@ -37,7 +37,7 @@ for (const marker of [
   "if(action==='my_profile')",
   "duprForProfile(db,court,profile,'singles')",
   'display_name:profile.display_name',
-  'avatar_url:publicUrl(db,profile.avatar_path)',
+  'avatar_url:communityAvatarUrl(db,profile.avatar_path)',
   'dupr_general:rating.general',
   'dupr_singles:rating.singles',
   'dupr_doubles:rating.doubles',

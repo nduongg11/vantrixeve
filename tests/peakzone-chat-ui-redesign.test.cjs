@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const lobby = fs.readFileSync(path.join(root, '22-peakzone-lobby.js'), 'utf8');
+const lobby = fs.readFileSync(path.join(root, 'assets/js/22-peakzone-lobby.js'), 'utf8');
 const ui = fs.readFileSync(path.join(root, 'assets/js/30-vantri-chat-redesign.js'), 'utf8');
 
 test('Vân Trì chat redesign is loaded and keeps the real chat and LiveKit actions wired', () => {

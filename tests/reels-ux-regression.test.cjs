@@ -6,8 +6,8 @@ const js33 = fs.readFileSync(path.join(root, 'assets/js/33-vantri-reels.js'), 'u
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
 
-assert(html.includes('25-peakzone-community.js?v=20261228-reels-ux-controls-02'), 'index.html cache-bust JS25 missing');
-assert(js25.includes('33-vantri-reels.js?v=20261228-reels-ux-controls-02'), 'JS25 cache-bust JS33 missing');
+require('./assets.js').asset('25-peakzone-community.js');
+require('./assets.js').asset('33-vantri-reels.js');
 assert(js33.includes('data-vtr-seek'), 'custom seek bar missing');
 assert(js33.includes('seekTo(time,true)'), 'YouTube seek action missing');
 assert(js33.includes('active.player.currentTime=time'), 'uploaded-video seek action missing');
@@ -26,8 +26,8 @@ assert(js25.includes('currentProfileId:() => String(state.profile?.id || \'\')')
 assert(js33.includes('isMine:!!(post.author_profile_id'), 'video ownership check missing');
 assert(js33.includes('preload="none"'), 'uploaded videos should load only when active');
 assert(js33.includes('warmNextPoster(card)'), 'next video poster prefetch missing');
-assert(js33.includes('height:calc(62px + env(safe-area-inset-bottom,0px))'), 'compact bottom nav missing');
-assert(js33.includes('padding-bottom:0;font-family:inherit;isolation:isolate'), 'duplicate safe-area bottom padding not removed');
+assert(js33.includes('height:calc(66px + env(safe-area-inset-bottom,0px))') && js33.includes('height:calc(58px + env(safe-area-inset-bottom,0px))'), 'adaptive bottom nav');
+assert(js33.includes('padding:0;font-family:inherit;isolation:isolate'), 'duplicate safe-area bottom padding not removed');
 assert(js33.includes('z-index:1200'), 'settings/manage modal should layer above video controls');
 assert(js33.includes('function captureReturnContext()') && js33.includes('function restoreReturnContext(context)'), 'back navigation context must remain');
 assert(html.includes('rel="preconnect" href="https://i.ytimg.com"'), 'YouTube thumbnail preconnect missing');

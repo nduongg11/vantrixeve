@@ -7,8 +7,6 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const core = read('assets/js/01-core-app.js');
 const finance = read('assets/js/02-business-finance.js');
 const lobby = read('assets/js/22-peakzone-lobby.js');
-const lobbyRoot = read('22-peakzone-lobby.js');
-const lobbyNested = read('assets/js/assets/js/22-peakzone-lobby.js');
 const dispatch = read('supabase/functions/pz-auto-dispatch/index.ts');
 const quickDispatch = read('supabase/functions/quick-pz-auto-dispatch/index.ts');
 const sql69 = read('database/69_peakzone_ticket_billing_start_guard.sql');
@@ -17,9 +15,6 @@ const sql72 = read('database/72_peakzone_ticket_once_per_customer_daily.sql');
 const poster = read('assets/js/27-peakzone-tournaments.js');
 const tournamentEdge = read('supabase/functions/pz-tournaments/index.ts');
 
-// The three deployed/source mirrors of the lobby module must never drift.
-assert.equal(lobbyRoot, lobby, 'root and assets/js lobby source mirrors must match');
-assert.equal(lobbyNested, lobby, 'nested lobby source mirror must match');
 
 // Only a server timestamp written by the explicit ready/start RPC can bill a ticket.
 assert.match(core, /ticketStartVerified === true && p\?\.ticketChargeProof === 'supabase_ticket_started_at'/);

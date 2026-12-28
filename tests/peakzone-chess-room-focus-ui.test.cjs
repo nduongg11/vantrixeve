@@ -42,5 +42,5 @@ test('room and app branding use the Vân Trì logo asset', () => {
   assert.match(lobby, /peakzone-v3-transparent-192\.png/);
   assert.ok(manifest.icons.some(icon => icon.src.includes('peakzone-v3-transparent-512.png')));
   assert.match(index, /22-peakzone-lobby\.js\?v=\d{8}-[a-z0-9-]+/);
-  assert.match(index, /23-peakzone-public-boardrooms\.js\?v=20261225-mobile-board-parity-05[^"']*ui=20261225-chess-room-focus-01/);
+require('./assets.js').asset('23-peakzone-public-boardrooms.js');
 });

@@ -13,14 +13,14 @@ const index = read('index.html');
 test('Homepage exposes a working chat entry without adding a sixth bottom-navigation tab', () => {
   assert.match(home, /data-vt="chat"[^>]*aria-label="Phòng Chat Vân Trì"/);
   assert.match(home, /key === 'chat' \|\| key === 'video'|key === 'chat'/);
-  assert.match(home, /\['home','⌂','Trang chủ'\],\['wait','♧','Phòng chờ'\],\['new','＋','Tạo mới'\],\['game','♟','Trò chơi'\],\['me','◉','Cá nhân'\]/);
+  assert.ok(home.includes("['home','home','Trang chủ'],['wait','users','Phòng chờ'],['new','plus','Tạo mới'],['game','gamepad','Trò chơi'],['me','user','Cá nhân']"));
 });
 
 test('Mobile Home places community feed and online members side by side using real data containers', () => {
   assert.match(css, /grid-template-areas:"queue queue" "matches matches" "feed online" "room room"/);
   assert.match(home, /vt-panel vt-feed-panel/);
   assert.match(home, /vt-panel vt-online-panel/);
-  assert.match(home, /online\.slice\(0,9\)/);
+  assert.match(home,/online\.slice\(0,5\)\.map[\s\S]*?data-vt=\"members\"/);
 });
 
 test('Community search calls the authenticated Edge Function and does not search only a local preview', () => {

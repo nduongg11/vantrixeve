@@ -33,5 +33,5 @@ test('game bottom navigation stays accessible and routes home/lobby correctly', 
   assert.match(home, /if \(pzl\) pzl\.hidden = true/);
   assert.match(home, /pzlTab-list/);
   assert.match(home, /window\.PZOpenGamesHub\?\.\(\)/, 'games navigation opens the dedicated hub directly');
-  assert.match(index, /games=20261228-games-nav-fix-02/);
+require('./assets.js').asset('22-peakzone-lobby.js');
 });

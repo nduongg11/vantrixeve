@@ -8,7 +8,7 @@
 </style>
 <meta name="google-site-verification" content="tJw6lO1wfzFX7Mt-EQK0AKgXWiu9NIaVjy23SdtkePY" /><meta name="google-site-verification" content="6SCm5jd6YELwBaYLrhLC0L9ZQXayfTWMMRk3h3V-v4M" />
     <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Sân Pickleball Vân Trì">
@@ -867,10 +867,10 @@ body.pz-guest-mode #guestHomeCard .pz-guest-action-copy small { display:block; c
     #pzl:not(.pzl-call-mode)>header { padding-top:calc(8px + env(safe-area-inset-top,0px)) !important; }
   }
 </style>
-<link rel="stylesheet" href="/assets/css/vantri-skin.css?v=20261227-10&redesign=20261227-shell-02">
-<link rel="stylesheet" href="/assets/css/vantri-mobile.css?v=20261228-social-follow-align-01">
-<script defer src="/assets/js/vantri-call.js?v=20261227-10"></script>
-<script defer src="/assets/js/vantri-home.js?v=20261228-verified-circle-global-04"></script>
+<link rel="stylesheet" href="/assets/css/vantri-skin.css?v=20261227-10&redesign=20261227-shell-02&hash=62411b02c0e6">
+<link rel="stylesheet" href="/assets/css/vantri-mobile.css?v=20261228-social-follow-align-01&hash=122e2a1b5e6a">
+<script defer src="/assets/js/vantri-call.js?v=20261227-10&hash=af016c7685b8"></script>
+<script defer src="/assets/js/vantri-home.js?v=20261229-release-01&hash=3a8beb8b658d"></script>
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
 <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
@@ -882,7 +882,9 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
 #guestHomeCard .pz-main-home-greeting-row>h2{flex:1;min-width:0;margin:0}
 #guestHomeCard .pz-main-home-greeting-row>.pz-guest-logout{flex:0 0 auto;min-height:38px;padding:8px 15px;border-radius:999px;background:#e11d48;border-color:#fecdd3;color:#fff;font-weight:900;text-transform:uppercase}
 </style>
-<link rel="stylesheet" href="/assets/css/tailwind.built.css?v=20261228-01">
+<link rel="stylesheet" href="/assets/css/tailwind.built.css?v=20261228-01&hash=58fdf06bee66">
+<link rel="stylesheet" href="/assets/vantri.css?v=2">
+<script defer src="/assets/js/vantri-status.js?v=2&hash=2a3a31871978"></script>
 </head>
 <body class="min-h-screen flex flex-col">
     <div id="pzPoweredByMark" aria-hidden="true" class="fixed top-3 right-4 z-[60] pointer-events-none select-none flex items-center gap-1.5 text-[9px] sm:text-[10px] tracking-[0.12em] text-slate-500/70"><span class="font-medium">POWERED BY</span><span class="font-semibold tracking-[0.16em] text-slate-500/90">THÙY DƯƠNG</span></div>
@@ -3474,8 +3476,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             document.getElementById('headerCourtCode').textContent = state.settings.courtCode;
             document.getElementById('roleBadge').textContent = spec ? '👀 Khán giả (Công khai)' : (guest ? '🏓 Khách xé vé' : '👑 Chủ sân');
             const headerUser = spec ? 'Chỉ xem Bảng xếp hạng' : (guest ? (String(session.name || '').trim() || session.phone || 'Khách') : (session.email || state.settings.adminEmail));
-            const headerUserPhone = session.phone || session.mobile || session.user?.phone || session.profile?.phone || '';
-            document.getElementById('headerUserInfo').innerHTML = spec ? esc(headerUser) : pzVerifiedNameHtml({ name: headerUser, phone: headerUserPhone });
+            document.getElementById('headerUserInfo').innerHTML = spec ? esc(headerUser) : pzVerifiedNameHtml({ name: headerUser, member_id:guest ? window.PZLobbyCommunityContext?.()?.memberId : null });
             document.getElementById('btnHeaderCreateRoom').classList.toggle('hidden', ro);
             document.getElementById('navBizGroup')?.classList.toggle('hidden', ro);
             document.getElementById('navSystemGroup')?.classList.toggle('hidden', ro);
@@ -6510,7 +6511,8 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                 if (!player) continue;
                 const key = playerKey(player);
                 const profile = gStore[key] || {
-                    profileCode: athleteProfileCode(key), key, name: player.name || 'Vận động viên',
+                    profileCode: athleteProfileCode(key),
+                lobbyMemberId: sample.lobbyMemberId, key, name: player.name || 'Vận động viên',
                     phone: player.phone || '', level: player.level || 'Trung Bình',
                     dupr: Number(player.duprDoubles ?? player.dupr ?? 2.0),
                     duprHistory: [], venuesVisited: [], updatedAt: Date.now()
@@ -7068,6 +7070,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             return {
                 key,
                 profileCode: athleteProfileCode(key),
+                lobbyMemberId: sample.lobbyMemberId,
                 name: sample.name,
                 phone: sample.phone || gRec.phone || '',
                 level: sample.level || gRec.level || 'Trung Bình',
@@ -7118,7 +7121,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             document.getElementById('apfCodeBadge').textContent = prof.profileCode;
             document.getElementById('apfDuprBadge').textContent = `DUPR ${prof.dupr.toFixed(1)}`;
             document.getElementById('apfLevelBadge').textContent = prof.level;
-            document.getElementById('apfName').innerHTML = pzVerifiedNameHtml({ name: prof.name, phone: prof.phone });
+            document.getElementById('apfName').innerHTML = pzVerifiedNameHtml({ name: prof.name, lobbyMemberId: prof.lobbyMemberId });
 
             const maskedPhone = (isGuest() || isSpectator()) && prof.phone
                 ? prof.phone.slice(0, 3) + '****' + prof.phone.slice(-3)
@@ -9135,10 +9138,7 @@ function renderGuestHomeCard() {
             const player = allPlayers.find(p => String(p.id) === String(id));
             return player ? pzVerifiedNameHtml(player) : esc(list[index] || '?');
         }).join(' &amp; ');
-        return list.map(name => {
-            const player = allPlayers.find(p => String(p.name || '').trim().toLocaleLowerCase('vi') === String(name || '').trim().toLocaleLowerCase('vi') && digitsOf(p.phone) === '0966936054');
-            return player ? pzVerifiedNameHtml(player) : esc(name);
-        }).join(' &amp; ');
+        return list.map(name => esc(name)).join(' &amp; ');
     };
     const logToItem = (l, extra) => {
         const sc = l.score ? (l.winTeam === 'B' ? { a: l.score.b, b: l.score.a } : l.score) : null; // điểm đội thắng đứng trước
@@ -12348,17 +12348,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 })();
 </script>
 <style>body.pz-guest-mode :is([onclick^="openAddPlayerModal"],[onclick="openManualMatchModal()"],[onclick="autoPairMatch()"]){display:none!important}</style>
-<script src="/assets/js/peakzone-dupr-engine.js?v=20261225-dupr-engine-v1-2-0-baseline-2-0"></script>
-<script src="/assets/js/peakzone-dupr-display.js?v=20261228-verified-circle-global-04"></script>
-<script src="/assets/js/peakzone-dupr-match-bridge.js?v=20261225-dupr-stage4-tournament-atomic-01"></script>
-<script src="/assets/js/21-peakzone-games.js?v=20261228-full-card-rules-coins-02"></script>
-<script src="/assets/js/21-peakzone-game.js"></script>
-    <script src="/assets/js/22-peakzone-lobby.js?v=20261228-verified-circle-global-04"></script>
-    <script src="/assets/js/23-peakzone-public-boardrooms.js?v=vt-free-ui-20261229&rev=20261225-boardroom-delete-palette-01&ui=20261225-chess-room-focus-01&fix=20261226-board-server-03&restore=20261228-boardroom-entry-02&multiGames=20261228-full-rules-wallet-ui-02"></script>
-<script src="/assets/js/17-push-notifications.js?v=20261228-hide-enabled-push-card-03&base=private-member-id-01"></script>
-<script src="/assets/js/25-peakzone-community.js?v=20261228-reels-controls-15"></script>
-<script src="/assets/js/26-peakzone-native-calls.js?v=20261228-native-owner-auth-fix-01"></script>
-<script src="/assets/js/27-peakzone-tournaments.js?v=20261226-poster-dynamic-frame-fix-02&rev=20261226-poster-dynamic-frame-fix-02"></script>
+<script src="/assets/js/peakzone-dupr-engine.js?v=20261225-dupr-engine-v1-2-0-baseline-2-0&hash=6d347844b6c7"></script>
+<script src="/assets/js/peakzone-dupr-display.js?v=20261229-release-01&hash=4b1c9db8703c"></script>
+<script src="/assets/js/peakzone-dupr-match-bridge.js?v=20261225-dupr-stage4-tournament-atomic-01&hash=e954b5036e07"></script>
+<script src="/assets/js/21-peakzone-games.js?v=20261229-free-play-01&hash=94de11e433a5"></script>
+<script src="/assets/js/21-peakzone-game.js?v=20261229-release-01&hash=bd7733b013da"></script>
+    <script src="/assets/js/22-peakzone-lobby.js?v=20261229-release-01&hash=4f2ad5ec4c5d"></script>
+    <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261229-release-01&hash=f0380f41df03"></script>
+<script src="/assets/js/17-push-notifications.js?v=20261228-hide-enabled-push-card-03&base=private-member-id-01&hash=9f2a3c2d5c17"></script>
+<script src="/assets/js/25-peakzone-community.js?v=20261228-reels-controls-15&rev=vt2&hash=a51d2fa4d4d9"></script>
+<script src="/assets/js/26-peakzone-native-calls.js?v=20261228-native-owner-auth-fix-01&hash=0b930a2cc8d1"></script>
+<script src="/assets/js/27-peakzone-tournaments.js?v=20261226-poster-dynamic-frame-fix-02&rev=20261226-poster-dynamic-frame-fix-02&hash=8ed0ad76435b"></script>
 <script>
 /* Khách trong phòng được điều phối trận của chính phòng đó */
 (function(){
@@ -12433,14 +12433,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
   };
 })();
 </script>
-<script src="/assets/js/24-peakzone-night-cutoff.js?v=20261224-03&redesign=20261227-dayopen-foodlock-01"></script>
+<script src="/assets/js/24-peakzone-night-cutoff.js?v=20261224-03&redesign=20261227-dayopen-foodlock-01&hash=cfa99776db2e"></script>
 
 <script>
 // PEAKZONE PWA: register the existing service worker so the installed home-screen app
 // can receive supported notifications. The worker intentionally does not cache app data.
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
-  const register = () => navigator.serviceWorker.register('/service-worker.js?v=20261226-vantri-brand-01', { scope: '/' })
+  const register = () => navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
     .catch(error => console.warn('[PEAKZONE service worker]', error));
   if (document.readyState === 'complete') register();
   else window.addEventListener('load', register, { once: true });
@@ -12547,12 +12547,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
   }, true);
 })();
 </script>
-<script src="/assets/js/28-peakzone-dupr-profile-dashboard.js?v=20261225-stage6-dupr-profile-baseline-2-0-03"></script>
-<script src="/assets/js/29-peakzone-lounge-home.js?v=vt-free-ui-20261229&mode=main-home-separation-05&mode=20261228-peakzone-vs-lounge-02-online-avatar-square"></script>
-<script src="/assets/js/30-vantri-chat-redesign.js?v=20261228-voice-emoji-composer-01&navfix=20261228-main-profile-route-01&safearea=thread-header-top-02&video=frameless-attachment-01"></script>
-<script src="/assets/js/31-vantri-ui-touchups.js?v=20261228-mobile-community-chat-game-fixes-03-media-outside-bubble"></script>
-<script src="/assets/js/32-vantri-call-ui.js?v=20261228-call-floating-pip-controls-01"></script>
-<script src="/assets/js/33-court-mode-restore.js?v=20261228-court-mode-restore-01"></script>
+<script src="/assets/js/28-peakzone-dupr-profile-dashboard.js?v=20261225-stage6-dupr-profile-baseline-2-0-03&hash=a18c1ad04b4b"></script>
+<script src="/assets/js/29-peakzone-lounge-home.js?v=vt-free-ui-20261229&mode=main-home-separation-05&mode=20261228-peakzone-vs-lounge-02-online-avatar-square&hash=02096d29f299"></script>
+<script src="/assets/js/30-vantri-chat-redesign.js?v=20261228-voice-emoji-composer-01&navfix=20261228-main-profile-route-01&safearea=thread-header-top-02&video=frameless-attachment-01&hash=13446bef77f8"></script>
+<script src="/assets/js/31-vantri-ui-touchups.js?v=20261228-mobile-community-chat-game-fixes-03-media-outside-bubble&hash=ceb27c865917"></script>
+<script src="/assets/js/32-vantri-call-ui.js?v=20261228-call-floating-pip-controls-01&hash=8b02d8b22db2"></script>
+<script src="/assets/js/33-court-mode-restore.js?v=20261228-court-mode-restore-01&hash=138c7b1ee625"></script>
 </body>
 </html>
 

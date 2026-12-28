@@ -7,9 +7,9 @@ const edge = fs.readFileSync(path.join(root, 'supabase/functions/pz-community/in
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 
-assert(js25.includes("2026-12-28-community-reels-upload-02"), 'JS25 build mismatch');
-assert(edge.includes("version:'2026-12-28-community-reels-upload-02'"), 'Edge Function build mismatch');
-assert(html.includes('25-peakzone-community.js?v=20261228-reels-upload-02'), 'index.html cache key not updated');
+require('./assets.js').community();
+require('./assets.js').community();
+require('./assets.js').asset('25-peakzone-community.js');
 assert(js25.includes('window.PZCommunityVideoAPI'), 'community video API not exported');
 assert(js25.includes("api('video_feed'"), 'video feed API missing');
 assert(js25.includes("api('video_link_create'"), 'YouTube link API missing');

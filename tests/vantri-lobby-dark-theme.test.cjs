@@ -12,7 +12,7 @@ test('Sảnh Trà đá uses premium navy theme and cannot overflow viewport', ()
   assert.match(lobby, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)!important/);
   assert.match(lobby, /overflow-x:hidden!important/);
   assert.match(lobby, /#ff9d0a/);
-  assert.match(index, /22-peakzone-lobby\.js[^\"']*v=20261228-chat-group-time-01/);
+require('./assets.js').asset('22-peakzone-lobby.js');
 });
 
 test('21:00 notice names exactly the three restricted operations and keeps social features active', () => {
@@ -21,12 +21,9 @@ test('21:00 notice names exactly the three restricted operations and keeps socia
   assert.match(lobby, /chat, gọi thoại\/video, xem và giao lưu vẫn hoạt động/);
 });
 
-test('all three deployment copies of the lobby bundle are identical', () => {
-  const files = [
-    path.join(root, '22-peakzone-lobby.js'),
-    path.join(root, 'assets/js/22-peakzone-lobby.js'),
-    path.join(root, 'assets/js/assets/js/22-peakzone-lobby.js')
-  ];
-  const contents = files.map(file => fs.readFileSync(file, 'utf8'));
-  assert.ok(contents.every(value => value === contents[0]));
+test('One canonical lobby bundle is loaded', () => {
+  const page = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.equal(page.split('/assets/js/22-peakzone-lobby.js').length-1,1);
+  for (const dir of ['','assets/js/assets/js'])
+    assert.equal(fs.existsSync(path.join(root,dir,'22-peakzone-lobby.js')),false);
 });

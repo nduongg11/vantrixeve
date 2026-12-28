@@ -59,6 +59,5 @@ assert.match(migration, /idx_pz_push_subscriptions_court_member_id/,
   'SQL53 must index lookup by court and member');
 assert.doesNotMatch(migration, /DROP TABLE|TRUNCATE|DELETE FROM/i,
   'SQL53 must preserve existing data');
-assert.match(index, /17-push-notifications\.js\?v=20261225-private-push-member-id-01/,
-  'index must bust stale browser cache for the new push linker');
+require('./assets.js').asset('17-push-notifications.js');
 console.log('PASS: private DM Push now routes by court_code + member_id, links guest/owner devices, keeps multi-device delivery, and preserves existing notification roles.');

@@ -16,4 +16,4 @@ check(js.includes("#mainApp #guestHomeCard .pz-guest-bottom-nav button[onclick*=
 check(js.includes("window.scrollGuestSection?.('gSecProfile', button)"), 'PeakZone profile remains in the native guest page');
 check(js.includes("#pzHomeBottomNav [data-home-tab=\"me\"]"), 'Sảnh Trà Đá profile navigation remains separate');
 check(!js.includes("#guestHomeCard .pz-guest-bottom-nav [data-tab=\"me\"]"), 'PeakZone navigation is not hijacked by Vân Trì profile handler');
-check(html.includes('profile=20261228-profile-isolation-01'), 'new script URL invalidates the previous cached profile handler');
+require('./assets.js').asset('vantri-home.js');

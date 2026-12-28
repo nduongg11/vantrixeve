@@ -29,8 +29,8 @@ test('Home buttons in both lounge and chat route to the main interface', () => {
 
 test('Personal profile opens immediately without waiting for lobby restore', () => {
   assert.match(home, /function openMyProfile\(\)\s*\{/);
-  assert.match(home, /const opened = openProfile\(profileMember\.id, profileMember, true\)/);
-  assert.match(home, /PZLobbyOpen\(\)\)\.then\(/);
+  assert.match(home,/let opened = false;\s*try \{\s*opened = openProfile\(profileMember.id, profileMember, true\)/);
+  assert.match(home,/opened = openProfile[\s\S]*?window.PZLobbyOpen\(\)\)\.then\(/);
   assert.match(home, /chat-mobile-mode/);
   assert.match(home, /vt-profile-own/);
   assert.match(home, /data-vt-chat-nav="profile"[\s\S]*?openMyProfile\(\)/);
@@ -45,10 +45,6 @@ test('Personal profile dock is explicitly restored above historic hide rules', (
 test('Lobby identity and all dependent assets are cache-busted in the same patch', () => {
   assert.match(lobby, /window\.PZGetCurrentLobbyMember\s*=/);
   assert.match(lobby, /window\.PZGetCurrentLobbyMembers\s*=/);
-  for (const token of [
-    '20261228-26-main-profile-recovery-04',
-    '20261228-29-main-profile-recovery-04',
-    '20261228-profile-identity-export-03',
-    '20261228-main-home-profile-recovery-04'
-  ]) assert.ok(html.includes(token), `missing asset cache-buster ${token}`);
+  for (const file of ['vantri-home.js','22-peakzone-lobby.js','29-peakzone-lounge-home.js','30-vantri-chat-redesign.js'])
+    require('./assets.js').asset(file);
 });

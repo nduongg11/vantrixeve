@@ -17,7 +17,6 @@ assert.match(lobby, /#pzl \.start\{width:100%;background:linear-gradient\([\s\S]
   'start ticket button must be larger and framed with color');
 assert.match(lobby, /#pzl \.pzl-checkin-edit\{display:block;width:100%[\s\S]*?border:2px solid #facc15!important[\s\S]*?min-height:58px!important/,
   'check-in button must be full width, larger and colored');
-assert.match(index, /22-peakzone-lobby\.js\?v=20261226-checkin-slot-ui-04/,
-  'lobby script cache version must be updated');
+require('./assets.js').asset('22-peakzone-lobby.js');
 
 console.log('PASS: larger colored check-in/start button; visible time picker close/cancel and Escape; cache bust updated.');

@@ -69,7 +69,7 @@ test('Community client exposes profile, notification and court image APIs', () =
     'PZCommunityListNotifications', 'PZCommunityMarkNotificationRead',
     'PZCommunityUploadCourtImage'
   ]) assert.ok(js.includes(name), `missing bridge ${name}`);
-  assert.match(js, /2026-12-27-profile-notifications-video-global-07-search/);
+require('./assets.js').community();
 });
 
 test('Homepage shows notification list entry and stores court photo as Storage URL, not base64', () => {
@@ -84,15 +84,17 @@ test('Homepage shows notification list entry and stores court photo as Storage U
 
 test('Lobby sends owner token to LiveKit and does not send hello invites for group video', () => {
   const js = read('assets/js/22-peakzone-lobby.js');
-  assert.match(js, /p_owner: window\.PZOwner\.token\(\)/);
+  assert.match(js,/const ownerToken = await refreshLiveKitLobbyPresence\(\);[\s\S]*?ownerToken \? \{ p_owner: ownerToken \} : \{\}/);
   assert.match(js, /else if \(mode !== 'group'\)/);
   assert.match(js, /Đã tham gia Phòng Video chung Vân Trì/);
   assert.match(js, /data-vt-profile-peer/);
 });
 
-test('All three required lobby source copies are byte-identical', () => {
-  const files = ['assets/js/22-peakzone-lobby.js','22-peakzone-lobby.js','assets/js/assets/js/22-peakzone-lobby.js'];
-  assert.equal(new Set(files.map(sha)).size, 1);
+test('One canonical lobby bundle is loaded', () => {
+  const page = fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.equal(page.split('/assets/js/22-peakzone-lobby.js').length-1,1);
+  for (const dir of ['','assets/js/assets/js'])
+    assert.equal(fs.existsSync(path.join(root,dir,'22-peakzone-lobby.js')),false);
 });
 
 

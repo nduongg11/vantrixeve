@@ -17,9 +17,9 @@ assert.match(home, /vt-personal-stats vt-personal-social-stats/, 'profile must s
 assert.match(home, /Bài viết[\s\S]*Người theo dõi[\s\S]*Đang theo dõi/, 'social counter captions must match the reference');
 assert.match(home, /🏆 Thành tích nổi bật/, 'profile must show featured achievements');
 assert.match(home, /Thông tin cá nhân[\s\S]*Khung giờ chơi[\s\S]*Lịch sử tham gia[\s\S]*Cài đặt thông báo[\s\S]*Bảo mật tài khoản[\s\S]*Trợ giúp &amp; Hỗ trợ/, 'all six profile menu actions must remain');
-assert.match(home, /data-profile-nav="home"[\s\S]*Trang chủ[\s\S]*data-profile-nav="chat"[\s\S]*Phòng chat[\s\S]*data-profile-nav="create"[\s\S]*data-profile-nav="game"[\s\S]*Trò chơi[\s\S]*data-profile-nav="me"[\s\S]*Cá nhân/, 'bottom navigation must match the reference and expose all five destinations');
+assert.match(home,/data-profile-nav="home"[\s\S]*Trang chủ[\s\S]*data-profile-nav="wait"[\s\S]*Phòng chờ[\s\S]*data-profile-nav="create"[\s\S]*data-profile-nav="game"[\s\S]*Trò chơi[\s\S]*data-profile-nav="me"[\s\S]*Cá nhân/);
 assert.match(home, /destination === 'home'[\s\S]*returnToLoungeHome\(\)/, 'bottom Home must return to the lounge home');
-assert.match(home, /destination === 'chat'[\s\S]*pzlTab-chat/, 'bottom chat must open the existing lounge chat');
+assert.match(home,/destination === 'wait'[\s\S]*?pzlTab-list/);
 assert.match(home, /destination === 'create'[\s\S]*PZOpenCommunity/, 'central plus must open the existing community composer');
 assert.match(home, /destination === 'game'[\s\S]*PZOpenGamesHub/, 'bottom games must open the existing games hub');
 assert.match(home, /data-profile-save/, 'bio editing must remain available');
@@ -32,5 +32,5 @@ assert.match(css, /vt-personal-bottom-nav\{[\s\S]*display:flex!important/, 'prof
 assert.doesNotMatch(css.slice(css.indexOf('2026-12-28: personal profile aligned to the supplied Vân Trì profile reference')), /vt-personal-bottom-nav\{display:none/, 'the new profile override must not hide the bottom navigation');
 assert.match(css, /vt-personal-avatar>img[\s\S]*object-fit:cover!important[\s\S]*border-radius:50%!important/, 'the avatar photo must fill a circular frame');
 assert.match(css, /vt-personal-bottom-nav>button\.is-plus/, 'central create button must remain highlighted');
-assert.match(html, /vantri-mobile\.css\?v=20261228-23[^"']*profile=20261228-profile-ref-02/, 'stylesheet URL must be cache-busted for the new profile design');
+require('./assets.js').asset('vantri-mobile.css');
 console.log('PASS: profile reference layout, social counters, achievements, six menu actions, working five-item dock, circular avatar and cache busting.');

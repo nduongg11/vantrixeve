@@ -8,7 +8,7 @@ const home = read('assets/js/29-peakzone-lounge-home.js');
 const lobby = read('assets/js/22-peakzone-lobby.js');
 const community = read('assets/js/25-peakzone-community.js');
 
-assert.match(html, /assets\/js\/29-peakzone-lounge-home\.js\?v=20261228-main-return-avatar-fill-03/, 'the redesigned guest homepage must be loaded');
+require('./assets.js').asset('29-peakzone-lounge-home.js');
 assert.match(home, /window\.PZLobbyDisplayWaitingPlayers\(room\.code\)/, 'queue count and avatars must use the existing live Lobby snapshot');
 assert.match(home, /window\.PZLobbyDisplayOnlineMembers\(room\.code\)/, 'online members must come from the actual Lobby cache');
 assert.match(home, /window\.PZLobbyGuestStatus\?\.\(\)/, 'check-in and ready UI must use actual server-confirmed guest status');
@@ -16,7 +16,7 @@ assert.match(home, /window\.PZLobbySetReady\(!s\.ready\)/, 'the sticky action mu
 assert.match(home, /window\.PZLobbyOpen\?\.\(\)/, 'check-in and lobby entry must use the existing Lobby open flow');
 assert.match(home, /window\.PZOpenCommunity\(\)/, 'the community card must open the existing real community module');
 assert.match(home, /window\.PZCommunityHomePreview/, 'homepage feed must use the real cached community post when available');
-assert.match(community, /window\.PZCommunityHomePreview = \(\) => state\.posts\.slice\(0, 1\)/, 'community exports a read-only cached post preview without extra fetches');
+assert.match(community,/function homePreview\(\)[\s\S]*?state.posts.slice\(0, 1\)[\s\S]*?window.PZCommunityHomePreview = homePreview/);
 assert.match(community, /pz-community-home-updated/, 'community refreshes the homepage preview when posts render');
 assert.match(home, /ticketActionBusy = true/, 'sticky CTA must guard repeat taps while an operation is pending');
 assert.match(home, /body\.pz-guest-mode \.pz-home-bottom-nav/, 'homepage dock must be limited to guest mode');

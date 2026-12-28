@@ -9,7 +9,7 @@ const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 assert.match(index, /<header class="pz-guest-topbar">[\s\S]*?pzGuestLogoutWithSummary[\s\S]*?class="pz-guest-logout"/);
 assert.match(home, /header\?\.querySelector\('\.pz-guest-logout'\)/);
 assert.match(home, /button\.id = 'pzMainHomeLogout'/);
-assert.match(home, /#guestHomeCard \.pz-guest-topbar > \.pz-guest-logout/);
+assert.match(home, /#guestHomeCard \.pz-main-home-greeting-row > \.pz-guest-logout/);
 assert.match(home, /pzGuestLogoutWithSummary/);
 // Old extra button near the match section is explicitly removed, and lobby templates contain none.
 assert.match(home, /querySelector\('#pzMainHomeLogoutBar'\)\?\.remove\(\)/);

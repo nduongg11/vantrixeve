@@ -9,7 +9,7 @@ const lobby = read('assets/js/22-peakzone-lobby.js');
 const callUi = read('assets/js/32-vantri-call-ui.js');
 
 test('video calls can become a draggable floating window and return to the call pane', () => {
-  assert.match(html, /32-vantri-call-ui\.js\?v=20261228-call-floating-pip-controls-01/);
+require('./assets.js').asset('32-vantri-call-ui.js');
   assert.match(callUi, /data-pz-call-float/);
   assert.match(callUi, /data-pz-call-maximize/);
   assert.match(callUi, /function makeFloatingCallWindow\(\)/);
@@ -39,7 +39,7 @@ test('direct-call remote video is the main layer and self-preview is a draggable
 });
 
 test('chat timestamps render once for each consecutive sender group and message text wraps fully', () => {
-  assert.match(html, /22-peakzone-lobby\.js\?v=20261228-chat-group-time-01/);
+require('./assets.js').asset('22-peakzone-lobby.js');
   assert.match(lobby, /function sameChatMessageGroup\(previous, current\)/);
   assert.match(lobby, /const groupTime = showGroupTime \?/);
   assert.match(lobby, /chatMessageHtml\(m, favoriteChatMessages\(\), !sameChatMessageGroup\(previousMessage, m\)\)/);

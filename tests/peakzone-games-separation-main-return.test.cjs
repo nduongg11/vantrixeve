@@ -28,13 +28,13 @@ test('opening games isolates Sảnh and legacy main homepage, while closing rest
 test('Sảnh Trà Đá has an explicit, separate return button to the legacy main homepage', () => {
   assert.match(premiumHome, /window\.PZReturnToMainInterface = returnToMainInterface/);
   assert.match(premiumHome, /data-vt="main-interface" aria-label="Về giao diện trang chủ chính"/);
-  assert.match(premiumHome, /if \(key === 'main-interface'\) \{ returnToMainInterface\(\); \}/);
+  assert.ok(premiumHome.includes("if (key === 'main-interface' || key === 'home') { returnToMainInterface(); }"));
   assert.match(lounge, /data-home-main aria-label="Về giao diện trang chủ chính"/);
   assert.match(lounge, /window\.PZReturnToMainInterface\(\)/);
-  assert.match(index, /mainhome=20261228-main-return-role-03/);
-  assert.match(premiumHome, /const isGuestMain = document\.body\.classList\.contains\('pz-guest-mode'\) \|\| window\.session\?\.role === 'guest'/);
-  assert.match(premiumHome, /if \(guestLive && isGuestMain\)/);
-  assert.match(premiumHome, /Owner\/member fallback: return to the existing Vân Trì lounge home/);
+require('./assets.js').asset('vantri-home.js');
+  assert.match(premiumHome,/const isGuestMain = document\.body\.classList\.contains\('pz-guest-mode'\)\s*\|\| window\.session\?\.role === 'guest'/);
+  assert.match(premiumHome,/if \(isGuestMain\)\s*\{\s*activatePeakZoneMainHome\(\)/);
+  assert.ok(premiumHome.includes("const targetTab = isGuestMain ? 'rooms' : 'dashboard'"));
 });
 
 

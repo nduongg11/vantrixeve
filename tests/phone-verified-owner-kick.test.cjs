@@ -6,15 +6,15 @@ const lobby = fs.readFileSync(path.join(root,'assets/js/22-peakzone-lobby.js'),'
 const profile = fs.readFileSync(path.join(root,'assets/js/vantri-home.js'),'utf8');
 const index = fs.readFileSync(path.join(root,'index.html'),'utf8');
 function ok(cond,msg){ if(!cond) throw new Error(msg); }
-ok(display.includes("const VERIFIED_PHONE = '0966936054'"), 'verified phone is not fixed to exact phone');
-ok(display.includes('digitsOnly(phone) === VERIFIED_PHONE'), 'phone matching must normalize digits');
+ok(fs.readFileSync('database/85_verified.sql','utf8').includes('0966936054') && display.includes('vt_verified_ids'), 'verified phone is not fixed to exact phone');
+ok(display.includes('identities.has(identityKey(value))'), 'must use verified IDs');
 ok(display.includes('verifiedNameHtml(player)'), 'DUPR names must pass the player object including phone');
 ok(!display.includes("normalizeVerifiedName(raw) === 'thuy duong'"), 'nickname-based verification must be removed');
-ok(profile.includes("phoneDigits === '0966936054'"), 'own profile must verify using its phone only');
-ok(profile.includes("memberPhone === '0966936054'"), 'public profile must verify using phone only');
+ok((profile.match(/PZVerifiedPhoneHtml\(\{name,member_id:memberId/g)||[]).length===2,'Both profiles must use server IDs');
+ok(!profile.includes('0966936054') && !display.includes('0966936054'),'No client-side phone grant');
 ok(lobby.includes('data-owner-lounge-kick='), 'owner roster must render a kick button');
 ok(lobby.includes('if (d.ownerLoungeKick) return kickLoungeMember'), 'owner roster kick button must be handled');
 ok(lobby.includes("if (session?.role !== 'admin')"), 'kick must require admin role');
 ok(lobby.includes("fetchList(courtKey(), roomCode, { kind: 'owner', token: ownerToken })"), 'owner panel should refresh server list after kick');
-ok(index.includes('phone-verified-0966936054-01'), 'cache-busting versions were not updated');
-console.log('PASS: exact-phone verification, profile badge, owner kick rendering, RPC handler and cache versions');
+require('./assets.js').asset('peakzone-dupr-display.js');
+console.log('PASS: server ID verification, profile badge, owner kick rendering, RPC handler and cache versions');

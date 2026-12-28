@@ -18,7 +18,7 @@ assert.match(lobby, /else if \(d\.chatExit !== undefined\)[\s\S]*?goBackLounge\(
 assert.match(lobby, /else if \(d\.boardBack \|\| d\.boardMenu\) goBackLounge\('boardrooms'\)/);
 
 // Owner-only kick control: not self, not the owner, and not while in a live match.
-assert.match(lobby, /const canKick = !!me\?\.isOwnerLounge && !isSelf && !e\.is_owner/);
+assert.match(lobby,/const canKick = session\?\.role === 'admin' && !isSelf && !isOwnerEntry\(e\) && digits.length >= 9 && digits.length <= 15/);
 assert.match(lobby, /data-lobby-kick="\$\{h\(e\.id\)\}"/);
 assert.match(lobby, /function kickLoungeMember\(code, memberId, button\)/);
 assert.match(lobby, /queue_status\s*\|\| ''\) === 'in_match'/);
@@ -37,8 +37,8 @@ assert.match(home, /button\.id = 'pzMainHomeLogout'/);
 assert.match(home, /background:linear-gradient\(120deg,#be123c,#e11d48\)/);
 assert.match(home, /env\(safe-area-inset-top,0px\)/);
 assert.match(home, /pzGuestLogoutWithSummary/);
-assert.match(index, /vantri-home\.js\?v=20261228-mainhome-greeting-exit-safearea-back-kick-02/);
-assert.match(index, /22-peakzone-lobby\.js\?v=20261228-lounge-history-kick-ownerhub-84/);
+require('./assets.js').asset('vantri-home.js');
+require('./assets.js').asset('22-peakzone-lobby.js');
 // New lounge DOM is initially hidden so the origin is captured before join()
 // invokes enter() and reveals the lounge. Owner dashboard is restorable too.
 assert.match(lobby, /const el = document\.createElement\('div'\); el\.id = 'pzl'; el\.hidden = true;/);

@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 assert.match(home, /class="vt-wait-topbar"[\s\S]*data-vt="bell"[\s\S]*vt-wait-own-avatar/, 'waiting-room header should show notification and signed-in member avatar');
 assert.match(home, /vt-wait-action-note/, 'queue button should explain current queue status');
 assert.match(home, /data-vt-action/, 'start/pause ticket control must remain wired to the existing queue action');
-assert.match(home, /const waitMinutes = waitStart[\s\S]*Math\.floor\(Math\.max\(0, Date\.now\(\) - waitStart\) \/ 60000\)/, 'waiting duration must be computed from the real queue start timestamp');
+assert.match(home,/data-since="\$\{queueStart\}"[\s\S]*Math.floor\(\(now - start\) \/ 1000\)[\s\S]*seconds%60/);
 assert.match(home, /vt-wait-info-card is-court/, 'waiting-room details should show the live court field');
 assert.match(home, /vt-wait-info-card is-team/, 'waiting-room details should show team size');
 assert.match(home, /vt-wait-info-card is-time/, 'waiting-room details should show elapsed waiting minutes');
@@ -25,6 +25,6 @@ assert.match(css, /\.vt-wait-action \.vt-main-action\{[\s\S]*linear-gradient\(10
 assert.match(css, /\.vt-wait-member-face[\s\S]*vt-wait-online-dot/, 'waiting grid should support a green online marker');
 assert.match(css, /\.vt-personal-cover\.has-cover \.vt-personal-cover-default\{display:none!important\}/, 'uploaded profile cover must never have branded art overlaid');
 assert.match(css, /2026-12-28: personal profile aligned to the supplied Vân Trì profile reference[\s\S]*vt-personal-bottom-nav\{[\s\S]*display:flex!important/, 'profile bottom dock must be visible as shown in the latest reference');
-assert.match(html, /vantri-home\.js\?v=20261228-25[^"']*profile=20261228-profile-ref-02/);
-assert.match(html, /vantri-mobile\.css\?v=20261228-23[^"']*profile=20261228-profile-ref-02/);
+require('./assets.js').asset('vantri-home.js');
+require('./assets.js').asset('vantri-mobile.css');
 console.log('PASS: reference-style waiting room and personal profile structure, live queue state, member presence, cover behavior, and cache busting.');

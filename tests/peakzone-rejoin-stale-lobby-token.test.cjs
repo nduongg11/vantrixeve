@@ -13,8 +13,7 @@ assert(/staleLobbyToken\s*=\s*\/.*unauthorized/.test(client),
   'only an authorization/token failure may rotate the lobby token');
 assert(client.includes('cached lobby token rejected by list RPC; rotating through pz_lobby_resume'),
   'the fallback path must be traceable in browser logs');
-assert(html.includes('v=20261228-chat-group-time-01'),
-  'HTML must bust cache for the updated lobby script');
+require('./assets.js').asset('22-peakzone-lobby.js');
 const recoveryStart = client.indexOf('cached lobby token rejected by list RPC; rotating through pz_lobby_resume');
 const recoveryEnd = client.indexOf('const resumed = await rpc(\'pz_lobby_resume\'', recoveryStart);
 const recoveryPath = client.slice(recoveryStart, recoveryEnd > recoveryStart ? recoveryEnd : undefined);

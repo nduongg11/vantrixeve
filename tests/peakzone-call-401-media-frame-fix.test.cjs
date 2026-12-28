@@ -39,7 +39,8 @@ test('image/video attachments render outside chat bubbles; text messages retain 
   assert.match(touchups, /box-shadow:none!important/);
 });
 
-test('HTML cache keys are bumped for the changed runtime modules', () => {
-  assert.match(html, /callauth=heartbeat-publishable-key-02/);
+test('HTML cache keys are bumped for the active lobby and call UI runtime modules', () => {
+  assert.match(html, /22-peakzone-lobby\.js\?v=20261228-chat-group-time-01/);
+  assert.match(html, /32-vantri-call-ui\.js\?v=20261228-call-floating-pip-controls-01/);
   assert.match(html, /media-outside-bubble/);
 });

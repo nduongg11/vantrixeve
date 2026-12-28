@@ -12,7 +12,7 @@ test('Sảnh Trà đá uses premium navy theme and cannot overflow viewport', ()
   assert.match(lobby, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)!important/);
   assert.match(lobby, /overflow-x:hidden!important/);
   assert.match(lobby, /#ff9d0a/);
-  assert.match(index, /22-peakzone-lobby\.js[^\"']*ui=20261227-navy-lounge-01/);
+  assert.match(index, /22-peakzone-lobby\.js[^\"']*v=20261228-chat-group-time-01/);
 });
 
 test('21:00 notice names exactly the three restricted operations and keeps social features active', () => {

@@ -253,6 +253,148 @@
 `;
   (document.body || document.documentElement).appendChild(style);
 
+  const interactionStyle = document.createElement('style');
+  interactionStyle.id = 'pz-vantri-call-interaction-style';
+  interactionStyle.textContent = String.raw`
+/* Floating video and compact call controls. No full-screen backdrop is used,
+   so the lounge remains interactive outside the floating card. */
+#pzl .pz-call-float-trigger {
+  display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;min-width:38px!important;min-height:38px!important;
+  padding:0!important;border:1px solid #4b89bf!important;border-radius:12px!important;background:#123a63!important;color:#fff!important;
+}
+#pzl .pz-call-float-trigger svg,#pzl .pz-call-float-window button svg {
+  width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
+}
+#pzl .pz-call-direct-head {pointer-events:auto!important;gap:8px!important;max-width:calc(100vw - 24px)!important;}
+#pzl .pz-call-direct-head .pz-call-direct-copy {max-width:min(48vw,230px);}
+#pzl .pz-call-direct-head .pz-call-direct-copy b {overflow:hidden;text-overflow:ellipsis;}
+#pzl .pz-call-direct-head .pz-call-float-trigger {margin-left:3px;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos #pzlVid-me {
+  top:calc(14px + env(safe-area-inset-top,0px))!important;right:14px!important;left:auto!important;
+  border:2px solid #36a5ff!important;border-radius:16px!important;touch-action:none!important;cursor:grab!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos #pzlVid-me:active {cursor:grabbing!important;}
+#pzl.pzl-call-mode.pzl-video-call-mode:not(.pz-call-controls-visible) #pzlCallBar,
+#pzl.pzl-call-mode.pzl-group-video-mode:not(.pz-call-controls-visible) #pzlCallBar {
+  display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .16s ease,visibility .16s ease!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode.pz-call-controls-visible #pzlCallBar {display:block!important;}
+#pzl.pzl-call-mode.pzl-video-call-mode.pz-call-controls-visible #pzlCallBar,
+#pzl.pzl-call-mode.pzl-group-video-mode.pz-call-controls-visible #pzlCallBar {
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;transition:opacity .16s ease!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlCallBar {
+  bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;padding:8px 10px!important;
+}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-controls {gap:clamp(8px,3vw,18px)!important;}
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control,
+#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end {
+  flex:0 0 clamp(48px,13vw,58px)!important;width:clamp(48px,13vw,58px)!important;
+  min-width:clamp(48px,13vw,58px)!important;height:clamp(52px,14vw,62px)!important;min-height:clamp(52px,14vw,62px)!important;
+}
+#pzl.pzl-call-mode.pzl-group-video-mode #pzlCallBar {padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;}
+#pzl .pzl-meet-control span svg,#pzl .pzl-meet-end span svg {display:block;width:23px;height:23px;}
+#pzl .pzl-meet-end {background:linear-gradient(145deg,#f04444,#bd1733)!important;border-color:#ff737b!important;color:#fff!important;}
+#pzl .pzl-meet-end span svg {stroke:#fff!important;}
+
+#pzl>.pz-call-float-window {
+  position:fixed!important;z-index:100600!important;top:calc(82px + env(safe-area-inset-top,0px))!important;right:12px!important;left:auto!important;
+  display:flex!important;flex-direction:column!important;width:min(360px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;
+  min-width:0!important;margin:0!important;padding:0!important;overflow:hidden!important;
+  border:2px solid #258ff0!important;border-radius:19px!important;background:#071a31!important;color:#f5faff!important;
+  box-shadow:0 14px 38px #0009!important;pointer-events:auto!important;isolation:isolate;
+}
+#pzl .pz-call-float-head {
+  display:flex;align-items:center;gap:8px;min-height:42px;padding:5px 7px 5px 12px;
+  background:linear-gradient(105deg,#09294a,#104675);border-bottom:1px solid #2879b9;color:#fff;
+  touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
+}
+#pzl .pz-call-float-head:active {cursor:grabbing;}
+#pzl .pz-call-float-head b {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:850;}
+#pzl .pz-call-float-head button {
+  display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;min-width:34px!important;min-height:34px!important;
+  padding:0!important;border:1px solid #5599d1!important;border-radius:10px!important;background:#154a78!important;color:#fff!important;
+}
+#pzl .pz-call-float-head button svg {width:18px;height:18px;}
+#pzl .pz-call-float-body {position:relative;width:100%;min-height:0;overflow:hidden;background:#07182b;}
+#pzl .pz-call-float-window #pzlVideos {
+  position:relative!important;inset:auto!important;display:block!important;width:100%!important;height:auto!important;
+  min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#07182b!important;
+}
+#pzl .pz-call-float-window.direct #pzlVideos {aspect-ratio:16/10!important;}
+#pzl .pz-call-float-window.direct #pzlVideos figure.pzl-meet-tile:not(#pzlVid-me) {
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+  min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  aspect-ratio:auto!important;background:#07182b!important;
+}
+#pzl .pz-call-float-window.direct #pzlVideos figure.pzl-meet-tile:not(#pzlVid-me) video {
+  display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;
+}
+#pzl .pz-call-float-window.direct #pzlVideos figure.pzl-meet-tile:not(#pzlVid-me) .pzl-meet-overlay {display:none!important;}
+#pzl .pz-call-float-window.direct #pzlVideos #pzlVid-me {
+  position:absolute!important;z-index:5!important;top:9px!important;right:9px!important;left:auto!important;bottom:auto!important;
+  display:block!important;width:clamp(66px,23vw,91px)!important;height:auto!important;min-height:0!important;max-height:62%!important;
+  aspect-ratio:3/4!important;margin:0!important;border:2px solid #329df2!important;border-radius:12px!important;
+  background:#123a61!important;box-shadow:0 5px 15px #0009!important;overflow:hidden!important;touch-action:none!important;
+}
+#pzl .pz-call-float-window.direct #pzlVideos #pzlVid-me video {width:100%!important;height:100%!important;object-fit:cover!important;border-radius:10px!important;}
+#pzl .pz-call-float-window.group #pzlVideos {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;align-content:start!important;
+  gap:5px!important;padding:6px!important;max-height:min(42vh,330px)!important;overflow-y:auto!important;
+}
+#pzl .pz-call-float-window.group #pzlVideos figure.pzl-meet-tile {
+  position:relative!important;inset:auto!important;display:block!important;grid-column:auto!important;width:100%!important;min-width:0!important;
+  min-height:0!important;height:auto!important;aspect-ratio:4/3!important;margin:0!important;border:1px solid #315e86!important;
+  border-radius:10px!important;overflow:hidden!important;background:#102b49!important;
+}
+#pzl .pz-call-float-window.group #pzlVideos figure.pzl-meet-tile video {width:100%!important;height:100%!important;object-fit:cover!important;}
+#pzl .pz-call-float-window.group #pzlVideos .pzl-meet-screen-tile {grid-column:1/-1!important;aspect-ratio:16/9!important;}
+#pzl .pz-call-float-window #pzlCallBar {
+  position:absolute!important;z-index:20!important;left:0!important;right:0!important;bottom:0!important;display:block!important;
+  margin:0!important;padding:28px 7px 8px!important;border:0!important;background:linear-gradient(transparent,#061629eF 30%)!important;
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .16s ease,visibility .16s ease!important;
+}
+#pzl .pz-call-float-window.pz-call-controls-visible #pzlCallBar {opacity:1!important;visibility:visible!important;pointer-events:auto!important;}
+#pzl .pz-call-float-window .pzl-meet-controls {display:flex!important;align-items:center!important;justify-content:center!important;gap:clamp(7px,2.4vw,13px)!important;flex-wrap:nowrap!important;pointer-events:auto!important;}
+#pzl .pz-call-float-window .pzl-meet-control,
+#pzl .pz-call-float-window .pzl-meet-end {
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;
+  flex:0 1 43px!important;width:43px!important;min-width:38px!important;height:46px!important;min-height:46px!important;
+  padding:3px 1px!important;border:1px solid #52799b!important;border-radius:13px!important;background:#102d4c!important;color:#fff!important;
+}
+#pzl .pz-call-float-window .pzl-meet-control span svg,#pzl .pz-call-float-window .pzl-meet-end span svg {width:19px;height:19px;}
+#pzl .pz-call-float-window .pzl-meet-control small,#pzl .pz-call-float-window .pzl-meet-end small {font-size:10px!important;line-height:1!important;font-weight:800!important;white-space:nowrap!important;}
+#pzl .pz-call-float-window .pzl-meet-end {background:#c91f39!important;border-color:#ff737b!important;}
+#pzl.pz-call-floating .pz-call-group-head,#pzl.pz-call-floating .pz-call-direct-head {display:none!important;}
+
+/* Chat bubbles keep all text, line breaks and long URLs inside the message body. */
+#pzl #pzlLog .pzl-chat-body {min-width:0!important;max-width:100%!important;}
+#pzl #pzlLog .pzl-chat-bubble,#pzl #pzlLog .pzl-chat-media-message {
+  box-sizing:border-box!important;max-width:min(100%,min(78vw,620px))!important;min-width:0!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+}
+#pzl #pzlLog .pzl-chat-text {display:block!important;max-width:100%!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word!important;}
+#pzl #pzlLog .pzl-chat-group-time {display:block!important;margin:2px 0 5px!important;font-size:12px!important;line-height:1.2!important;color:#8293a9!important;}
+#pzl #pzlLog .pzl-chat-state {display:flex!important;justify-content:flex-end!important;gap:4px!important;min-height:0!important;margin-top:3px!important;font-size:11px!important;}
+@media(max-width:520px) {
+  #pzl>.pz-call-float-window {top:calc(72px + env(safe-area-inset-top,0px))!important;right:8px!important;width:min(300px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;border-radius:16px!important;}
+  #pzl .pz-call-float-head {min-height:39px;padding:4px 6px 4px 10px;}
+  #pzl .pz-call-float-head button {flex-basis:32px;width:32px;height:32px;min-width:32px!important;min-height:32px!important;}
+  #pzl .pz-call-float-window.group #pzlVideos {max-height:36vh!important;}
+  #pzl .pz-call-float-window .pzl-meet-controls {gap:5px!important;}
+  #pzl .pz-call-float-window .pzl-meet-control,#pzl .pz-call-float-window .pzl-meet-end {
+    flex:0 1 40px!important;width:40px!important;min-width:34px!important;height:43px!important;min-height:43px!important;
+  }
+  #pzl .pz-call-float-window .pzl-meet-control small,#pzl .pz-call-float-window .pzl-meet-end small {font-size:9px!important;}
+  #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlCallBar {bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;}
+  #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control,
+  #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end {min-width:44px!important;}
+  #pzl #pzlLog .pzl-chat-bubble,#pzl #pzlLog .pzl-chat-media-message {max-width:min(84vw,620px)!important;}
+}
+@media(prefers-reduced-motion:reduce) {#pzl .pz-call-float-window *,#pzl #pzlCallBar{transition:none!important;}}
+`;
+  (document.body || document.documentElement).appendChild(interactionStyle);
+
+
   function ensureHeaders() {
     const root = document.getElementById('pzl');
     const pane = document.getElementById('pzlPane-call');
@@ -266,6 +408,7 @@
         <span class="pz-call-club-logo"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club"></span>
         <span class="pz-call-group-title"><b>Phòng Video Vân Trì</b><small data-pz-group-call-count>Đang kết nối thành viên</small></span>
         <span class="pz-call-group-count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-1.8a4.2 4.2 0 0 0-4.2-4.2H6.2A4.2 4.2 0 0 0 2 19.2V21M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1.8a4.2 4.2 0 0 0-3.2-4.1M16 3.2a4 4 0 0 1 0 7.6"/></svg><span data-pz-group-call-number>0</span></span>
+        <button type="button" class="pz-call-float-trigger" data-pz-call-float="1" aria-label="Thu nhỏ cuộc gọi" title="Thu nhỏ cuộc gọi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M4 4l7 7M16 20h4v-4m0 4-7-7"/></svg></button>
         <button type="button" class="pz-call-settings" data-call="more-toggle" aria-label="Cài đặt cuộc gọi" title="Tùy chọn cuộc gọi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.8 1.1.9-1.2 2.1-1.4-.4a7.7 7.7 0 0 1-1.6.9l-.3 1.5h-2.4l-.4-1.5a7.7 7.7 0 0 1-1.7-.9l-1.4.4-1.2-2.1 1.1-.9a7 7 0 0 1 0-1.8l-1.1-.9 1.2-2.1 1.4.4a7.7 7.7 0 0 1 1.7-.9l.4-1.5h2.4l.3 1.5a7.7 7.7 0 0 1 1.6.9l1.4-.4 1.2 2.1-1.1.9a7 7 0 0 1 0 1.8Z"/></svg></button>`;
       const stage = pane.querySelector('.pzl-meet-stage');
       pane.insertBefore(groupHead, stage || pane.firstChild);
@@ -274,7 +417,7 @@
     if (!pane.querySelector('.pz-call-direct-head')) {
       const directHead = document.createElement('div');
       directHead.className = 'pz-call-direct-head';
-      directHead.innerHTML = `<span class="pz-call-direct-icon" aria-hidden="true">👥</span><span class="pz-call-direct-copy"><b data-pz-direct-call-title>Cuộc gọi riêng</b><small data-pz-direct-call-time>Đang kết nối…</small></span>`;
+      directHead.innerHTML = `<span class="pz-call-direct-icon" aria-hidden="true">👥</span><span class="pz-call-direct-copy"><b data-pz-direct-call-title>Cuộc gọi riêng</b><small data-pz-direct-call-time>Đang kết nối…</small></span><button type="button" class="pz-call-float-trigger" data-pz-call-float="1" aria-label="Thu nhỏ cuộc gọi" title="Thu nhỏ cuộc gọi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M4 4l7 7M16 20h4v-4m0 4-7-7"/></svg></button>`;
       pane.appendChild(directHead);
     }
     syncHeaders();
@@ -346,6 +489,250 @@
     }
   }
 
+
+  let floatingCall = null;
+  let callControlsTimer = 0;
+  const observedCallTiles = new WeakSet();
+  let callRootObserver = null;
+  let callGridObserver = null;
+  let callBarObserver = null;
+
+  const callSvg = {
+    mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9V6a3 3 0 0 0-5.8-1M5 11a7 7 0 0 0 12 4.9M19 11a7 7 0 0 1-1 3.6M12 18v3m-4 0h8M3 3l18 18"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.8a15 15 0 0 0 4.7 4.7L15 13l5 2v4c0 1.1-.9 2-2 2C10 21 3 14 3 6c0-1.1.9-2 2-2Z" transform="rotate(135 12 12)"/></svg>',
+    speaker: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6m2.5-8.5a8.5 8.5 0 0 1 0 11"/></svg>',
+    speakerOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>',
+    cameraOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h8m3 2 5-3v10l-3-1.8M3 3l18 18M3 11v5a2 2 0 0 0 2 2h9"/></svg>',
+    more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>',
+    expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m0-4 6 6m6 10h4v-4m0 4-6-6M14 4h6v6m0-6-6 6M4 14v6h6"/></svg>'
+  };
+
+  function normalizeCallIcons(bar) {
+    if (!bar) return;
+    bar.querySelectorAll('button[data-call]').forEach(button => {
+      const type = button.dataset.call;
+      const span = button.querySelector('span');
+      if (!span) return;
+      let key = '';
+      if (type === 'end') key = 'phone';
+      else if (type === 'mic-toggle') key = button.classList.contains('off') ? 'mute' : 'mic';
+      else if (type === 'speaker-toggle') key = button.classList.contains('off') ? 'speakerOff' : 'speaker';
+      else if (type === 'camera-toggle') key = button.classList.contains('off') ? 'cameraOff' : 'camera';
+      else if (type === 'more-toggle') key = 'more';
+      if (key && span.dataset.pzSvgIcon !== key) {
+        span.dataset.pzSvgIcon = key;
+        span.innerHTML = callSvg[key];
+      }
+    });
+  }
+
+  function activeCallElements() {
+    const pane = document.getElementById('pzlPane-call');
+    return {
+      pane,
+      stage: pane?.querySelector('.pzl-meet-stage'),
+      videos: document.getElementById('pzlVideos'),
+      bar: document.getElementById('pzlCallBar')
+    };
+  }
+
+  function setCallControlsVisible(visible, autoHide = true) {
+    const root = document.getElementById('pzl');
+    if (!root) return;
+    if (callControlsTimer) clearTimeout(callControlsTimer);
+    callControlsTimer = 0;
+    root.classList.toggle('pz-call-controls-visible', !!visible);
+    floatingCall?.classList.toggle('pz-call-controls-visible', !!visible);
+    if (visible && autoHide) {
+      callControlsTimer = setTimeout(() => {
+        root.classList.remove('pz-call-controls-visible');
+        floatingCall?.classList.remove('pz-call-controls-visible');
+        callControlsTimer = 0;
+      }, 3600);
+    }
+  }
+
+  function bindSelfPreviewDrag(root) {
+    const videos = document.getElementById('pzlVideos');
+    const tile = videos?.querySelector('#pzlVid-me');
+    if (!tile || observedCallTiles.has(tile)) return;
+    observedCallTiles.add(tile);
+    let drag = null;
+    tile.addEventListener('pointerdown', event => {
+      if (event.button !== undefined && event.button !== 0) return;
+      const parentRect = videos.getBoundingClientRect();
+      const rect = tile.getBoundingClientRect();
+      drag = { id:event.pointerId, dx:event.clientX-rect.left, dy:event.clientY-rect.top, parentRect, width:rect.width, height:rect.height };
+      tile.style.setProperty('left', `${Math.max(0,rect.left-parentRect.left)}px`, 'important');
+      tile.style.setProperty('top', `${Math.max(0,rect.top-parentRect.top)}px`, 'important');
+      tile.style.setProperty('right', 'auto', 'important'); tile.style.setProperty('bottom', 'auto', 'important'); tile.style.setProperty('position', 'absolute', 'important');
+      try { tile.setPointerCapture(event.pointerId); } catch (_) {}
+    }, {passive:true});
+    tile.addEventListener('pointermove', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const width = videos.clientWidth, height = videos.clientHeight;
+      const left = Math.max(0,Math.min(width-drag.width,event.clientX-drag.parentRect.left-drag.dx));
+      const top = Math.max(0,Math.min(height-drag.height,event.clientY-drag.parentRect.top-drag.dy));
+      tile.style.setProperty('left', `${left}px`, 'important'); tile.style.setProperty('top', `${top}px`, 'important');
+    }, {passive:true});
+    const end = event => { if (drag?.id === event.pointerId) drag = null; };
+    tile.addEventListener('pointerup', end, {passive:true});
+    tile.addEventListener('pointercancel', end, {passive:true});
+  }
+
+  function resetSelfPreviewPosition() {
+    const tile = document.getElementById('pzlVid-me');
+    if (!tile) return;
+    ['left','top','right','bottom','position'].forEach(property => tile.style.removeProperty(property));
+  }
+
+  function restoreCallElements() {
+    const {stage,pane,videos,bar} = activeCallElements();
+    resetSelfPreviewPosition();
+    if (stage && videos) stage.appendChild(videos);
+    if (pane && bar) pane.appendChild(bar);
+  }
+
+  function closeFloatingCall(restore = true) {
+    if (callControlsTimer) clearTimeout(callControlsTimer);
+    callControlsTimer = 0;
+    if (restore) restoreCallElements();
+    floatingCall?.remove();
+    floatingCall = null;
+    const root = document.getElementById('pzl');
+    root?.classList.remove('pz-call-floating','pz-call-controls-visible');
+  }
+
+  function maximizeFloatingCall() {
+    if (!floatingCall) return;
+    closeFloatingCall(true);
+    const opener = window.PZOpenCallPane;
+    if (typeof opener === 'function') opener();
+    else {
+      const root = document.getElementById('pzl');
+      const pane = document.getElementById('pzlPane-call');
+      if (root && pane) {
+        root.classList.add('pzl-call-mode');
+        pane.hidden = false;
+        const main = root.querySelector(':scope > main');
+        main?.querySelectorAll(':scope > section').forEach(section => { if (section !== pane) section.hidden = true; });
+      }
+    }
+  }
+
+  function makeFloatingCallWindow() {
+    if (floatingCall) return;
+    const root = document.getElementById('pzl');
+    const {pane,videos,bar} = activeCallElements();
+    if (!root || !pane || !videos || !bar) return;
+    const hasVideoCall = root.classList.contains('pzl-video-call-mode') || root.classList.contains('pzl-group-video-mode');
+    if (!hasVideoCall) return;
+    const direct = root.classList.contains('pzl-direct-call-mode');
+    resetSelfPreviewPosition();
+    const title = document.getElementById('pzlCallTitle')?.textContent?.trim() || (direct ? 'Cuộc gọi riêng' : 'Cuộc gọi nhóm');
+    const floating = document.createElement('section');
+    floating.className = `pz-call-float-window ${direct ? 'direct' : 'group'}`;
+    floating.setAttribute('aria-label','Cửa sổ cuộc gọi video nổi');
+    floating.innerHTML = `<div class="pz-call-float-head"><b></b><button type="button" data-pz-call-maximize="1" aria-label="Mở rộng cuộc gọi" title="Mở rộng cuộc gọi">${callSvg.expand}</button></div><div class="pz-call-float-body"></div>`;
+    floating.querySelector('.pz-call-float-head b').textContent = title;
+    const body = floating.querySelector('.pz-call-float-body');
+    root.appendChild(floating);
+    body.appendChild(videos);
+    body.appendChild(bar);
+    floatingCall = floating;
+    root.classList.add('pz-call-floating');
+    setCallControlsVisible(false,false);
+    // Restore the screen the member was viewing before the call, without ending media.
+    const minimize = pane.querySelector('.pzl-meet-minimize[data-call-lobby]') || pane.querySelector('[data-call-lobby]');
+    if (minimize) minimize.click();
+    bindSelfPreviewDrag(root);
+    bindCallWindowDrag(floating);
+  }
+
+  function bindCallWindowDrag(floating) {
+    const head = floating.querySelector('.pz-call-float-head');
+    if (!head || head.dataset.dragBound) return;
+    head.dataset.dragBound = '1';
+    let drag = null;
+    head.addEventListener('pointerdown', event => {
+      if (event.target.closest('button') || (event.button !== undefined && event.button !== 0)) return;
+      const rect = floating.getBoundingClientRect();
+      drag = {id:event.pointerId,dx:event.clientX-rect.left,dy:event.clientY-rect.top};
+      floating.style.left = `${rect.left}px`; floating.style.top = `${rect.top}px`; floating.style.right = 'auto';
+      try { head.setPointerCapture(event.pointerId); } catch (_) {}
+    });
+    head.addEventListener('pointermove', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const width = floating.offsetWidth, height = floating.offsetHeight;
+      const left = Math.max(4,Math.min(window.innerWidth-width-4,event.clientX-drag.dx));
+      const top = Math.max(4,Math.min(window.innerHeight-height-4,event.clientY-drag.dy));
+      floating.style.left = `${left}px`; floating.style.top = `${top}px`;
+    });
+    const end = event => { if (drag?.id === event.pointerId) drag = null; };
+    head.addEventListener('pointerup',end); head.addEventListener('pointercancel',end);
+  }
+
+  function bindCallInteractions(root) {
+    if (root.__pzCallInteractionsBound) return;
+    root.__pzCallInteractionsBound = true;
+    root.addEventListener('click', event => {
+      const floatButton = event.target.closest('[data-pz-call-float]');
+      if (floatButton) {
+        event.preventDefault(); event.stopPropagation();
+        makeFloatingCallWindow();
+        return;
+      }
+      const maximizeButton = event.target.closest('[data-pz-call-maximize]');
+      if (maximizeButton) {
+        event.preventDefault(); event.stopPropagation();
+        maximizeFloatingCall();
+        return;
+      }
+      const callButton = event.target.closest('#pzlCallBar button[data-call]');
+      if (callButton) { setCallControlsVisible(true,true); return; }
+      const floatWindow = event.target.closest('.pz-call-float-window');
+      if (floatWindow && !event.target.closest('.pz-call-float-head')) {
+        const wasVisible = floatWindow.classList.contains('pz-call-controls-visible');
+        setCallControlsVisible(!wasVisible,true);
+        return;
+      }
+      const inStage = event.target.closest('#pzlPane-call .pzl-meet-stage');
+      if (inStage && root.classList.contains('pzl-call-mode') && (root.classList.contains('pzl-video-call-mode') || root.classList.contains('pzl-group-video-mode'))) {
+        const wasVisible = root.classList.contains('pz-call-controls-visible');
+        setCallControlsVisible(!wasVisible,true);
+      }
+    }, true);
+
+    // Keep the controls hidden at entry, then show them only after a deliberate tap.
+    root.addEventListener('pointerdown', event => {
+      if (event.target.closest('#pzlCallBar button[data-call]')) setCallControlsVisible(true,true);
+    }, true);
+    const bar = document.getElementById('pzlCallBar');
+    if (bar && !callBarObserver) {
+      callBarObserver = new MutationObserver(() => {
+        normalizeCallIcons(bar);
+        if (!bar.querySelector('button[data-call="end"]') && floatingCall) closeFloatingCall(true);
+      });
+      callBarObserver.observe(bar,{childList:true,subtree:true,attributes:true,attributeFilter:['class','aria-label']});
+      normalizeCallIcons(bar);
+    }
+    const videos = document.getElementById('pzlVideos');
+    if (videos && !callGridObserver) {
+      callGridObserver = new MutationObserver(() => bindSelfPreviewDrag(root));
+      callGridObserver.observe(videos,{childList:true,subtree:true});
+      bindSelfPreviewDrag(root);
+    }
+    if (!callRootObserver) {
+      callRootObserver = new MutationObserver(() => {
+        const videoActive = root.classList.contains('pzl-video-call-mode') || root.classList.contains('pzl-group-video-mode');
+        if (!videoActive && floatingCall) closeFloatingCall(true);
+      });
+      callRootObserver.observe(root,{attributes:true,attributeFilter:['class']});
+    }
+  }
+
   function init() {
     const root = document.getElementById('pzl');
     const pane = document.getElementById('pzlPane-call');
@@ -354,6 +741,7 @@
     boundRoot = root;
     ensureHeaders();
     bindHeaderSources(root, pane);
+    bindCallInteractions(root);
     syncHeaders();
     return true;
   }

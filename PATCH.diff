@@ -1,0 +1,2074 @@
+--- a/22-peakzone-lobby.js
++++ b/22-peakzone-lobby.js
+@@ -94,7 +94,15 @@
+ 
+   function renderMemberRows(list, room, view) {
+     const memberName = e => window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(e, 'both') : h(e.name);
+-    const row = e => `<div class="row"><span>${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span>${room ? statusText(e, room) : ''}</div>`;
++    const kickButton = e => {
++      const digits = dg(e.phone);
++      const isSelf = String(e.id || '') === String(me?.id || '');
++      const canKick = !!me?.isOwnerLounge && !isSelf && !e.is_owner && digits.length >= 9 && digits.length <= 15;
++      if (!canKick) return '';
++      const inMatch = String(e.queue_status || '') === 'in_match';
++      return `<button type="button" data-lobby-kick="${h(e.id)}" ${inMatch ? 'disabled aria-disabled="true" title="Không thể mời ra khi đang thi đấu"' : ''} style="flex:0 0 auto;min-height:32px;padding:6px 10px;border-radius:9px;border:1px solid ${inMatch ? '#64748b' : '#fb7185'};background:${inMatch ? '#334155' : 'rgba(190,18,60,.22)'};color:${inMatch ? '#cbd5e1' : '#fecdd3'};font-size:11px;font-weight:900">${inMatch ? 'ĐANG ĐẤU' : 'MỜI RA'}</button>`;
++    };
++    const row = e => `<div class="row" style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:0">${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span><span style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap">${room ? statusText(e, room) : ''}${kickButton(e)}</span></div>`;
+     if (view === 'all') return list.map(row).join('') || '<p>Chưa có người điểm danh.</p>';
+     const groups = new Map();
+     list.forEach(e => (Array.isArray(e.time_slots) ? e.time_slots : []).forEach(slot => {
+@@ -574,6 +582,68 @@
+     } catch (e) { toast('Thao tác thất bại: ' + (e?.message || 'lỗi mạng'), 'error'); }
+     renderOwner();
+   }
++  async function kickLoungeMember(code, memberId, button) {
++    if (!me?.isOwnerLounge || session?.role !== 'admin') {
++      toast('Chỉ chủ sân mới được mời thành viên ra khỏi Sảnh Trà Đá.', 'error');
++      return false;
++    }
++    const roomCode = String(code || me.room || '').toUpperCase();
++    const target = (cache[roomCode] || []).find(row => String(row.id) === String(memberId));
++    if (!target) {
++      toast('Thành viên không còn trong sảnh. Hãy làm mới danh sách.', 'warning');
++      await refresh().catch(fail);
++      return false;
++    }
++    if (target.is_owner || String(target.id) === String(me.id)) {
++      toast('Không thể mời tài khoản chủ sân ra khỏi sảnh.', 'error');
++      return false;
++    }
++    if (String(target.queue_status || '') === 'in_match') {
++      toast('Thành viên đang thi đấu. Không thể mời ra giữa trận.', 'warning');
++      return false;
++    }
++    if (dg(target.phone).length < 9) {
++      toast('Không xác định được thành viên để mời ra. Hãy tải lại danh sách sảnh.', 'error');
++      return false;
++    }
++    const label = String(target.name || 'thành viên').slice(0, 60);
++    if (!window.confirm(`Mời ${label} ra khỏi Sảnh Trà Đá Vân Trì?
++
++Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số điện thoại hiện tại. Chủ sân có thể cho phép lại bằng thao tác thêm thành viên từ màn hình quản lý.`)) return false;
++
++    const owner = window.PZOwner;
++    if (!owner) { toast('Không tải được xác thực chủ sân.', 'error'); return false; }
++    const token = await owner.login();
++    if (token === 'absent') { toast('Máy chủ chưa có RPC kick thành viên. Hãy chạy SQL83 trước.', 'error'); return false; }
++    if (!token) return false;
++
++    if (button) { button.disabled = true; button.textContent = 'ĐANG MỜI…'; }
++    try {
++      const result = await rpcWithTimeout('pz_lobby_owner_kick', {
++        p_owner: token,
++        p_room: roomCode,
++        p_member: String(memberId)
++      }, 12000);
++      if (result?.status === 'ok') {
++        await refresh();
++        toast(`Đã mời ${label} ra khỏi Sảnh Trà Đá.`, 'success');
++        return true;
++      }
++      if (result?.status === 'in_match') toast('Thành viên đang thi đấu; hãy kết thúc trận trước khi mời ra.', 'warning');
++      else if (result?.status === 'gone') toast('Thành viên đã rời sảnh hoặc không còn hoạt động.', 'info');
++      else if (result?.status === 'owner_member') toast('Không thể mời tài khoản chủ sân ra khỏi sảnh.', 'error');
++      else if (result?.status === 'unauthorized') toast('Phiên chủ sân không hợp lệ. Hãy đăng nhập lại.', 'error');
++      else if (result?.status === 'no_room') toast('Không tìm thấy phòng trong dữ liệu máy chủ.', 'error');
++      else toast('Chưa mời được thành viên ra khỏi sảnh. Mã trạng thái: ' + String(result?.status || 'unknown'), 'error');
++      return false;
++    } catch (error) {
++      toast('Lỗi khi mời thành viên: ' + String(error?.message || 'lỗi mạng'), 'error');
++      return false;
++    } finally {
++      if (button?.isConnected) { button.disabled = false; renderPanel(); }
++    }
++  }
++
+   async function toggleLog(code) {
+     if (!showLog && !(await window.PZOwner.login())) return;
+     showLog = !showLog;
+@@ -730,8 +800,9 @@
+       }
+       const modeChoice = pzSocialMode() ? { mode: 'social' } : await chooseAttendanceMode(room);
+       if (!modeChoice) return;
+-      const selected = modeChoice.mode === 'playing' ? await chooseTimeSlots(room, old?.timeSlots) : [];
+-      if (modeChoice.mode === 'playing' && !selected) return;
++      // Điểm danh chỉ ghi nhận một lần/ngày. Khung giờ không bắt buộc ở bước này;
++      // người chơi vào Sảnh Trà Đá rồi chọn/sửa khung giờ bằng nút duy nhất trên thẻ điểm danh.
++      const selected = [];
+       const res = await rpc('pz_lobby_join_daily', {
+         p_court: s.courtCode, p_room: s.roomCode, p_phone: dg(s.phone),
+         p_name: s.name || '', p_session_id: s.sessionId,
+@@ -943,8 +1014,9 @@
+     }
+     const room = (state.rooms || []).find(r => String(r.code || '').toUpperCase() === me.room);
+     if (!room) { toast('Không tìm thấy phòng để điểm danh hôm nay.', 'error'); return; }
+-    const selected = await chooseTimeSlots(room, []);
+-    if (!selected) return;
++    // Không hỏi khung giờ trong hộp thoại điểm danh. Chỉ ghi nhận lượt hôm nay;
++    // khung giờ sẽ được chọn sau trong Sảnh Trà Đá.
++    const selected = [];
+     const button = $('pzlCheckinEdit');
+     if (button) { button.disabled = true; button.textContent = 'Đang điểm danh…'; }
+     try {
+@@ -983,6 +1055,8 @@
+     if (pzSocialOnlySession()) { toast('Chủ sân đi ngủ rồi. Điểm danh và sửa khung giờ sẽ mở lại khi chủ sân bắt đầu ngày mới.', 'info'); return; }
+     if (!me) return;
+     const room = (state.rooms || []).find(r => String(r.code || '').toUpperCase() === me.room);
++    if (!room) { toast('Không tìm thấy phòng để chỉnh khung giờ.', 'error'); return; }
++    try { await refresh(); } catch (syncError) { console.warn('[PeakZone time slots] refresh before edit', syncError); }
+     const selected = await chooseTimeSlots(room, me.timeSlots);
+     if (!selected) return;
+     try {
+@@ -1665,6 +1739,16 @@
+     return chatDateLabelFormatter.format(d);
+   }
+   function chatTimeLabel(v) { return chatTimeFormatter.format(new Date(chatMillis(v))); }
++  // Consecutive messages from the same sender are grouped for 5 minutes.
++  // The timestamp is rendered once above the first message in each group.
++  function sameChatMessageGroup(previous, current) {
++    if (!previous || !current) return false;
++    if (String(previous.from || '') !== String(current.from || '')
++      || String(previous.directTo || '') !== String(current.directTo || '')
++      || chatDateKey(previous.sentAt) !== chatDateKey(current.sentAt)) return false;
++    const elapsed = chatMillis(current.sentAt) - chatMillis(previous.sentAt);
++    return elapsed >= 0 && elapsed <= 5 * 60 * 1000;
++  }
+   function chatInitial(name) { return String(name || 'K').trim().split(/\s+/).slice(-2).map(x=>x[0]||'').join('').toUpperCase() || 'K'; }
+   function chatPeerName(peerId) {
+     const entry = member(peerId);
+@@ -2180,7 +2264,7 @@
+     finally { pollBusy = false; }
+   }
+ 
+-  function chatMessageHtml(m, favorites = favoriteChatMessages()) {
++  function chatMessageHtml(m, favorites = favoriteChatMessages(), showGroupTime = true) {
+     const mine = isMyMemberId(m.from), ownClass = mine ? ' mine' : '';
+     const sticker = /^\[\[PZ_STICKER:([^\]]+)\]\]$/.exec(String(m.text || ''));
+     const stickerEmoji = sticker && CHAT_STICKERS.includes(sticker[1]) ? sticker[1] : '';
+@@ -2208,13 +2292,16 @@
+     const messageMenu = m.kind === 'call_log' ? '' : `<div class="pzl-message-actions"><button type="button" data-chat-reply="${h(m.messageId)}" title="Trả lời" aria-label="Trả lời">↩</button><button type="button" data-chat-react-menu="${h(m.messageId)}" title="Thả cảm xúc" aria-label="Thả cảm xúc">☺</button><button type="button" data-chat-more-menu="${h(menuKey)}" title="Thêm thao tác" aria-label="Thêm thao tác">⋯</button></div><div class="pzl-message-more" data-message-more="${h(menuKey)}"${openChatMoreMessage === menuKey ? '' : ' hidden'}>${canEdit?`<button type="button" data-chat-edit="${h(m.messageId)}">✏️ Sửa tin nhắn</button>`:''}<button type="button" data-chat-copy="${h(m.messageId)}">📋 Sao chép</button><button type="button" data-chat-forward="${h(m.messageId)}">↗ Chuyển tiếp</button><button type="button" data-chat-favorite="${h(m.messageId)}">${favorite?'★ Bỏ quan trọng':'☆ Đánh dấu quan trọng'}</button><button type="button" data-chat-pin="${h(m.messageId)}">${m.pinned?'📌 Bỏ ghim':'📌 Ghim tin nhắn'}</button><button type="button" data-chat-delete="${h(m.messageId)}">🗑 Xóa ở phía tôi</button>${canRecall?`<button type="button" class="danger" data-chat-recall="${h(m.messageId)}">↶ Thu hồi với mọi người</button>`:''}</div><div class="pzl-reaction-menu" data-reaction-menu="${h(m.messageId)}" hidden>${['👍','❤️','😂','😮','😢','👏'].map(e=>`<button type="button" data-chat-reaction="${e}" data-message-id="${h(m.messageId)}" aria-label="Thả ${e}">${e}</button>`).join('')}</div>`;
+     const markers = `${m.edited ? '<small class="pzl-chat-edited">· đã sửa</small>' : ''}${m.pinned ? '<small class="pzl-chat-pinned">📌 Đã ghim</small>' : ''}${favorite ? '<small class="pzl-chat-favorite">⭐ Quan trọng</small>' : ''}`;
+     const sendState = m.pending ? '<span class="pzl-chat-pending">· Đang gửi…</span>' : '';
++    const stateText = `${sendState}${sendState && read ? ' ' : ''}${read}`;
+     const senderAvatar = !mine ? window.PZCommunityProfileForMember?.(m.from)?.avatar_url : '';
+     const mediaMessage = !!(stickerImage || m.imageData || m.videoUrl);
+     const messageKind = m.kind || (m.videoUrl ? 'video' : m.audioUrl || m.audio || m.voice ? 'voice' : m.imageData || stickerImage ? 'image' : 'text');
++    const groupTime = showGroupTime ? `<div class="pzl-chat-time pzl-chat-group-time">${h(chatTimeLabel(m.sentAt))}</div>` : '';
+     const messageContent = mediaMessage
+-      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`
+-      : `<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`;
+-    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${messageContent}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
++      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}</div>`
++      : `<div class="pzl-chat-bubble">${quote}${body}${markers}</div>`;
++    const stateMarkup = (stateText || (mine && m.directTo)) ? `<div class="pzl-chat-state">${stateText}</div>` : '';
++    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${groupTime}${messageContent}${stateMarkup}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
+   }
+   function chatMessageInActiveThread(m) {
+     if (activeChatPeer === 'group') return !m.directTo;
+@@ -2237,7 +2324,9 @@
+     const dayNodes = box.querySelectorAll('.pzl-chat-day');
+     const lastDay = dayNodes.length ? dayNodes[dayNodes.length - 1].dataset.day : '';
+     if (lastDay !== day) box.insertAdjacentHTML('beforeend', `<div class="pzl-chat-day" data-day="${h(day)}"><span>${h(chatDateLabel(m.sentAt))}</span></div>`);
+-    box.insertAdjacentHTML('beforeend', chatMessageHtml(m, favoriteChatMessages()));
++    const visibleThread = currentThreadMessages().filter(item => !needle || `${item.name} ${item.text}`.toLocaleLowerCase('vi').includes(needle));
++    const previousMessage = visibleThread.length > 1 ? visibleThread[visibleThread.length - 2] : null;
++    box.insertAdjacentHTML('beforeend', chatMessageHtml(m, favoriteChatMessages(), !sameChatMessageGroup(previousMessage, m)));
+     if (atBottom) box.scrollTop = box.scrollHeight;
+     renderReplyPreview();
+     renderConversations();
+@@ -2253,7 +2342,11 @@
+     if (!row) { renderChat(); return; }
+     const oldTop = box.scrollTop;
+     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 64;
+-    const holder = document.createElement('div'); holder.innerHTML = chatMessageHtml(m, favoriteChatMessages());
++    const needle = (messageSearch || '').trim().toLocaleLowerCase('vi');
++    const visibleThread = currentThreadMessages().filter(item => !needle || `${item.name} ${item.text}`.toLocaleLowerCase('vi').includes(needle));
++    const index = visibleThread.findIndex(item => (m.messageId && item.messageId === m.messageId) || (m.clientMessageId && item.clientMessageId === m.clientMessageId));
++    const showGroupTime = index <= 0 || !sameChatMessageGroup(visibleThread[index - 1], m);
++    const holder = document.createElement('div'); holder.innerHTML = chatMessageHtml(m, favoriteChatMessages(), showGroupTime);
+     const replacement = holder.firstElementChild;
+     if (replacement) row.replaceWith(replacement);
+     if (atBottom) box.scrollTop = box.scrollHeight; else box.scrollTop = oldTop;
+@@ -2265,7 +2358,7 @@
+       if (m.from !== me.id || !m.directTo || !m.messageId) return;
+       const row = [...box.querySelectorAll('.pzl-chat-row[data-chat-message-id]')]
+         .find(el => el.dataset.chatMessageId === String(m.messageId));
+-      const time = row?.querySelector('.pzl-chat-time');
++      const time = row?.querySelector('.pzl-chat-state');
+       if (!time) return;
+       const readKey = `${m.directTo}|${me.id}`;
+       const isRead = Number(chatReadMarkers.get(readKey)||0) >= Number(m.eventId);
+@@ -2309,11 +2402,14 @@
+     const visibleMessages = currentThreadMessages().filter(m => !needle || `${m.name} ${m.text}`.toLocaleLowerCase('vi').includes(needle));
+     let lastDay = '';
+     const favorites = favoriteChatMessages();
++    let previousMessage = null;
+     const markup = visibleMessages.map(m => {
+       const day = chatDateKey(m.sentAt);
+       let divider = '';
+       if (day !== lastDay) { divider = `<div class="pzl-chat-day" data-day="${h(day)}"><span>${h(chatDateLabel(m.sentAt))}</span></div>`; lastDay = day; }
+-      return divider + chatMessageHtml(m, favorites);
++      const showGroupTime = !sameChatMessageGroup(previousMessage, m);
++      previousMessage = m;
++      return divider + chatMessageHtml(m, favorites, showGroupTime);
+     }).join('') || `<div class="pzl-chat-empty"><span>👋</span><b>${needle?'Không tìm thấy tin nhắn':'Chưa có tin nhắn'}</b><small>${needle?'Thử từ khóa khác.':'Hãy gửi lời chào đầu tiên trong cuộc trò chuyện.'}</small></div>`;
+     if (box.innerHTML !== markup) box.innerHTML = markup;
+     box.dataset.pzRenderedThread = threadKey;
+@@ -4463,7 +4559,210 @@
+       if (session?.role === 'guest') document.body.classList.add('pz-peakzone-main-home');
+     } catch (_) {}
+   }
+-  function show(t) {
++
++  // In-app navigation history for Sảnh Trà Đá. A back action must restore the
++  // exact previous view (including the screen underneath the lounge), never
++  // hard-route to the PeakZone main homepage unless the user chooses Home.
++  const loungeNavigation = { stack: [], origin: null, restoring: false };
++  const LOUNGE_BODY_CLASSES = [
++    'pz-lounge-active', 'pz-peakzone-main-home', 'pz-board-ui',
++    'pz-games-overlay-open', 'vt-chat-screen-active', 'vt-profile-open',
++    'vt-profile-own', 'vt-profile-public'
++  ];
++  const LOUNGE_ROOT_CLASSES = [
++    'pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus',
++    'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode',
++    'pzl-call-mode', 'vt-profile-mode'
++  ];
++
++  function captureLoungeNavigationSnapshot(kind) {
++    const root = $('pzl');
++    const community = $('pzCommunityRoot');
++    const main = $('mainApp');
++    const paneScroll = {};
++    ['list', 'game', 'chat', 'call', 'boardrooms'].forEach(name => {
++      const pane = $('pzlPane-' + name);
++      if (pane) paneScroll[name] = pane.scrollTop || 0;
++    });
++    const navState = [];
++    document.querySelectorAll('#vtNav [data-nav], #pzHomeBottomNav [data-home-tab], #pzl nav [data-tab]').forEach(button => {
++      navState.push({
++        selector: button.matches('#vtNav [data-nav]') ? `#vtNav [data-nav="${button.dataset.nav}"]` :
++          button.matches('#pzHomeBottomNav [data-home-tab]') ? `#pzHomeBottomNav [data-home-tab="${button.dataset.homeTab}"]` :
++          `#pzl nav [data-tab="${button.dataset.tab}"]`,
++        active: button.classList.contains('sel') || button.classList.contains('is-active') || button.classList.contains('on'),
++        ariaCurrent: button.getAttribute('aria-current')
++      });
++    });
++    return {
++      kind: kind || (root && !root.hidden ? 'lounge' : 'outside'),
++      tab,
++      rootHidden: root ? !!root.hidden : true,
++      rootAriaHidden: root?.getAttribute('aria-hidden'),
++      rootDisplay: root?.style.display || '',
++      rootClasses: Object.fromEntries(LOUNGE_ROOT_CLASSES.map(name => [name, !!root?.classList.contains(name)])),
++      bodyClasses: Object.fromEntries(LOUNGE_BODY_CLASSES.map(name => [name, document.body.classList.contains(name)])),
++      htmlPzcModalOpen: document.documentElement.classList.contains('pzc-modal-open'),
++      bodyPzcModalOpen: document.body.classList.contains('pzc-modal-open'),
++      bodyOverflow: document.body.style.overflow || '',
++      mainHidden: main ? !!main.hidden : null,
++      mainClassHidden: main?.classList.contains('hidden') || false,
++      mainDisplay: main?.style.display || '',
++      communityOpen: !!community?.classList.contains('open'),
++      communityScrollTop: community?.querySelector('.pzc-body')?.scrollTop || 0,
++      ownerHubOpen: !!(ownerHubOpen && session?.role === 'admin'),
++      rootScrollTop: root?.querySelector('main')?.scrollTop || 0,
++      paneScroll,
++      boardHubHidden: $('pzlBoardHub') ? !!$('pzlBoardHub').hidden : true,
++      publicBoardsHidden: $('pzlPublicBoards') ? !!$('pzlPublicBoards').hidden : true,
++      memberView,
++      ownerView,
++      activeChatPeer,
++      threadOpen: !!$('pzlMessenger')?.classList.contains('thread-open'),
++      navState,
++      scrollX: window.scrollX || 0,
++      scrollY: window.scrollY || 0,
++      focusId: document.activeElement?.id || ''
++    };
++  }
++
++  function captureLoungeOriginIfNeeded() {
++    const root = $('pzl');
++    if (!root || !root.hidden || loungeNavigation.origin) return;
++    loungeNavigation.origin = captureLoungeNavigationSnapshot('outside');
++    loungeNavigation.stack.length = 0;
++  }
++
++  function pushLoungeNavigationSnapshot() {
++    if (loungeNavigation.restoring) return;
++    const root = $('pzl');
++    if (!root || root.hidden) return;
++    const snapshot = captureLoungeNavigationSnapshot('lounge');
++    const previous = loungeNavigation.stack[loungeNavigation.stack.length - 1];
++    const same = previous && previous.tab === snapshot.tab &&
++      previous.boardHubHidden === snapshot.boardHubHidden &&
++      previous.publicBoardsHidden === snapshot.publicBoardsHidden &&
++      previous.threadOpen === snapshot.threadOpen;
++    if (!same) loungeNavigation.stack.push(snapshot);
++    if (loungeNavigation.stack.length > 24) loungeNavigation.stack.shift();
++  }
++
++  function restoreLoungeNavigationSnapshot(snapshot) {
++    if (!snapshot) return false;
++    const root = $('pzl');
++    loungeNavigation.restoring = true;
++    try {
++      if (snapshot.kind === 'lounge') {
++        if (!root) return false;
++        root.hidden = false;
++        root.removeAttribute('aria-hidden');
++        root.style.removeProperty('display');
++        memberView = snapshot.memberView || memberView;
++        ownerView = snapshot.ownerView || ownerView;
++        if (tab !== snapshot.tab) show(snapshot.tab, { noHistory: true });
++        else {
++          // Re-render the current pane without pushing a new history entry.
++          show(snapshot.tab, { noHistory: true });
++        }
++        LOUNGE_ROOT_CLASSES.forEach(name => root.classList.toggle(name, !!snapshot.rootClasses?.[name]));
++        LOUNGE_BODY_CLASSES.forEach(name => document.body.classList.toggle(name, !!snapshot.bodyClasses?.[name]));
++        const boardHub = $('pzlBoardHub'), publicBoards = $('pzlPublicBoards');
++        if (boardHub) boardHub.hidden = !!snapshot.boardHubHidden;
++        if (publicBoards) publicBoards.hidden = !!snapshot.publicBoardsHidden;
++        const mainPane = root.querySelector('main');
++        if (mainPane) mainPane.scrollTop = snapshot.rootScrollTop || 0;
++        Object.entries(snapshot.paneScroll || {}).forEach(([name, top]) => {
++          const pane = $('pzlPane-' + name);
++          if (pane) pane.scrollTop = Number(top) || 0;
++        });
++        if (snapshot.threadOpen) {
++          activeChatPeer = snapshot.activeChatPeer || 'group';
++          $('pzlMessenger')?.classList.add('thread-open');
++          renderChat();
++        }
++      } else {
++        // Restore the screen that was visible before Sảnh Trà Đá was opened.
++        if (root) {
++          root.hidden = !!snapshot.rootHidden;
++          if (snapshot.rootAriaHidden == null) root.removeAttribute('aria-hidden');
++          else root.setAttribute('aria-hidden', snapshot.rootAriaHidden);
++          if (snapshot.rootDisplay) root.style.display = snapshot.rootDisplay;
++          else root.style.removeProperty('display');
++          LOUNGE_ROOT_CLASSES.forEach(name => root.classList.toggle(name, !!snapshot.rootClasses?.[name]));
++        }
++        LOUNGE_BODY_CLASSES.forEach(name => document.body.classList.toggle(name, !!snapshot.bodyClasses?.[name]));
++        document.documentElement.classList.toggle('pzc-modal-open', !!snapshot.htmlPzcModalOpen);
++        document.body.classList.toggle('pzc-modal-open', !!snapshot.bodyPzcModalOpen);
++        document.body.style.overflow = snapshot.bodyOverflow || '';
++        const main = $('mainApp');
++        if (main && snapshot.mainHidden !== null) main.hidden = !!snapshot.mainHidden;
++        if (main) {
++          main.classList.toggle('hidden', !!snapshot.mainClassHidden);
++          if (snapshot.mainDisplay) main.style.display = snapshot.mainDisplay;
++          else main.style.removeProperty('display');
++        }
++        const community = $('pzCommunityRoot');
++        const communityCurrentlyOpen = !!community?.classList.contains('open');
++        if (snapshot.communityOpen && !communityCurrentlyOpen) window.PZOpenCommunity?.();
++        else if (!snapshot.communityOpen && communityCurrentlyOpen) window.PZCloseCommunity?.();
++        if (community && snapshot.communityOpen) {
++          const body = community.querySelector('.pzc-body');
++          if (body) body.scrollTop = snapshot.communityScrollTop || 0;
++        }
++        (snapshot.navState || []).forEach(item => {
++          const button = document.querySelector(item.selector);
++          if (!button) return;
++          button.classList.toggle('sel', !!item.active);
++          button.classList.toggle('is-active', !!item.active);
++          button.classList.toggle('on', !!item.active);
++          if (item.ariaCurrent == null) button.removeAttribute('aria-current');
++          else button.setAttribute('aria-current', item.ariaCurrent);
++        });
++        window.scrollTo?.({ left: snapshot.scrollX || 0, top: snapshot.scrollY || 0, behavior: 'auto' });
++        if (snapshot.ownerHubOpen && session?.role === 'admin') {
++          ownerHubOpen = true;
++          renderOwnerLobbyDashboard();
++        } else if (ownerHubOpen) {
++          ownerHubOpen = false;
++          $('pzlOwnerLobbyHub')?.remove();
++        }
++      }
++      if (snapshot.focusId) {
++        const focus = $(snapshot.focusId);
++        if (focus?.isConnected && typeof focus.focus === 'function') {
++          try { focus.focus({ preventScroll: true }); } catch (_) { focus.focus(); }
++        }
++      }
++      return true;
++    } finally {
++      loungeNavigation.restoring = false;
++    }
++  }
++
++  function goBackLounge(fallback = 'list') {
++    const root = $('pzl');
++    if (root?.classList.contains('pzl-chat-floating-shell')) return closeFloatingChatWindow();
++    const previous = loungeNavigation.stack.pop();
++    if (previous) return restoreLoungeNavigationSnapshot(previous);
++    if (loungeNavigation.origin) {
++      const origin = loungeNavigation.origin;
++      loungeNavigation.origin = null;
++      loungeNavigation.stack.length = 0;
++      return restoreLoungeNavigationSnapshot(origin);
++    }
++    // Safe fallback: remain inside the lounge. Never force the PeakZone main
++    // homepage just because the entry screen could not be determined.
++    if (root && !root.hidden && fallback && tab !== fallback) {
++      show(fallback, { noHistory: true });
++      root.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus');
++      document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
++      return true;
++    }
++    return !!(root && !root.hidden);
++  }
++
++  function show(t, options = {}) {
++    if (!options.noHistory && !loungeNavigation.restoring && tab !== t) pushLoungeNavigationSnapshot();
+     activateLoungeSurface();
+     tab = t; pick = -1;
+     const shell = $('pzl');
+@@ -4550,6 +4849,8 @@
+     catch (error) { console.warn('[PeakZone games hub] build failed', error); return false; }
+     const root = $('pzl');
+     if (!root) return false;
++    const wasHidden = !!root.hidden;
++    if (wasHidden) captureLoungeOriginIfNeeded();
+     // Always leave floating-chat mode before opening the full-screen games page.
+     // Otherwise a previous chat bubble can keep the shell transparent/small and
+     // make the old Sảnh Trà Đá page appear mixed with the board catalog.
+@@ -4558,7 +4859,7 @@
+     root.removeAttribute('aria-hidden');
+     root.style.removeProperty('display');
+     document.body.classList.add('pz-board-ui', 'pz-games-overlay-open');
+-    show('boardrooms');
++    show('boardrooms', { noHistory: wasHidden });
+     window.PZSetLoungeNavActive?.('game');
+     const gameDockButton = document.querySelector('#vtNav [data-nav="game"]');
+     if (gameDockButton) {
+@@ -4678,7 +4979,14 @@
+       checkinState.textContent = socialMode ? 'SẢNH GIAO LƯU ĐANG MỞ' : (me.dailyResetRequired ? 'ĐIỂM DANH HÔM QUA ĐÃ HẾT HẠN' : (me.socialOnly ? 'HÔM NAY BẠN CHỌN KHÔNG ĐÁNH' : 'ĐÃ ĐIỂM DANH HÔM NAY'));
+       checkinState.className = (socialMode || attendanceBlocked) ? 'pzl-checkin-state social' : 'pzl-checkin-state';
+     }
+-    if (checkinSlots) checkinSlots.textContent = socialMode ? 'Sảnh giao lưu vẫn mở; điểm danh, xé vé và gọi đồ mới tạm khóa trong khung giờ này.' : (attendanceBlocked ? 'Không tính điểm danh hôm nay và không phát sinh tiền vé. Bạn vẫn được vào sảnh giao lưu.' : (Array.isArray(me.timeSlots) && me.timeSlots.length ? 'Khung giờ đã chọn: ' + me.timeSlots.join(' · ') : 'Điểm danh hôm nay đã được ghi nhận.'));
++    const hasChosenTimeSlots = Array.isArray(me.timeSlots) && me.timeSlots.length > 0;
++    if (checkinSlots) checkinSlots.textContent = socialMode
++      ? 'Sảnh giao lưu vẫn mở; điểm danh, xé vé và gọi đồ mới tạm khóa trong khung giờ này.'
++      : (attendanceBlocked
++        ? 'Chưa có lượt điểm danh thi đấu hôm nay. Bạn vẫn được vào sảnh giao lưu; có thể điểm danh một lần khi sẵn sàng.'
++        : (hasChosenTimeSlots
++          ? 'Khung giờ đã chọn: ' + me.timeSlots.join(' · ')
++          : 'Đã điểm danh hôm nay. Bạn có thể chọn khung giờ sau tại Sảnh Trà Đá.'));
+     if (checkinEdit) {
+       checkinEdit.disabled = ownerLounge || socialMode;
+       checkinEdit.hidden = ownerLounge;
+@@ -4686,16 +4994,19 @@
+       checkinEdit.setAttribute('aria-disabled', (socialMode || ownerLounge) ? 'true' : 'false');
+       checkinEdit.style.opacity = (socialMode || ownerLounge) ? '.62' : '';
+       checkinEdit.style.cursor = (socialMode || ownerLounge) ? 'not-allowed' : 'pointer';
+-      checkinEdit.textContent = socialMode ? 'Điểm danh tạm khóa' : (attendanceBlocked ? '🎾 ĐIỂM DANH HÔM NAY' : 'Sửa khung giờ của tôi');
++      checkinEdit.textContent = socialMode
++        ? 'Điểm danh tạm khóa'
++        : (attendanceBlocked
++          ? '🎾 ĐIỂM DANH HÔM NAY'
++          : (hasChosenTimeSlots ? '🕒 SỬA KHUNG GIỜ CHƠI' : '🕒 CHỌN KHUNG GIỜ CHƠI'));
+     }
+     const matches = Array.isArray(state?.matches) ? state.matches : [];
+     const court = !ownerLounge && room && matches.find(m => m.roomId === room.id && [...(m.teamA || []), ...(m.teamB || [])].some(id => dg(getPlayer(id)?.phone) === me.phone));
+     if (court && hint) hint.textContent = `Đến lượt bạn: ra ${court.courtName}!`;
+-    const memberEdit = (ownerLounge || socialMode || attendanceBlocked) ? '' : `<button type="button" data-member-edit="1">Sửa giờ của tôi</button>`;
+     if (ownerLounge || socialMode || attendanceBlocked) memberView = 'all';
+     const memberViewTools = (ownerLounge || socialMode || attendanceBlocked)
+       ? '<div class="pzl-view"><b>👥 THÀNH VIÊN · SẢNH GIAO LƯU</b></div>'
+-      : `<div class="pzl-view"><button type="button" data-member-view="all" class="${memberView === 'all' ? 'on' : ''}">👥 Tất cả</button><button type="button" data-member-view="time" class="${memberView === 'time' ? 'on' : ''}">🕒 Theo khung giờ</button>${memberEdit}</div>`;
++      : `<div class="pzl-view"><button type="button" data-member-view="all" class="${memberView === 'all' ? 'on' : ''}">👥 Tất cả</button><button type="button" data-member-view="time" class="${memberView === 'time' ? 'on' : ''}">🕒 Theo khung giờ</button></div>`;
+     const membersNode = $('pzlMembers');
+     if (membersNode) {
+       try { membersNode.innerHTML = memberViewTools + renderMemberRows(list, room, memberView); }
+@@ -5514,18 +5825,6 @@
+ #pzl .pz-board-game-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+ #pzl .pz-board-game-top i{display:grid;place-items:center;width:clamp(48px,11vw,76px);height:clamp(48px,11vw,76px);border-radius:50%;border:2px solid #2b8de3;background:radial-gradient(circle at 30% 20%,#2a9af5,#064281 70%);color:#fff;font-size:clamp(28px,7vw,44px);font-style:normal;font-weight:950;box-shadow:0 4px 12px #00152c88}
+ #pzl .pz-board-game-card.xiangqi .pz-board-game-top i{border-color:#ff6854;background:radial-gradient(circle at 30% 20%,#ff7863,#b51f25 72%);font-family:serif}
+-#pzl .pz-board-game-card.samloc .pz-board-game-top i{border-color:#f8c13b;background:radial-gradient(circle at 30% 20%,#ffdf63,#bd6b08 78%)}
+-#pzl .pz-board-game-card.phom .pz-board-game-top i{border-color:#66b7ff;background:radial-gradient(circle at 30% 20%,#58b7ff,#124a91 78%)}
+-#pzl .pz-board-game-art.pz-card-art{display:grid;place-items:center;background:radial-gradient(circle at 40% 35%,#1672ad,#08294d 75%)}
+-#pzl .pz-card-fan{position:relative;width:78%;height:78%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 9px 10px #0008)}
+-#pzl .pz-card-fan i{position:absolute;display:grid;place-items:center;width:29%;height:76%;border:2px solid #e2e8f0;border-radius:9px;background:linear-gradient(145deg,#fff,#dfe8f2);color:#132a48;font-style:normal;font-family:Georgia,serif;font-size:clamp(17px,4.3vw,34px);font-weight:900;box-shadow:0 5px 10px #0005;transform:rotate(-23deg) translateX(-82%)}
+-#pzl .pz-card-fan i:nth-child(2){transform:rotate(-9deg) translateX(-27%);color:#c8273b}
+-#pzl .pz-card-fan i:nth-child(3){transform:rotate(8deg) translateX(27%)}
+-#pzl .pz-card-fan i:nth-child(4){transform:rotate(23deg) translateX(82%);color:#c8273b}
+-#pzl .pz-card-fan.phom i:nth-child(1){transform:rotate(-19deg) translateX(-80%)}
+-#pzl .pz-card-fan.phom i:nth-child(2){transform:rotate(-7deg) translateX(-26%);color:#c8273b}
+-#pzl .pz-card-fan.phom i:nth-child(3){transform:rotate(7deg) translateX(26%)}
+-#pzl .pz-card-fan.phom i:nth-child(4){transform:rotate(19deg) translateX(80%);color:#c8273b}
+ #pzl .pz-board-game-top b{color:#fff;font-size:36px;line-height:1;font-weight:400}
+ #pzl .pz-board-game-info>strong{color:#fff;font-size:clamp(20px,4.6vw,30px);font-weight:950;line-height:1.1}
+ #pzl .pz-board-game-info>small{display:block;margin-top:10px;color:#c5d9ef;font-size:clamp(11px,2.7vw,16px);font-weight:550;line-height:1.5}
+@@ -5651,11 +5950,11 @@
+ 
+ `;
+     document.head.appendChild(css);
+-    const el = document.createElement('div'); el.id = 'pzl';
++    const el = document.createElement('div'); el.id = 'pzl'; el.hidden = true;
+     el.innerHTML = `<header class="row" style="padding-top:calc(8px + env(safe-area-inset-top,0px))"><b id="pzlTitle"></b><span><button type="button" data-do="hide">Thu nhỏ</button></span></header>
+ <div id="pzlLobbyStatus"><p id="pzlHint">Đang khôi phục trạng thái sảnh chờ…</p><button type="button" id="pzlStart" data-do="start" class="start">🎾 BẮT ĐẦU XÉ VÉ</button><div id="pzlInvite"></div><div id="pzlConnectionStatus" hidden role="status" aria-live="polite" style="margin-top:8px;padding:10px 12px;border:1px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700"><span data-connection-message></span><button type="button" data-do="retry" style="margin-left:8px;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 10px">Thử kết nối lại</button></div></div>
+ <nav>${[['list', '🎟️ Điểm danh'], ['boardrooms', '♟ Phòng cờ'], ['chat', '💬 Chat'], ['call', '📹 Mic/Video']].map(([k, l]) => `<button type="button" id="pzlTab-${k}" data-tab="${k}">${l}</button>`).join('')}</nav>
+-<main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần để vào sảnh chờ. Nếu cần thay đổi giờ chơi, chọn “Sửa khung giờ của tôi” bên dưới.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>
++<main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần mỗi ngày. Sau khi vào Sảnh Trà Đá, bạn có thể chọn hoặc thay đổi khung giờ chơi bất cứ lúc nào trong ngày.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>
+ <div class="pz-board-page">
+   <div class="pz-board-page-header">
+     <button type="button" class="pz-board-page-back" data-do="hide" aria-label="Quay lại">‹</button>
+@@ -5668,11 +5967,11 @@
+     <div class="pz-board-game-list pz-board-create-list">
+       <button type="button" class="pz-board-create-cta" data-board-open="public">
+         <span class="pz-board-create-icon" aria-hidden="true">♟</span>
+-        <span class="pz-board-create-copy"><strong>Tạo phòng trò chơi</strong><small>Tạo phòng mới hoặc tham gia phòng công khai: Cờ vua, Cờ tướng, Sâm lốc và Phỏm</small></span>
++        <span class="pz-board-create-copy"><strong>Tạo phòng cờ</strong><small>Tạo phòng mới, nhập mã hoặc tham gia phòng cờ công khai</small></span>
+         <span class="pz-board-create-arrow" aria-hidden="true">›</span>
+       </button>
+     </div>
+-    <h3 class="pz-board-section-label">Chọn trò chơi</h3>
++    <h3 class="pz-board-section-label">Chơi cờ trực tiếp</h3>
+     <div class="pz-board-game-list pz-board-quick-games">
+       <button type="button" class="pz-board-game-card chess" data-board-open="chess">
+         <span class="pz-board-game-art"><img src="/assets/images/vantri-chess-card-art.webp" alt="Bàn cờ vua và quân cờ" loading="lazy"></span>
+@@ -5681,14 +5980,6 @@
+       <button type="button" class="pz-board-game-card xiangqi" data-board-open="xiangqi">
+         <span class="pz-board-game-art"><img src="/assets/images/vantri-xiangqi-card-art.webp" alt="Quân cờ tướng bằng gỗ" loading="lazy"></span>
+         <span class="pz-board-game-info"><span class="pz-board-game-top"><i>帥</i><b>›</b></span><strong>Cờ Tướng</strong><small>Đấu trí chiến thuật,<br>kết nối đam mê</small><em>▶&nbsp; Chơi ngay</em></span>
+-      </button>
+-      <button type="button" class="pz-board-game-card samloc" data-board-open="samloc">
+-        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan"><i>J♠</i><i>Q♦</i><i>K♣</i><i>A♥</i></span></span>
+-        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🂡</i><b>›</b></span><strong>Sâm Lốc</strong><small>Nhanh tay · Thử tài<br>đấu bài cùng bạn bè</small><em>▶&nbsp; Chơi ngay</em></span>
+-      </button>
+-      <button type="button" class="pz-board-game-card phom" data-board-open="phom">
+-        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan phom"><i>10♣</i><i>J♦</i><i>Q♠</i><i>K♥</i></span></span>
+-        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🃏</i><b>›</b></span><strong>Phỏm</strong><small>Kết nối · Vui vẻ<br>so tài chiến thuật</small><em>▶&nbsp; Chơi ngay</em></span>
+       </button>
+     </div>
+     <section class="pz-board-recent"><div class="pz-board-recent-heading"><span>🏆</span><b>Tiếp tục chơi gần đây</b></div><p><span>◷</span>Chưa có ván chơi gần đây</p></section>
+@@ -5797,6 +6088,13 @@
+       // Cho phép mở mục này ngay cả khi người dùng chưa điểm danh / chưa kết nối sảnh.
+       if (d.tab === 'boardrooms') { window.PZOpenGamesHub?.(); return; }
+       if (!me) return;
++      else if (d.lobbyKick) {
++        ev.preventDefault(); ev.stopPropagation();
++        kickLoungeMember(me.room, d.lobbyKick, b).catch(error => {
++          console.warn('[PeakZone lobby kick]', error);
++          toast('Chưa mời được thành viên ra khỏi sảnh.', 'error');
++        });
++      }
+       else if (d.tab) { show(d.tab); syncChatFabVisibility(); }
+       else if (d.chatBubbleEnable !== undefined) { setChatFabDismissed(false); renderChatHeads(); syncChatFabVisibility(); toast('Đã bật bong bóng Trà đá Vân Trì. Biểu tượng sẽ nằm ở góc dưới màn hình.','success'); }
+       else if (d.pzInstallApp !== undefined) { ev.preventDefault(); installPeakZonePwa(); }
+@@ -5815,7 +6113,7 @@
+       else if (d.chatFloatClose !== undefined) { ev.preventDefault(); ev.stopPropagation(); closeFloatingChatWindow(); }
+       else if (d.chatExit !== undefined) {
+         if (el.classList.contains('pzl-chat-floating-shell')) closeFloatingChatWindow();
+-        else show('list');
++        else goBackLounge('list');
+       }
+       else if (d.chatDeleteThread !== undefined) { ev.preventDefault(); ev.stopPropagation(); deleteChatThreadLocal(d.chatDeleteThread); }
+       else if (d.chatBack !== undefined) {
+@@ -5856,7 +6154,8 @@
+       else if (b.dataset.voiceCancel!==undefined) { clearVoiceDraft(); setVoiceButtonState('idle'); }
+       else if (d.chatRecall) { openChatMoreMessage = ''; recallChatMessage(d.chatRecall); }
+       else if (d.boardOpen === 'chess' || d.boardOpen === 'xiangqi') openBoardGame(d.boardOpen).catch(error => { console.warn('[PeakZone game entry]', error); show('boardrooms'); });
+-      else if (d.boardOpen === 'samloc' || d.boardOpen === 'phom' || d.boardOpen === 'public') {
++      else if (d.boardOpen === 'public') {
++        pushLoungeNavigationSnapshot();
+         const publicView = $('pzlPublicBoards');
+         const publicMount = $('pzlPublicBoardsMount');
+         if (!publicView || !publicMount || typeof window.PZBoardRooms?.mount !== 'function') {
+@@ -5866,7 +6165,7 @@
+         }
+         $('pzlBoardHub').hidden = true;
+         publicView.hidden = false;
+-        try { window.PZBoardRooms.mount(publicMount, d.boardOpen === 'public' ? '' : d.boardOpen); }
++        try { window.PZBoardRooms.mount(publicMount); }
+         catch (e) {
+           console.warn('[PeakZone board rooms]', e);
+           publicView.hidden = true;
+@@ -5874,7 +6173,7 @@
+           toast('Không mở được Phòng cờ. Vui lòng thử lại.', 'error');
+         }
+       }
+-      else if (d.boardBack || d.boardMenu) show('boardrooms');
++      else if (d.boardBack || d.boardMenu) goBackLounge('boardrooms');
+       else if (d.memberView) { memberView = d.memberView; renderPanel(); }
+       else if (d.memberEdit) {
+         if (me.socialOnly || me.dailyResetRequired) startAttendanceToday();
+@@ -5882,22 +6181,11 @@
+       }
+       else if (d.ownerView) { ownerView = d.ownerView; renderOwner(); }
+       else if (d.do === 'hide') {
+-        if (el.classList.contains('pzl-board-home-focus') || el.classList.contains('pzl-game-page-focus')) {
+-          // Back from the board catalog/game returns to Sảnh Trà Đá, not to
+-          // the legacy main homepage and not to a half-hidden overlay.
+-          show('list');
+-          el.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus');
+-          document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+-        } else {
+-          el.hidden = true;
+-          el.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus', 'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode');
+-          document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+-          deactivateLoungeSurface();
+-        }
++        goBackLounge('list');
+       }
+       else if (d.do === 'leave') leave();
+       else if (d.do === 'start') setReady(!me.ready);
+-      else if (d.callLobby !== undefined) show('list');
++      else if (d.callLobby !== undefined) goBackLounge('list');
+       else if (d.call === 'end') hangUp();
+       else if (d.call === 'invite-member') openGroupCallInvitePicker();
+       else if (d.call === 'mic') callUp(false);
+@@ -6118,6 +6406,16 @@
+       if (result?.status !== 'ok' || !result.token || !result.session_id || !result.id) {
+         throw new Error(result?.status === 'no_room' ? 'Phòng không còn tồn tại.' : 'Không thể vào sảnh giao lưu: ' + String(result?.status || 'lỗi máy chủ'));
+       }
++      try {
++        build();
++        const loungeRoot = $('pzl');
++        if (loungeRoot && !document.body.classList.contains('pz-lounge-active')) {
++          loungeRoot.hidden = true;
++          captureLoungeOriginIfNeeded();
++        }
++      } catch (buildError) {
++        throw new Error('Không chuẩn bị được màn hình Sảnh Trà Đá: ' + String(buildError?.message || buildError));
++      }
+       ownerHubOpen = false;
+       $('pzlOwnerLobbyHub')?.remove();
+       me = {
+@@ -6165,12 +6463,43 @@
+   fab.style.cssText = 'position:fixed;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9999;background:#65a30d;color:#fff;font-weight:700;font-size:12px;line-height:1.2;padding:8px 12px;border-radius:999px;box-shadow:0 4px 14px #0008;white-space:nowrap;min-height:34px';
+   async function openLobby() {
+     if (session?.role === 'admin') {
+-      if (me?.isOwnerLounge && $('pzl')) { $('pzl').hidden = false; syncChatFabVisibility(); return true; }
++      const existingRoot = $('pzl');
++      if (me?.isOwnerLounge && existingRoot) {
++        if (existingRoot.hidden && !document.body.classList.contains('pz-lounge-active')) {
++          captureLoungeOriginIfNeeded();
++        }
++        activateLoungeSurface();
++        existingRoot.hidden = false;
++        existingRoot.removeAttribute('aria-hidden');
++        syncChatFabVisibility();
++        return true;
++      }
+       const opened = openOwnerLobbyDashboard(); syncChatFabVisibility(); return opened;
+     }
+     if (session?.role !== 'guest') return false;
++    try { build(); }
++    catch (buildError) { fail(buildError); return false; }
++    const root = $('pzl');
++    if (!root) return false;
++    const loungeAlreadyActive = !root.hidden && document.body.classList.contains('pz-lounge-active');
++    if (!loungeAlreadyActive) {
++      // Capture the current screen before join() can call enter() and show the lounge.
++      root.hidden = true;
++      captureLoungeOriginIfNeeded();
++    }
+     if (!me) { blockedSession = ''; await join(); }
+-    if (me && $('pzl')) { activateLoungeSurface(); $('pzl').hidden = false; syncChatFabVisibility(); return true; }
++    if (me && $('pzl')) {
++      activateLoungeSurface();
++      $('pzl').hidden = false;
++      $('pzl').removeAttribute('aria-hidden');
++      syncChatFabVisibility();
++      return true;
++    }
++    // If the attendance prompt was cancelled, no lounge view was opened.
++    if ($('pzl')?.hidden && !me) {
++      loungeNavigation.origin = null;
++      loungeNavigation.stack.length = 0;
++    }
+     toast(problem || 'Chưa vào được sảnh chờ. Hãy kiểm tra lại phiên đăng nhập và mã phòng.', 'error');
+     return false;
+   }
+@@ -6586,6 +6915,10 @@
+     pzAfter('switchTab', syncChatFabVisibility);
+   }
+ 
++  // Used by the video floating-window UI to reopen the existing call pane without
++  // pushing a duplicate navigation-history entry.
++  window.PZOpenCallPane = () => show('call', { noHistory:true });
++
+   setInterval(() => {
+     if (document.hidden) return;
+     const panelOpen = !!($('pzl') && !$('pzl').hidden);
+--- a/assets/js/22-peakzone-lobby.js
++++ b/assets/js/22-peakzone-lobby.js
+@@ -1739,6 +1739,16 @@
+     return chatDateLabelFormatter.format(d);
+   }
+   function chatTimeLabel(v) { return chatTimeFormatter.format(new Date(chatMillis(v))); }
++  // Consecutive messages from the same sender are grouped for 5 minutes.
++  // The timestamp is rendered once above the first message in each group.
++  function sameChatMessageGroup(previous, current) {
++    if (!previous || !current) return false;
++    if (String(previous.from || '') !== String(current.from || '')
++      || String(previous.directTo || '') !== String(current.directTo || '')
++      || chatDateKey(previous.sentAt) !== chatDateKey(current.sentAt)) return false;
++    const elapsed = chatMillis(current.sentAt) - chatMillis(previous.sentAt);
++    return elapsed >= 0 && elapsed <= 5 * 60 * 1000;
++  }
+   function chatInitial(name) { return String(name || 'K').trim().split(/\s+/).slice(-2).map(x=>x[0]||'').join('').toUpperCase() || 'K'; }
+   function chatPeerName(peerId) {
+     const entry = member(peerId);
+@@ -2254,7 +2264,7 @@
+     finally { pollBusy = false; }
+   }
+ 
+-  function chatMessageHtml(m, favorites = favoriteChatMessages()) {
++  function chatMessageHtml(m, favorites = favoriteChatMessages(), showGroupTime = true) {
+     const mine = isMyMemberId(m.from), ownClass = mine ? ' mine' : '';
+     const sticker = /^\[\[PZ_STICKER:([^\]]+)\]\]$/.exec(String(m.text || ''));
+     const stickerEmoji = sticker && CHAT_STICKERS.includes(sticker[1]) ? sticker[1] : '';
+@@ -2282,13 +2292,16 @@
+     const messageMenu = m.kind === 'call_log' ? '' : `<div class="pzl-message-actions"><button type="button" data-chat-reply="${h(m.messageId)}" title="Trả lời" aria-label="Trả lời">↩</button><button type="button" data-chat-react-menu="${h(m.messageId)}" title="Thả cảm xúc" aria-label="Thả cảm xúc">☺</button><button type="button" data-chat-more-menu="${h(menuKey)}" title="Thêm thao tác" aria-label="Thêm thao tác">⋯</button></div><div class="pzl-message-more" data-message-more="${h(menuKey)}"${openChatMoreMessage === menuKey ? '' : ' hidden'}>${canEdit?`<button type="button" data-chat-edit="${h(m.messageId)}">✏️ Sửa tin nhắn</button>`:''}<button type="button" data-chat-copy="${h(m.messageId)}">📋 Sao chép</button><button type="button" data-chat-forward="${h(m.messageId)}">↗ Chuyển tiếp</button><button type="button" data-chat-favorite="${h(m.messageId)}">${favorite?'★ Bỏ quan trọng':'☆ Đánh dấu quan trọng'}</button><button type="button" data-chat-pin="${h(m.messageId)}">${m.pinned?'📌 Bỏ ghim':'📌 Ghim tin nhắn'}</button><button type="button" data-chat-delete="${h(m.messageId)}">🗑 Xóa ở phía tôi</button>${canRecall?`<button type="button" class="danger" data-chat-recall="${h(m.messageId)}">↶ Thu hồi với mọi người</button>`:''}</div><div class="pzl-reaction-menu" data-reaction-menu="${h(m.messageId)}" hidden>${['👍','❤️','😂','😮','😢','👏'].map(e=>`<button type="button" data-chat-reaction="${e}" data-message-id="${h(m.messageId)}" aria-label="Thả ${e}">${e}</button>`).join('')}</div>`;
+     const markers = `${m.edited ? '<small class="pzl-chat-edited">· đã sửa</small>' : ''}${m.pinned ? '<small class="pzl-chat-pinned">📌 Đã ghim</small>' : ''}${favorite ? '<small class="pzl-chat-favorite">⭐ Quan trọng</small>' : ''}`;
+     const sendState = m.pending ? '<span class="pzl-chat-pending">· Đang gửi…</span>' : '';
++    const stateText = `${sendState}${sendState && read ? ' ' : ''}${read}`;
+     const senderAvatar = !mine ? window.PZCommunityProfileForMember?.(m.from)?.avatar_url : '';
+     const mediaMessage = !!(stickerImage || m.imageData || m.videoUrl);
+     const messageKind = m.kind || (m.videoUrl ? 'video' : m.audioUrl || m.audio || m.voice ? 'voice' : m.imageData || stickerImage ? 'image' : 'text');
++    const groupTime = showGroupTime ? `<div class="pzl-chat-time pzl-chat-group-time">${h(chatTimeLabel(m.sentAt))}</div>` : '';
+     const messageContent = mediaMessage
+-      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`
+-      : `<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`;
+-    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${messageContent}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
++      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}</div>`
++      : `<div class="pzl-chat-bubble">${quote}${body}${markers}</div>`;
++    const stateMarkup = (stateText || (mine && m.directTo)) ? `<div class="pzl-chat-state">${stateText}</div>` : '';
++    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${groupTime}${messageContent}${stateMarkup}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
+   }
+   function chatMessageInActiveThread(m) {
+     if (activeChatPeer === 'group') return !m.directTo;
+@@ -2311,7 +2324,9 @@
+     const dayNodes = box.querySelectorAll('.pzl-chat-day');
+     const lastDay = dayNodes.length ? dayNodes[dayNodes.length - 1].dataset.day : '';
+     if (lastDay !== day) box.insertAdjacentHTML('beforeend', `<div class="pzl-chat-day" data-day="${h(day)}"><span>${h(chatDateLabel(m.sentAt))}</span></div>`);
+-    box.insertAdjacentHTML('beforeend', chatMessageHtml(m, favoriteChatMessages()));
++    const visibleThread = currentThreadMessages().filter(item => !needle || `${item.name} ${item.text}`.toLocaleLowerCase('vi').includes(needle));
++    const previousMessage = visibleThread.length > 1 ? visibleThread[visibleThread.length - 2] : null;
++    box.insertAdjacentHTML('beforeend', chatMessageHtml(m, favoriteChatMessages(), !sameChatMessageGroup(previousMessage, m)));
+     if (atBottom) box.scrollTop = box.scrollHeight;
+     renderReplyPreview();
+     renderConversations();
+@@ -2327,7 +2342,11 @@
+     if (!row) { renderChat(); return; }
+     const oldTop = box.scrollTop;
+     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 64;
+-    const holder = document.createElement('div'); holder.innerHTML = chatMessageHtml(m, favoriteChatMessages());
++    const needle = (messageSearch || '').trim().toLocaleLowerCase('vi');
++    const visibleThread = currentThreadMessages().filter(item => !needle || `${item.name} ${item.text}`.toLocaleLowerCase('vi').includes(needle));
++    const index = visibleThread.findIndex(item => (m.messageId && item.messageId === m.messageId) || (m.clientMessageId && item.clientMessageId === m.clientMessageId));
++    const showGroupTime = index <= 0 || !sameChatMessageGroup(visibleThread[index - 1], m);
++    const holder = document.createElement('div'); holder.innerHTML = chatMessageHtml(m, favoriteChatMessages(), showGroupTime);
+     const replacement = holder.firstElementChild;
+     if (replacement) row.replaceWith(replacement);
+     if (atBottom) box.scrollTop = box.scrollHeight; else box.scrollTop = oldTop;
+@@ -2339,7 +2358,7 @@
+       if (m.from !== me.id || !m.directTo || !m.messageId) return;
+       const row = [...box.querySelectorAll('.pzl-chat-row[data-chat-message-id]')]
+         .find(el => el.dataset.chatMessageId === String(m.messageId));
+-      const time = row?.querySelector('.pzl-chat-time');
++      const time = row?.querySelector('.pzl-chat-state');
+       if (!time) return;
+       const readKey = `${m.directTo}|${me.id}`;
+       const isRead = Number(chatReadMarkers.get(readKey)||0) >= Number(m.eventId);
+@@ -2383,11 +2402,14 @@
+     const visibleMessages = currentThreadMessages().filter(m => !needle || `${m.name} ${m.text}`.toLocaleLowerCase('vi').includes(needle));
+     let lastDay = '';
+     const favorites = favoriteChatMessages();
++    let previousMessage = null;
+     const markup = visibleMessages.map(m => {
+       const day = chatDateKey(m.sentAt);
+       let divider = '';
+       if (day !== lastDay) { divider = `<div class="pzl-chat-day" data-day="${h(day)}"><span>${h(chatDateLabel(m.sentAt))}</span></div>`; lastDay = day; }
+-      return divider + chatMessageHtml(m, favorites);
++      const showGroupTime = !sameChatMessageGroup(previousMessage, m);
++      previousMessage = m;
++      return divider + chatMessageHtml(m, favorites, showGroupTime);
+     }).join('') || `<div class="pzl-chat-empty"><span>👋</span><b>${needle?'Không tìm thấy tin nhắn':'Chưa có tin nhắn'}</b><small>${needle?'Thử từ khóa khác.':'Hãy gửi lời chào đầu tiên trong cuộc trò chuyện.'}</small></div>`;
+     if (box.innerHTML !== markup) box.innerHTML = markup;
+     box.dataset.pzRenderedThread = threadKey;
+@@ -6893,6 +6915,10 @@
+     pzAfter('switchTab', syncChatFabVisibility);
+   }
+ 
++  // Used by the video floating-window UI to reopen the existing call pane without
++  // pushing a duplicate navigation-history entry.
++  window.PZOpenCallPane = () => show('call', { noHistory:true });
++
+   setInterval(() => {
+     if (document.hidden) return;
+     const panelOpen = !!($('pzl') && !$('pzl').hidden);
+--- a/assets/js/32-vantri-call-ui.js
++++ b/assets/js/32-vantri-call-ui.js
+@@ -253,6 +253,148 @@
+ `;
+   (document.body || document.documentElement).appendChild(style);
+ 
++  const interactionStyle = document.createElement('style');
++  interactionStyle.id = 'pz-vantri-call-interaction-style';
++  interactionStyle.textContent = String.raw`
++/* Floating video and compact call controls. No full-screen backdrop is used,
++   so the lounge remains interactive outside the floating card. */
++#pzl .pz-call-float-trigger {
++  display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;min-width:38px!important;min-height:38px!important;
++  padding:0!important;border:1px solid #4b89bf!important;border-radius:12px!important;background:#123a63!important;color:#fff!important;
++}
++#pzl .pz-call-float-trigger svg,#pzl .pz-call-float-window button svg {
++  width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
++}
++#pzl .pz-call-direct-head {pointer-events:auto!important;gap:8px!important;max-width:calc(100vw - 24px)!important;}
++#pzl .pz-call-direct-head .pz-call-direct-copy {max-width:min(48vw,230px);}
++#pzl .pz-call-direct-head .pz-call-direct-copy b {overflow:hidden;text-overflow:ellipsis;}
++#pzl .pz-call-direct-head .pz-call-float-trigger {margin-left:3px;}
++#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos #pzlVid-me {
++  top:calc(14px + env(safe-area-inset-top,0px))!important;right:14px!important;left:auto!important;
++  border:2px solid #36a5ff!important;border-radius:16px!important;touch-action:none!important;cursor:grab!important;
++}
++#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlVideos #pzlVid-me:active {cursor:grabbing!important;}
++#pzl.pzl-call-mode.pzl-video-call-mode:not(.pz-call-controls-visible) #pzlCallBar,
++#pzl.pzl-call-mode.pzl-group-video-mode:not(.pz-call-controls-visible) #pzlCallBar {
++  display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .16s ease,visibility .16s ease!important;
++}
++#pzl.pzl-call-mode.pzl-group-video-mode.pz-call-controls-visible #pzlCallBar {display:block!important;}
++#pzl.pzl-call-mode.pzl-video-call-mode.pz-call-controls-visible #pzlCallBar,
++#pzl.pzl-call-mode.pzl-group-video-mode.pz-call-controls-visible #pzlCallBar {
++  opacity:1!important;visibility:visible!important;pointer-events:auto!important;transition:opacity .16s ease!important;
++}
++#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlCallBar {
++  bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;padding:8px 10px!important;
++}
++#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-controls {gap:clamp(8px,3vw,18px)!important;}
++#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control,
++#pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end {
++  flex:0 0 clamp(48px,13vw,58px)!important;width:clamp(48px,13vw,58px)!important;
++  min-width:clamp(48px,13vw,58px)!important;height:clamp(52px,14vw,62px)!important;min-height:clamp(52px,14vw,62px)!important;
++}
++#pzl.pzl-call-mode.pzl-group-video-mode #pzlCallBar {padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;}
++#pzl .pzl-meet-control span svg,#pzl .pzl-meet-end span svg {display:block;width:23px;height:23px;}
++#pzl .pzl-meet-end {background:linear-gradient(145deg,#f04444,#bd1733)!important;border-color:#ff737b!important;color:#fff!important;}
++#pzl .pzl-meet-end span svg {stroke:#fff!important;}
++
++#pzl>.pz-call-float-window {
++  position:fixed!important;z-index:100600!important;top:calc(82px + env(safe-area-inset-top,0px))!important;right:12px!important;left:auto!important;
++  display:flex!important;flex-direction:column!important;width:min(360px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;
++  min-width:0!important;margin:0!important;padding:0!important;overflow:hidden!important;
++  border:2px solid #258ff0!important;border-radius:19px!important;background:#071a31!important;color:#f5faff!important;
++  box-shadow:0 14px 38px #0009!important;pointer-events:auto!important;isolation:isolate;
++}
++#pzl .pz-call-float-head {
++  display:flex;align-items:center;gap:8px;min-height:42px;padding:5px 7px 5px 12px;
++  background:linear-gradient(105deg,#09294a,#104675);border-bottom:1px solid #2879b9;color:#fff;
++  touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
++}
++#pzl .pz-call-float-head:active {cursor:grabbing;}
++#pzl .pz-call-float-head b {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:850;}
++#pzl .pz-call-float-head button {
++  display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;min-width:34px!important;min-height:34px!important;
++  padding:0!important;border:1px solid #5599d1!important;border-radius:10px!important;background:#154a78!important;color:#fff!important;
++}
++#pzl .pz-call-float-head button svg {width:18px;height:18px;}
++#pzl .pz-call-float-body {position:relative;width:100%;min-height:0;overflow:hidden;background:#07182b;}
++#pzl .pz-call-float-window #pzlVideos {
++  position:relative!important;inset:auto!important;display:block!important;width:100%!important;height:auto!important;
++  min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#07182b!important;
++}
++#pzl .pz-call-float-window.direct #pzlVideos {aspect-ratio:16/10!important;}
++#pzl .pz-call-float-window.direct #pzlVideos figure.pzl-meet-tile:not(#pzlVid-me) {
++  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
++  min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
++  aspect-ratio:auto!important;background:#07182b!important;
++}
++#pzl .pz-call-float-window.direct #pzlVideos figure.pzl-meet-tile:not(#pzlVid-me) video {
++  display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;
++}
++#pzl .pz-call-float-window.direct #pzlVideos figure.pzl-meet-tile:not(#pzlVid-me) .pzl-meet-overlay {display:none!important;}
++#pzl .pz-call-float-window.direct #pzlVideos #pzlVid-me {
++  position:absolute!important;z-index:5!important;top:9px!important;right:9px!important;left:auto!important;bottom:auto!important;
++  display:block!important;width:clamp(66px,23vw,91px)!important;height:auto!important;min-height:0!important;max-height:62%!important;
++  aspect-ratio:3/4!important;margin:0!important;border:2px solid #329df2!important;border-radius:12px!important;
++  background:#123a61!important;box-shadow:0 5px 15px #0009!important;overflow:hidden!important;touch-action:none!important;
++}
++#pzl .pz-call-float-window.direct #pzlVideos #pzlVid-me video {width:100%!important;height:100%!important;object-fit:cover!important;border-radius:10px!important;}
++#pzl .pz-call-float-window.group #pzlVideos {
++  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;align-content:start!important;
++  gap:5px!important;padding:6px!important;max-height:min(42vh,330px)!important;overflow-y:auto!important;
++}
++#pzl .pz-call-float-window.group #pzlVideos figure.pzl-meet-tile {
++  position:relative!important;inset:auto!important;display:block!important;grid-column:auto!important;width:100%!important;min-width:0!important;
++  min-height:0!important;height:auto!important;aspect-ratio:4/3!important;margin:0!important;border:1px solid #315e86!important;
++  border-radius:10px!important;overflow:hidden!important;background:#102b49!important;
++}
++#pzl .pz-call-float-window.group #pzlVideos figure.pzl-meet-tile video {width:100%!important;height:100%!important;object-fit:cover!important;}
++#pzl .pz-call-float-window.group #pzlVideos .pzl-meet-screen-tile {grid-column:1/-1!important;aspect-ratio:16/9!important;}
++#pzl .pz-call-float-window #pzlCallBar {
++  position:absolute!important;z-index:20!important;left:0!important;right:0!important;bottom:0!important;display:block!important;
++  margin:0!important;padding:28px 7px 8px!important;border:0!important;background:linear-gradient(transparent,#061629eF 30%)!important;
++  opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .16s ease,visibility .16s ease!important;
++}
++#pzl .pz-call-float-window.pz-call-controls-visible #pzlCallBar {opacity:1!important;visibility:visible!important;pointer-events:auto!important;}
++#pzl .pz-call-float-window .pzl-meet-controls {display:flex!important;align-items:center!important;justify-content:center!important;gap:clamp(7px,2.4vw,13px)!important;flex-wrap:nowrap!important;pointer-events:auto!important;}
++#pzl .pz-call-float-window .pzl-meet-control,
++#pzl .pz-call-float-window .pzl-meet-end {
++  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;
++  flex:0 1 43px!important;width:43px!important;min-width:38px!important;height:46px!important;min-height:46px!important;
++  padding:3px 1px!important;border:1px solid #52799b!important;border-radius:13px!important;background:#102d4c!important;color:#fff!important;
++}
++#pzl .pz-call-float-window .pzl-meet-control span svg,#pzl .pz-call-float-window .pzl-meet-end span svg {width:19px;height:19px;}
++#pzl .pz-call-float-window .pzl-meet-control small,#pzl .pz-call-float-window .pzl-meet-end small {font-size:10px!important;line-height:1!important;font-weight:800!important;white-space:nowrap!important;}
++#pzl .pz-call-float-window .pzl-meet-end {background:#c91f39!important;border-color:#ff737b!important;}
++#pzl.pz-call-floating .pz-call-group-head,#pzl.pz-call-floating .pz-call-direct-head {display:none!important;}
++
++/* Chat bubbles keep all text, line breaks and long URLs inside the message body. */
++#pzl #pzlLog .pzl-chat-body {min-width:0!important;max-width:100%!important;}
++#pzl #pzlLog .pzl-chat-bubble,#pzl #pzlLog .pzl-chat-media-message {
++  box-sizing:border-box!important;max-width:min(100%,min(78vw,620px))!important;min-width:0!important;overflow-wrap:anywhere!important;word-break:break-word!important;
++}
++#pzl #pzlLog .pzl-chat-text {display:block!important;max-width:100%!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word!important;}
++#pzl #pzlLog .pzl-chat-group-time {display:block!important;margin:2px 0 5px!important;font-size:12px!important;line-height:1.2!important;color:#8293a9!important;}
++#pzl #pzlLog .pzl-chat-state {display:flex!important;justify-content:flex-end!important;gap:4px!important;min-height:0!important;margin-top:3px!important;font-size:11px!important;}
++@media(max-width:520px) {
++  #pzl>.pz-call-float-window {top:calc(72px + env(safe-area-inset-top,0px))!important;right:8px!important;width:min(300px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;border-radius:16px!important;}
++  #pzl .pz-call-float-head {min-height:39px;padding:4px 6px 4px 10px;}
++  #pzl .pz-call-float-head button {flex-basis:32px;width:32px;height:32px;min-width:32px!important;min-height:32px!important;}
++  #pzl .pz-call-float-window.group #pzlVideos {max-height:36vh!important;}
++  #pzl .pz-call-float-window .pzl-meet-controls {gap:5px!important;}
++  #pzl .pz-call-float-window .pzl-meet-control,#pzl .pz-call-float-window .pzl-meet-end {
++    flex:0 1 40px!important;width:40px!important;min-width:34px!important;height:43px!important;min-height:43px!important;
++  }
++  #pzl .pz-call-float-window .pzl-meet-control small,#pzl .pz-call-float-window .pzl-meet-end small {font-size:9px!important;}
++  #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode #pzlCallBar {bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;}
++  #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-control,
++  #pzl.pzl-call-mode.pzl-direct-call-mode.pzl-video-call-mode .pzl-meet-end {min-width:44px!important;}
++  #pzl #pzlLog .pzl-chat-bubble,#pzl #pzlLog .pzl-chat-media-message {max-width:min(84vw,620px)!important;}
++}
++@media(prefers-reduced-motion:reduce) {#pzl .pz-call-float-window *,#pzl #pzlCallBar{transition:none!important;}}
++`;
++  (document.body || document.documentElement).appendChild(interactionStyle);
++
++
+   function ensureHeaders() {
+     const root = document.getElementById('pzl');
+     const pane = document.getElementById('pzlPane-call');
+@@ -266,6 +408,7 @@
+         <span class="pz-call-club-logo"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt="Vân Trì Pickleball Club"></span>
+         <span class="pz-call-group-title"><b>Phòng Video Vân Trì</b><small data-pz-group-call-count>Đang kết nối thành viên</small></span>
+         <span class="pz-call-group-count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-1.8a4.2 4.2 0 0 0-4.2-4.2H6.2A4.2 4.2 0 0 0 2 19.2V21M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1.8a4.2 4.2 0 0 0-3.2-4.1M16 3.2a4 4 0 0 1 0 7.6"/></svg><span data-pz-group-call-number>0</span></span>
++        <button type="button" class="pz-call-float-trigger" data-pz-call-float="1" aria-label="Thu nhỏ cuộc gọi" title="Thu nhỏ cuộc gọi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M4 4l7 7M16 20h4v-4m0 4-7-7"/></svg></button>
+         <button type="button" class="pz-call-settings" data-call="more-toggle" aria-label="Cài đặt cuộc gọi" title="Tùy chọn cuộc gọi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.8 1.1.9-1.2 2.1-1.4-.4a7.7 7.7 0 0 1-1.6.9l-.3 1.5h-2.4l-.4-1.5a7.7 7.7 0 0 1-1.7-.9l-1.4.4-1.2-2.1 1.1-.9a7 7 0 0 1 0-1.8l-1.1-.9 1.2-2.1 1.4.4a7.7 7.7 0 0 1 1.7-.9l.4-1.5h2.4l.3 1.5a7.7 7.7 0 0 1 1.6.9l1.4-.4 1.2 2.1-1.1.9a7 7 0 0 1 0 1.8Z"/></svg></button>`;
+       const stage = pane.querySelector('.pzl-meet-stage');
+       pane.insertBefore(groupHead, stage || pane.firstChild);
+@@ -274,7 +417,7 @@
+     if (!pane.querySelector('.pz-call-direct-head')) {
+       const directHead = document.createElement('div');
+       directHead.className = 'pz-call-direct-head';
+-      directHead.innerHTML = `<span class="pz-call-direct-icon" aria-hidden="true">👥</span><span class="pz-call-direct-copy"><b data-pz-direct-call-title>Cuộc gọi riêng</b><small data-pz-direct-call-time>Đang kết nối…</small></span>`;
++      directHead.innerHTML = `<span class="pz-call-direct-icon" aria-hidden="true">👥</span><span class="pz-call-direct-copy"><b data-pz-direct-call-title>Cuộc gọi riêng</b><small data-pz-direct-call-time>Đang kết nối…</small></span><button type="button" class="pz-call-float-trigger" data-pz-call-float="1" aria-label="Thu nhỏ cuộc gọi" title="Thu nhỏ cuộc gọi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M4 4l7 7M16 20h4v-4m0 4-7-7"/></svg></button>`;
+       pane.appendChild(directHead);
+     }
+     syncHeaders();
+@@ -346,6 +489,250 @@
+     }
+   }
+ 
++
++  let floatingCall = null;
++  let callControlsTimer = 0;
++  const observedCallTiles = new WeakSet();
++  let callRootObserver = null;
++  let callGridObserver = null;
++  let callBarObserver = null;
++
++  const callSvg = {
++    mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>',
++    mute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9V6a3 3 0 0 0-5.8-1M5 11a7 7 0 0 0 12 4.9M19 11a7 7 0 0 1-1 3.6M12 18v3m-4 0h8M3 3l18 18"/></svg>',
++    phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.8a15 15 0 0 0 4.7 4.7L15 13l5 2v4c0 1.1-.9 2-2 2C10 21 3 14 3 6c0-1.1.9-2 2-2Z" transform="rotate(135 12 12)"/></svg>',
++    speaker: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6m2.5-8.5a8.5 8.5 0 0 1 0 11"/></svg>',
++    speakerOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>',
++    camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>',
++    cameraOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h8m3 2 5-3v10l-3-1.8M3 3l18 18M3 11v5a2 2 0 0 0 2 2h9"/></svg>',
++    more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>',
++    expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m0-4 6 6m6 10h4v-4m0 4-6-6M14 4h6v6m0-6-6 6M4 14v6h6"/></svg>'
++  };
++
++  function normalizeCallIcons(bar) {
++    if (!bar) return;
++    bar.querySelectorAll('button[data-call]').forEach(button => {
++      const type = button.dataset.call;
++      const span = button.querySelector('span');
++      if (!span) return;
++      let key = '';
++      if (type === 'end') key = 'phone';
++      else if (type === 'mic-toggle') key = button.classList.contains('off') ? 'mute' : 'mic';
++      else if (type === 'speaker-toggle') key = button.classList.contains('off') ? 'speakerOff' : 'speaker';
++      else if (type === 'camera-toggle') key = button.classList.contains('off') ? 'cameraOff' : 'camera';
++      else if (type === 'more-toggle') key = 'more';
++      if (key && span.dataset.pzSvgIcon !== key) {
++        span.dataset.pzSvgIcon = key;
++        span.innerHTML = callSvg[key];
++      }
++    });
++  }
++
++  function activeCallElements() {
++    const pane = document.getElementById('pzlPane-call');
++    return {
++      pane,
++      stage: pane?.querySelector('.pzl-meet-stage'),
++      videos: document.getElementById('pzlVideos'),
++      bar: document.getElementById('pzlCallBar')
++    };
++  }
++
++  function setCallControlsVisible(visible, autoHide = true) {
++    const root = document.getElementById('pzl');
++    if (!root) return;
++    if (callControlsTimer) clearTimeout(callControlsTimer);
++    callControlsTimer = 0;
++    root.classList.toggle('pz-call-controls-visible', !!visible);
++    floatingCall?.classList.toggle('pz-call-controls-visible', !!visible);
++    if (visible && autoHide) {
++      callControlsTimer = setTimeout(() => {
++        root.classList.remove('pz-call-controls-visible');
++        floatingCall?.classList.remove('pz-call-controls-visible');
++        callControlsTimer = 0;
++      }, 3600);
++    }
++  }
++
++  function bindSelfPreviewDrag(root) {
++    const videos = document.getElementById('pzlVideos');
++    const tile = videos?.querySelector('#pzlVid-me');
++    if (!tile || observedCallTiles.has(tile)) return;
++    observedCallTiles.add(tile);
++    let drag = null;
++    tile.addEventListener('pointerdown', event => {
++      if (event.button !== undefined && event.button !== 0) return;
++      const parentRect = videos.getBoundingClientRect();
++      const rect = tile.getBoundingClientRect();
++      drag = { id:event.pointerId, dx:event.clientX-rect.left, dy:event.clientY-rect.top, parentRect, width:rect.width, height:rect.height };
++      tile.style.setProperty('left', `${Math.max(0,rect.left-parentRect.left)}px`, 'important');
++      tile.style.setProperty('top', `${Math.max(0,rect.top-parentRect.top)}px`, 'important');
++      tile.style.setProperty('right', 'auto', 'important'); tile.style.setProperty('bottom', 'auto', 'important'); tile.style.setProperty('position', 'absolute', 'important');
++      try { tile.setPointerCapture(event.pointerId); } catch (_) {}
++    }, {passive:true});
++    tile.addEventListener('pointermove', event => {
++      if (!drag || drag.id !== event.pointerId) return;
++      const width = videos.clientWidth, height = videos.clientHeight;
++      const left = Math.max(0,Math.min(width-drag.width,event.clientX-drag.parentRect.left-drag.dx));
++      const top = Math.max(0,Math.min(height-drag.height,event.clientY-drag.parentRect.top-drag.dy));
++      tile.style.setProperty('left', `${left}px`, 'important'); tile.style.setProperty('top', `${top}px`, 'important');
++    }, {passive:true});
++    const end = event => { if (drag?.id === event.pointerId) drag = null; };
++    tile.addEventListener('pointerup', end, {passive:true});
++    tile.addEventListener('pointercancel', end, {passive:true});
++  }
++
++  function resetSelfPreviewPosition() {
++    const tile = document.getElementById('pzlVid-me');
++    if (!tile) return;
++    ['left','top','right','bottom','position'].forEach(property => tile.style.removeProperty(property));
++  }
++
++  function restoreCallElements() {
++    const {stage,pane,videos,bar} = activeCallElements();
++    resetSelfPreviewPosition();
++    if (stage && videos) stage.appendChild(videos);
++    if (pane && bar) pane.appendChild(bar);
++  }
++
++  function closeFloatingCall(restore = true) {
++    if (callControlsTimer) clearTimeout(callControlsTimer);
++    callControlsTimer = 0;
++    if (restore) restoreCallElements();
++    floatingCall?.remove();
++    floatingCall = null;
++    const root = document.getElementById('pzl');
++    root?.classList.remove('pz-call-floating','pz-call-controls-visible');
++  }
++
++  function maximizeFloatingCall() {
++    if (!floatingCall) return;
++    closeFloatingCall(true);
++    const opener = window.PZOpenCallPane;
++    if (typeof opener === 'function') opener();
++    else {
++      const root = document.getElementById('pzl');
++      const pane = document.getElementById('pzlPane-call');
++      if (root && pane) {
++        root.classList.add('pzl-call-mode');
++        pane.hidden = false;
++        const main = root.querySelector(':scope > main');
++        main?.querySelectorAll(':scope > section').forEach(section => { if (section !== pane) section.hidden = true; });
++      }
++    }
++  }
++
++  function makeFloatingCallWindow() {
++    if (floatingCall) return;
++    const root = document.getElementById('pzl');
++    const {pane,videos,bar} = activeCallElements();
++    if (!root || !pane || !videos || !bar) return;
++    const hasVideoCall = root.classList.contains('pzl-video-call-mode') || root.classList.contains('pzl-group-video-mode');
++    if (!hasVideoCall) return;
++    const direct = root.classList.contains('pzl-direct-call-mode');
++    resetSelfPreviewPosition();
++    const title = document.getElementById('pzlCallTitle')?.textContent?.trim() || (direct ? 'Cuộc gọi riêng' : 'Cuộc gọi nhóm');
++    const floating = document.createElement('section');
++    floating.className = `pz-call-float-window ${direct ? 'direct' : 'group'}`;
++    floating.setAttribute('aria-label','Cửa sổ cuộc gọi video nổi');
++    floating.innerHTML = `<div class="pz-call-float-head"><b></b><button type="button" data-pz-call-maximize="1" aria-label="Mở rộng cuộc gọi" title="Mở rộng cuộc gọi">${callSvg.expand}</button></div><div class="pz-call-float-body"></div>`;
++    floating.querySelector('.pz-call-float-head b').textContent = title;
++    const body = floating.querySelector('.pz-call-float-body');
++    root.appendChild(floating);
++    body.appendChild(videos);
++    body.appendChild(bar);
++    floatingCall = floating;
++    root.classList.add('pz-call-floating');
++    setCallControlsVisible(false,false);
++    // Restore the screen the member was viewing before the call, without ending media.
++    const minimize = pane.querySelector('.pzl-meet-minimize[data-call-lobby]') || pane.querySelector('[data-call-lobby]');
++    if (minimize) minimize.click();
++    bindSelfPreviewDrag(root);
++    bindCallWindowDrag(floating);
++  }
++
++  function bindCallWindowDrag(floating) {
++    const head = floating.querySelector('.pz-call-float-head');
++    if (!head || head.dataset.dragBound) return;
++    head.dataset.dragBound = '1';
++    let drag = null;
++    head.addEventListener('pointerdown', event => {
++      if (event.target.closest('button') || (event.button !== undefined && event.button !== 0)) return;
++      const rect = floating.getBoundingClientRect();
++      drag = {id:event.pointerId,dx:event.clientX-rect.left,dy:event.clientY-rect.top};
++      floating.style.left = `${rect.left}px`; floating.style.top = `${rect.top}px`; floating.style.right = 'auto';
++      try { head.setPointerCapture(event.pointerId); } catch (_) {}
++    });
++    head.addEventListener('pointermove', event => {
++      if (!drag || drag.id !== event.pointerId) return;
++      const width = floating.offsetWidth, height = floating.offsetHeight;
++      const left = Math.max(4,Math.min(window.innerWidth-width-4,event.clientX-drag.dx));
++      const top = Math.max(4,Math.min(window.innerHeight-height-4,event.clientY-drag.dy));
++      floating.style.left = `${left}px`; floating.style.top = `${top}px`;
++    });
++    const end = event => { if (drag?.id === event.pointerId) drag = null; };
++    head.addEventListener('pointerup',end); head.addEventListener('pointercancel',end);
++  }
++
++  function bindCallInteractions(root) {
++    if (root.__pzCallInteractionsBound) return;
++    root.__pzCallInteractionsBound = true;
++    root.addEventListener('click', event => {
++      const floatButton = event.target.closest('[data-pz-call-float]');
++      if (floatButton) {
++        event.preventDefault(); event.stopPropagation();
++        makeFloatingCallWindow();
++        return;
++      }
++      const maximizeButton = event.target.closest('[data-pz-call-maximize]');
++      if (maximizeButton) {
++        event.preventDefault(); event.stopPropagation();
++        maximizeFloatingCall();
++        return;
++      }
++      const callButton = event.target.closest('#pzlCallBar button[data-call]');
++      if (callButton) { setCallControlsVisible(true,true); return; }
++      const floatWindow = event.target.closest('.pz-call-float-window');
++      if (floatWindow && !event.target.closest('.pz-call-float-head')) {
++        const wasVisible = floatWindow.classList.contains('pz-call-controls-visible');
++        setCallControlsVisible(!wasVisible,true);
++        return;
++      }
++      const inStage = event.target.closest('#pzlPane-call .pzl-meet-stage');
++      if (inStage && root.classList.contains('pzl-call-mode') && (root.classList.contains('pzl-video-call-mode') || root.classList.contains('pzl-group-video-mode'))) {
++        const wasVisible = root.classList.contains('pz-call-controls-visible');
++        setCallControlsVisible(!wasVisible,true);
++      }
++    }, true);
++
++    // Keep the controls hidden at entry, then show them only after a deliberate tap.
++    root.addEventListener('pointerdown', event => {
++      if (event.target.closest('#pzlCallBar button[data-call]')) setCallControlsVisible(true,true);
++    }, true);
++    const bar = document.getElementById('pzlCallBar');
++    if (bar && !callBarObserver) {
++      callBarObserver = new MutationObserver(() => {
++        normalizeCallIcons(bar);
++        if (!bar.querySelector('button[data-call="end"]') && floatingCall) closeFloatingCall(true);
++      });
++      callBarObserver.observe(bar,{childList:true,subtree:true,attributes:true,attributeFilter:['class','aria-label']});
++      normalizeCallIcons(bar);
++    }
++    const videos = document.getElementById('pzlVideos');
++    if (videos && !callGridObserver) {
++      callGridObserver = new MutationObserver(() => bindSelfPreviewDrag(root));
++      callGridObserver.observe(videos,{childList:true,subtree:true});
++      bindSelfPreviewDrag(root);
++    }
++    if (!callRootObserver) {
++      callRootObserver = new MutationObserver(() => {
++        const videoActive = root.classList.contains('pzl-video-call-mode') || root.classList.contains('pzl-group-video-mode');
++        if (!videoActive && floatingCall) closeFloatingCall(true);
++      });
++      callRootObserver.observe(root,{attributes:true,attributeFilter:['class']});
++    }
++  }
++
+   function init() {
+     const root = document.getElementById('pzl');
+     const pane = document.getElementById('pzlPane-call');
+@@ -354,6 +741,7 @@
+     boundRoot = root;
+     ensureHeaders();
+     bindHeaderSources(root, pane);
++    bindCallInteractions(root);
+     syncHeaders();
+     return true;
+   }
+--- a/assets/js/assets/js/22-peakzone-lobby.js
++++ b/assets/js/assets/js/22-peakzone-lobby.js
+@@ -94,7 +94,15 @@
+ 
+   function renderMemberRows(list, room, view) {
+     const memberName = e => window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(e, 'both') : h(e.name);
+-    const row = e => `<div class="row"><span>${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span>${room ? statusText(e, room) : ''}</div>`;
++    const kickButton = e => {
++      const digits = dg(e.phone);
++      const isSelf = String(e.id || '') === String(me?.id || '');
++      const canKick = !!me?.isOwnerLounge && !isSelf && !e.is_owner && digits.length >= 9 && digits.length <= 15;
++      if (!canKick) return '';
++      const inMatch = String(e.queue_status || '') === 'in_match';
++      return `<button type="button" data-lobby-kick="${h(e.id)}" ${inMatch ? 'disabled aria-disabled="true" title="Không thể mời ra khi đang thi đấu"' : ''} style="flex:0 0 auto;min-height:32px;padding:6px 10px;border-radius:9px;border:1px solid ${inMatch ? '#64748b' : '#fb7185'};background:${inMatch ? '#334155' : 'rgba(190,18,60,.22)'};color:${inMatch ? '#cbd5e1' : '#fecdd3'};font-size:11px;font-weight:900">${inMatch ? 'ĐANG ĐẤU' : 'MỜI RA'}</button>`;
++    };
++    const row = e => `<div class="row" style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:0">${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span><span style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap">${room ? statusText(e, room) : ''}${kickButton(e)}</span></div>`;
+     if (view === 'all') return list.map(row).join('') || '<p>Chưa có người điểm danh.</p>';
+     const groups = new Map();
+     list.forEach(e => (Array.isArray(e.time_slots) ? e.time_slots : []).forEach(slot => {
+@@ -574,6 +582,68 @@
+     } catch (e) { toast('Thao tác thất bại: ' + (e?.message || 'lỗi mạng'), 'error'); }
+     renderOwner();
+   }
++  async function kickLoungeMember(code, memberId, button) {
++    if (!me?.isOwnerLounge || session?.role !== 'admin') {
++      toast('Chỉ chủ sân mới được mời thành viên ra khỏi Sảnh Trà Đá.', 'error');
++      return false;
++    }
++    const roomCode = String(code || me.room || '').toUpperCase();
++    const target = (cache[roomCode] || []).find(row => String(row.id) === String(memberId));
++    if (!target) {
++      toast('Thành viên không còn trong sảnh. Hãy làm mới danh sách.', 'warning');
++      await refresh().catch(fail);
++      return false;
++    }
++    if (target.is_owner || String(target.id) === String(me.id)) {
++      toast('Không thể mời tài khoản chủ sân ra khỏi sảnh.', 'error');
++      return false;
++    }
++    if (String(target.queue_status || '') === 'in_match') {
++      toast('Thành viên đang thi đấu. Không thể mời ra giữa trận.', 'warning');
++      return false;
++    }
++    if (dg(target.phone).length < 9) {
++      toast('Không xác định được thành viên để mời ra. Hãy tải lại danh sách sảnh.', 'error');
++      return false;
++    }
++    const label = String(target.name || 'thành viên').slice(0, 60);
++    if (!window.confirm(`Mời ${label} ra khỏi Sảnh Trà Đá Vân Trì?
++
++Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số điện thoại hiện tại. Chủ sân có thể cho phép lại bằng thao tác thêm thành viên từ màn hình quản lý.`)) return false;
++
++    const owner = window.PZOwner;
++    if (!owner) { toast('Không tải được xác thực chủ sân.', 'error'); return false; }
++    const token = await owner.login();
++    if (token === 'absent') { toast('Máy chủ chưa có RPC kick thành viên. Hãy chạy SQL83 trước.', 'error'); return false; }
++    if (!token) return false;
++
++    if (button) { button.disabled = true; button.textContent = 'ĐANG MỜI…'; }
++    try {
++      const result = await rpcWithTimeout('pz_lobby_owner_kick', {
++        p_owner: token,
++        p_room: roomCode,
++        p_member: String(memberId)
++      }, 12000);
++      if (result?.status === 'ok') {
++        await refresh();
++        toast(`Đã mời ${label} ra khỏi Sảnh Trà Đá.`, 'success');
++        return true;
++      }
++      if (result?.status === 'in_match') toast('Thành viên đang thi đấu; hãy kết thúc trận trước khi mời ra.', 'warning');
++      else if (result?.status === 'gone') toast('Thành viên đã rời sảnh hoặc không còn hoạt động.', 'info');
++      else if (result?.status === 'owner_member') toast('Không thể mời tài khoản chủ sân ra khỏi sảnh.', 'error');
++      else if (result?.status === 'unauthorized') toast('Phiên chủ sân không hợp lệ. Hãy đăng nhập lại.', 'error');
++      else if (result?.status === 'no_room') toast('Không tìm thấy phòng trong dữ liệu máy chủ.', 'error');
++      else toast('Chưa mời được thành viên ra khỏi sảnh. Mã trạng thái: ' + String(result?.status || 'unknown'), 'error');
++      return false;
++    } catch (error) {
++      toast('Lỗi khi mời thành viên: ' + String(error?.message || 'lỗi mạng'), 'error');
++      return false;
++    } finally {
++      if (button?.isConnected) { button.disabled = false; renderPanel(); }
++    }
++  }
++
+   async function toggleLog(code) {
+     if (!showLog && !(await window.PZOwner.login())) return;
+     showLog = !showLog;
+@@ -730,8 +800,9 @@
+       }
+       const modeChoice = pzSocialMode() ? { mode: 'social' } : await chooseAttendanceMode(room);
+       if (!modeChoice) return;
+-      const selected = modeChoice.mode === 'playing' ? await chooseTimeSlots(room, old?.timeSlots) : [];
+-      if (modeChoice.mode === 'playing' && !selected) return;
++      // Điểm danh chỉ ghi nhận một lần/ngày. Khung giờ không bắt buộc ở bước này;
++      // người chơi vào Sảnh Trà Đá rồi chọn/sửa khung giờ bằng nút duy nhất trên thẻ điểm danh.
++      const selected = [];
+       const res = await rpc('pz_lobby_join_daily', {
+         p_court: s.courtCode, p_room: s.roomCode, p_phone: dg(s.phone),
+         p_name: s.name || '', p_session_id: s.sessionId,
+@@ -943,8 +1014,9 @@
+     }
+     const room = (state.rooms || []).find(r => String(r.code || '').toUpperCase() === me.room);
+     if (!room) { toast('Không tìm thấy phòng để điểm danh hôm nay.', 'error'); return; }
+-    const selected = await chooseTimeSlots(room, []);
+-    if (!selected) return;
++    // Không hỏi khung giờ trong hộp thoại điểm danh. Chỉ ghi nhận lượt hôm nay;
++    // khung giờ sẽ được chọn sau trong Sảnh Trà Đá.
++    const selected = [];
+     const button = $('pzlCheckinEdit');
+     if (button) { button.disabled = true; button.textContent = 'Đang điểm danh…'; }
+     try {
+@@ -983,6 +1055,8 @@
+     if (pzSocialOnlySession()) { toast('Chủ sân đi ngủ rồi. Điểm danh và sửa khung giờ sẽ mở lại khi chủ sân bắt đầu ngày mới.', 'info'); return; }
+     if (!me) return;
+     const room = (state.rooms || []).find(r => String(r.code || '').toUpperCase() === me.room);
++    if (!room) { toast('Không tìm thấy phòng để chỉnh khung giờ.', 'error'); return; }
++    try { await refresh(); } catch (syncError) { console.warn('[PeakZone time slots] refresh before edit', syncError); }
+     const selected = await chooseTimeSlots(room, me.timeSlots);
+     if (!selected) return;
+     try {
+@@ -1665,6 +1739,16 @@
+     return chatDateLabelFormatter.format(d);
+   }
+   function chatTimeLabel(v) { return chatTimeFormatter.format(new Date(chatMillis(v))); }
++  // Consecutive messages from the same sender are grouped for 5 minutes.
++  // The timestamp is rendered once above the first message in each group.
++  function sameChatMessageGroup(previous, current) {
++    if (!previous || !current) return false;
++    if (String(previous.from || '') !== String(current.from || '')
++      || String(previous.directTo || '') !== String(current.directTo || '')
++      || chatDateKey(previous.sentAt) !== chatDateKey(current.sentAt)) return false;
++    const elapsed = chatMillis(current.sentAt) - chatMillis(previous.sentAt);
++    return elapsed >= 0 && elapsed <= 5 * 60 * 1000;
++  }
+   function chatInitial(name) { return String(name || 'K').trim().split(/\s+/).slice(-2).map(x=>x[0]||'').join('').toUpperCase() || 'K'; }
+   function chatPeerName(peerId) {
+     const entry = member(peerId);
+@@ -2180,7 +2264,7 @@
+     finally { pollBusy = false; }
+   }
+ 
+-  function chatMessageHtml(m, favorites = favoriteChatMessages()) {
++  function chatMessageHtml(m, favorites = favoriteChatMessages(), showGroupTime = true) {
+     const mine = isMyMemberId(m.from), ownClass = mine ? ' mine' : '';
+     const sticker = /^\[\[PZ_STICKER:([^\]]+)\]\]$/.exec(String(m.text || ''));
+     const stickerEmoji = sticker && CHAT_STICKERS.includes(sticker[1]) ? sticker[1] : '';
+@@ -2208,13 +2292,16 @@
+     const messageMenu = m.kind === 'call_log' ? '' : `<div class="pzl-message-actions"><button type="button" data-chat-reply="${h(m.messageId)}" title="Trả lời" aria-label="Trả lời">↩</button><button type="button" data-chat-react-menu="${h(m.messageId)}" title="Thả cảm xúc" aria-label="Thả cảm xúc">☺</button><button type="button" data-chat-more-menu="${h(menuKey)}" title="Thêm thao tác" aria-label="Thêm thao tác">⋯</button></div><div class="pzl-message-more" data-message-more="${h(menuKey)}"${openChatMoreMessage === menuKey ? '' : ' hidden'}>${canEdit?`<button type="button" data-chat-edit="${h(m.messageId)}">✏️ Sửa tin nhắn</button>`:''}<button type="button" data-chat-copy="${h(m.messageId)}">📋 Sao chép</button><button type="button" data-chat-forward="${h(m.messageId)}">↗ Chuyển tiếp</button><button type="button" data-chat-favorite="${h(m.messageId)}">${favorite?'★ Bỏ quan trọng':'☆ Đánh dấu quan trọng'}</button><button type="button" data-chat-pin="${h(m.messageId)}">${m.pinned?'📌 Bỏ ghim':'📌 Ghim tin nhắn'}</button><button type="button" data-chat-delete="${h(m.messageId)}">🗑 Xóa ở phía tôi</button>${canRecall?`<button type="button" class="danger" data-chat-recall="${h(m.messageId)}">↶ Thu hồi với mọi người</button>`:''}</div><div class="pzl-reaction-menu" data-reaction-menu="${h(m.messageId)}" hidden>${['👍','❤️','😂','😮','😢','👏'].map(e=>`<button type="button" data-chat-reaction="${e}" data-message-id="${h(m.messageId)}" aria-label="Thả ${e}">${e}</button>`).join('')}</div>`;
+     const markers = `${m.edited ? '<small class="pzl-chat-edited">· đã sửa</small>' : ''}${m.pinned ? '<small class="pzl-chat-pinned">📌 Đã ghim</small>' : ''}${favorite ? '<small class="pzl-chat-favorite">⭐ Quan trọng</small>' : ''}`;
+     const sendState = m.pending ? '<span class="pzl-chat-pending">· Đang gửi…</span>' : '';
++    const stateText = `${sendState}${sendState && read ? ' ' : ''}${read}`;
+     const senderAvatar = !mine ? window.PZCommunityProfileForMember?.(m.from)?.avatar_url : '';
+     const mediaMessage = !!(stickerImage || m.imageData || m.videoUrl);
+     const messageKind = m.kind || (m.videoUrl ? 'video' : m.audioUrl || m.audio || m.voice ? 'voice' : m.imageData || stickerImage ? 'image' : 'text');
++    const groupTime = showGroupTime ? `<div class="pzl-chat-time pzl-chat-group-time">${h(chatTimeLabel(m.sentAt))}</div>` : '';
+     const messageContent = mediaMessage
+-      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`
+-      : `<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`;
+-    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${messageContent}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
++      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}</div>`
++      : `<div class="pzl-chat-bubble">${quote}${body}${markers}</div>`;
++    const stateMarkup = (stateText || (mine && m.directTo)) ? `<div class="pzl-chat-state">${stateText}</div>` : '';
++    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${groupTime}${messageContent}${stateMarkup}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
+   }
+   function chatMessageInActiveThread(m) {
+     if (activeChatPeer === 'group') return !m.directTo;
+@@ -2237,7 +2324,9 @@
+     const dayNodes = box.querySelectorAll('.pzl-chat-day');
+     const lastDay = dayNodes.length ? dayNodes[dayNodes.length - 1].dataset.day : '';
+     if (lastDay !== day) box.insertAdjacentHTML('beforeend', `<div class="pzl-chat-day" data-day="${h(day)}"><span>${h(chatDateLabel(m.sentAt))}</span></div>`);
+-    box.insertAdjacentHTML('beforeend', chatMessageHtml(m, favoriteChatMessages()));
++    const visibleThread = currentThreadMessages().filter(item => !needle || `${item.name} ${item.text}`.toLocaleLowerCase('vi').includes(needle));
++    const previousMessage = visibleThread.length > 1 ? visibleThread[visibleThread.length - 2] : null;
++    box.insertAdjacentHTML('beforeend', chatMessageHtml(m, favoriteChatMessages(), !sameChatMessageGroup(previousMessage, m)));
+     if (atBottom) box.scrollTop = box.scrollHeight;
+     renderReplyPreview();
+     renderConversations();
+@@ -2253,7 +2342,11 @@
+     if (!row) { renderChat(); return; }
+     const oldTop = box.scrollTop;
+     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 64;
+-    const holder = document.createElement('div'); holder.innerHTML = chatMessageHtml(m, favoriteChatMessages());
++    const needle = (messageSearch || '').trim().toLocaleLowerCase('vi');
++    const visibleThread = currentThreadMessages().filter(item => !needle || `${item.name} ${item.text}`.toLocaleLowerCase('vi').includes(needle));
++    const index = visibleThread.findIndex(item => (m.messageId && item.messageId === m.messageId) || (m.clientMessageId && item.clientMessageId === m.clientMessageId));
++    const showGroupTime = index <= 0 || !sameChatMessageGroup(visibleThread[index - 1], m);
++    const holder = document.createElement('div'); holder.innerHTML = chatMessageHtml(m, favoriteChatMessages(), showGroupTime);
+     const replacement = holder.firstElementChild;
+     if (replacement) row.replaceWith(replacement);
+     if (atBottom) box.scrollTop = box.scrollHeight; else box.scrollTop = oldTop;
+@@ -2265,7 +2358,7 @@
+       if (m.from !== me.id || !m.directTo || !m.messageId) return;
+       const row = [...box.querySelectorAll('.pzl-chat-row[data-chat-message-id]')]
+         .find(el => el.dataset.chatMessageId === String(m.messageId));
+-      const time = row?.querySelector('.pzl-chat-time');
++      const time = row?.querySelector('.pzl-chat-state');
+       if (!time) return;
+       const readKey = `${m.directTo}|${me.id}`;
+       const isRead = Number(chatReadMarkers.get(readKey)||0) >= Number(m.eventId);
+@@ -2309,11 +2402,14 @@
+     const visibleMessages = currentThreadMessages().filter(m => !needle || `${m.name} ${m.text}`.toLocaleLowerCase('vi').includes(needle));
+     let lastDay = '';
+     const favorites = favoriteChatMessages();
++    let previousMessage = null;
+     const markup = visibleMessages.map(m => {
+       const day = chatDateKey(m.sentAt);
+       let divider = '';
+       if (day !== lastDay) { divider = `<div class="pzl-chat-day" data-day="${h(day)}"><span>${h(chatDateLabel(m.sentAt))}</span></div>`; lastDay = day; }
+-      return divider + chatMessageHtml(m, favorites);
++      const showGroupTime = !sameChatMessageGroup(previousMessage, m);
++      previousMessage = m;
++      return divider + chatMessageHtml(m, favorites, showGroupTime);
+     }).join('') || `<div class="pzl-chat-empty"><span>👋</span><b>${needle?'Không tìm thấy tin nhắn':'Chưa có tin nhắn'}</b><small>${needle?'Thử từ khóa khác.':'Hãy gửi lời chào đầu tiên trong cuộc trò chuyện.'}</small></div>`;
+     if (box.innerHTML !== markup) box.innerHTML = markup;
+     box.dataset.pzRenderedThread = threadKey;
+@@ -4463,7 +4559,210 @@
+       if (session?.role === 'guest') document.body.classList.add('pz-peakzone-main-home');
+     } catch (_) {}
+   }
+-  function show(t) {
++
++  // In-app navigation history for Sảnh Trà Đá. A back action must restore the
++  // exact previous view (including the screen underneath the lounge), never
++  // hard-route to the PeakZone main homepage unless the user chooses Home.
++  const loungeNavigation = { stack: [], origin: null, restoring: false };
++  const LOUNGE_BODY_CLASSES = [
++    'pz-lounge-active', 'pz-peakzone-main-home', 'pz-board-ui',
++    'pz-games-overlay-open', 'vt-chat-screen-active', 'vt-profile-open',
++    'vt-profile-own', 'vt-profile-public'
++  ];
++  const LOUNGE_ROOT_CLASSES = [
++    'pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus',
++    'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode',
++    'pzl-call-mode', 'vt-profile-mode'
++  ];
++
++  function captureLoungeNavigationSnapshot(kind) {
++    const root = $('pzl');
++    const community = $('pzCommunityRoot');
++    const main = $('mainApp');
++    const paneScroll = {};
++    ['list', 'game', 'chat', 'call', 'boardrooms'].forEach(name => {
++      const pane = $('pzlPane-' + name);
++      if (pane) paneScroll[name] = pane.scrollTop || 0;
++    });
++    const navState = [];
++    document.querySelectorAll('#vtNav [data-nav], #pzHomeBottomNav [data-home-tab], #pzl nav [data-tab]').forEach(button => {
++      navState.push({
++        selector: button.matches('#vtNav [data-nav]') ? `#vtNav [data-nav="${button.dataset.nav}"]` :
++          button.matches('#pzHomeBottomNav [data-home-tab]') ? `#pzHomeBottomNav [data-home-tab="${button.dataset.homeTab}"]` :
++          `#pzl nav [data-tab="${button.dataset.tab}"]`,
++        active: button.classList.contains('sel') || button.classList.contains('is-active') || button.classList.contains('on'),
++        ariaCurrent: button.getAttribute('aria-current')
++      });
++    });
++    return {
++      kind: kind || (root && !root.hidden ? 'lounge' : 'outside'),
++      tab,
++      rootHidden: root ? !!root.hidden : true,
++      rootAriaHidden: root?.getAttribute('aria-hidden'),
++      rootDisplay: root?.style.display || '',
++      rootClasses: Object.fromEntries(LOUNGE_ROOT_CLASSES.map(name => [name, !!root?.classList.contains(name)])),
++      bodyClasses: Object.fromEntries(LOUNGE_BODY_CLASSES.map(name => [name, document.body.classList.contains(name)])),
++      htmlPzcModalOpen: document.documentElement.classList.contains('pzc-modal-open'),
++      bodyPzcModalOpen: document.body.classList.contains('pzc-modal-open'),
++      bodyOverflow: document.body.style.overflow || '',
++      mainHidden: main ? !!main.hidden : null,
++      mainClassHidden: main?.classList.contains('hidden') || false,
++      mainDisplay: main?.style.display || '',
++      communityOpen: !!community?.classList.contains('open'),
++      communityScrollTop: community?.querySelector('.pzc-body')?.scrollTop || 0,
++      ownerHubOpen: !!(ownerHubOpen && session?.role === 'admin'),
++      rootScrollTop: root?.querySelector('main')?.scrollTop || 0,
++      paneScroll,
++      boardHubHidden: $('pzlBoardHub') ? !!$('pzlBoardHub').hidden : true,
++      publicBoardsHidden: $('pzlPublicBoards') ? !!$('pzlPublicBoards').hidden : true,
++      memberView,
++      ownerView,
++      activeChatPeer,
++      threadOpen: !!$('pzlMessenger')?.classList.contains('thread-open'),
++      navState,
++      scrollX: window.scrollX || 0,
++      scrollY: window.scrollY || 0,
++      focusId: document.activeElement?.id || ''
++    };
++  }
++
++  function captureLoungeOriginIfNeeded() {
++    const root = $('pzl');
++    if (!root || !root.hidden || loungeNavigation.origin) return;
++    loungeNavigation.origin = captureLoungeNavigationSnapshot('outside');
++    loungeNavigation.stack.length = 0;
++  }
++
++  function pushLoungeNavigationSnapshot() {
++    if (loungeNavigation.restoring) return;
++    const root = $('pzl');
++    if (!root || root.hidden) return;
++    const snapshot = captureLoungeNavigationSnapshot('lounge');
++    const previous = loungeNavigation.stack[loungeNavigation.stack.length - 1];
++    const same = previous && previous.tab === snapshot.tab &&
++      previous.boardHubHidden === snapshot.boardHubHidden &&
++      previous.publicBoardsHidden === snapshot.publicBoardsHidden &&
++      previous.threadOpen === snapshot.threadOpen;
++    if (!same) loungeNavigation.stack.push(snapshot);
++    if (loungeNavigation.stack.length > 24) loungeNavigation.stack.shift();
++  }
++
++  function restoreLoungeNavigationSnapshot(snapshot) {
++    if (!snapshot) return false;
++    const root = $('pzl');
++    loungeNavigation.restoring = true;
++    try {
++      if (snapshot.kind === 'lounge') {
++        if (!root) return false;
++        root.hidden = false;
++        root.removeAttribute('aria-hidden');
++        root.style.removeProperty('display');
++        memberView = snapshot.memberView || memberView;
++        ownerView = snapshot.ownerView || ownerView;
++        if (tab !== snapshot.tab) show(snapshot.tab, { noHistory: true });
++        else {
++          // Re-render the current pane without pushing a new history entry.
++          show(snapshot.tab, { noHistory: true });
++        }
++        LOUNGE_ROOT_CLASSES.forEach(name => root.classList.toggle(name, !!snapshot.rootClasses?.[name]));
++        LOUNGE_BODY_CLASSES.forEach(name => document.body.classList.toggle(name, !!snapshot.bodyClasses?.[name]));
++        const boardHub = $('pzlBoardHub'), publicBoards = $('pzlPublicBoards');
++        if (boardHub) boardHub.hidden = !!snapshot.boardHubHidden;
++        if (publicBoards) publicBoards.hidden = !!snapshot.publicBoardsHidden;
++        const mainPane = root.querySelector('main');
++        if (mainPane) mainPane.scrollTop = snapshot.rootScrollTop || 0;
++        Object.entries(snapshot.paneScroll || {}).forEach(([name, top]) => {
++          const pane = $('pzlPane-' + name);
++          if (pane) pane.scrollTop = Number(top) || 0;
++        });
++        if (snapshot.threadOpen) {
++          activeChatPeer = snapshot.activeChatPeer || 'group';
++          $('pzlMessenger')?.classList.add('thread-open');
++          renderChat();
++        }
++      } else {
++        // Restore the screen that was visible before Sảnh Trà Đá was opened.
++        if (root) {
++          root.hidden = !!snapshot.rootHidden;
++          if (snapshot.rootAriaHidden == null) root.removeAttribute('aria-hidden');
++          else root.setAttribute('aria-hidden', snapshot.rootAriaHidden);
++          if (snapshot.rootDisplay) root.style.display = snapshot.rootDisplay;
++          else root.style.removeProperty('display');
++          LOUNGE_ROOT_CLASSES.forEach(name => root.classList.toggle(name, !!snapshot.rootClasses?.[name]));
++        }
++        LOUNGE_BODY_CLASSES.forEach(name => document.body.classList.toggle(name, !!snapshot.bodyClasses?.[name]));
++        document.documentElement.classList.toggle('pzc-modal-open', !!snapshot.htmlPzcModalOpen);
++        document.body.classList.toggle('pzc-modal-open', !!snapshot.bodyPzcModalOpen);
++        document.body.style.overflow = snapshot.bodyOverflow || '';
++        const main = $('mainApp');
++        if (main && snapshot.mainHidden !== null) main.hidden = !!snapshot.mainHidden;
++        if (main) {
++          main.classList.toggle('hidden', !!snapshot.mainClassHidden);
++          if (snapshot.mainDisplay) main.style.display = snapshot.mainDisplay;
++          else main.style.removeProperty('display');
++        }
++        const community = $('pzCommunityRoot');
++        const communityCurrentlyOpen = !!community?.classList.contains('open');
++        if (snapshot.communityOpen && !communityCurrentlyOpen) window.PZOpenCommunity?.();
++        else if (!snapshot.communityOpen && communityCurrentlyOpen) window.PZCloseCommunity?.();
++        if (community && snapshot.communityOpen) {
++          const body = community.querySelector('.pzc-body');
++          if (body) body.scrollTop = snapshot.communityScrollTop || 0;
++        }
++        (snapshot.navState || []).forEach(item => {
++          const button = document.querySelector(item.selector);
++          if (!button) return;
++          button.classList.toggle('sel', !!item.active);
++          button.classList.toggle('is-active', !!item.active);
++          button.classList.toggle('on', !!item.active);
++          if (item.ariaCurrent == null) button.removeAttribute('aria-current');
++          else button.setAttribute('aria-current', item.ariaCurrent);
++        });
++        window.scrollTo?.({ left: snapshot.scrollX || 0, top: snapshot.scrollY || 0, behavior: 'auto' });
++        if (snapshot.ownerHubOpen && session?.role === 'admin') {
++          ownerHubOpen = true;
++          renderOwnerLobbyDashboard();
++        } else if (ownerHubOpen) {
++          ownerHubOpen = false;
++          $('pzlOwnerLobbyHub')?.remove();
++        }
++      }
++      if (snapshot.focusId) {
++        const focus = $(snapshot.focusId);
++        if (focus?.isConnected && typeof focus.focus === 'function') {
++          try { focus.focus({ preventScroll: true }); } catch (_) { focus.focus(); }
++        }
++      }
++      return true;
++    } finally {
++      loungeNavigation.restoring = false;
++    }
++  }
++
++  function goBackLounge(fallback = 'list') {
++    const root = $('pzl');
++    if (root?.classList.contains('pzl-chat-floating-shell')) return closeFloatingChatWindow();
++    const previous = loungeNavigation.stack.pop();
++    if (previous) return restoreLoungeNavigationSnapshot(previous);
++    if (loungeNavigation.origin) {
++      const origin = loungeNavigation.origin;
++      loungeNavigation.origin = null;
++      loungeNavigation.stack.length = 0;
++      return restoreLoungeNavigationSnapshot(origin);
++    }
++    // Safe fallback: remain inside the lounge. Never force the PeakZone main
++    // homepage just because the entry screen could not be determined.
++    if (root && !root.hidden && fallback && tab !== fallback) {
++      show(fallback, { noHistory: true });
++      root.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus');
++      document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
++      return true;
++    }
++    return !!(root && !root.hidden);
++  }
++
++  function show(t, options = {}) {
++    if (!options.noHistory && !loungeNavigation.restoring && tab !== t) pushLoungeNavigationSnapshot();
+     activateLoungeSurface();
+     tab = t; pick = -1;
+     const shell = $('pzl');
+@@ -4550,6 +4849,8 @@
+     catch (error) { console.warn('[PeakZone games hub] build failed', error); return false; }
+     const root = $('pzl');
+     if (!root) return false;
++    const wasHidden = !!root.hidden;
++    if (wasHidden) captureLoungeOriginIfNeeded();
+     // Always leave floating-chat mode before opening the full-screen games page.
+     // Otherwise a previous chat bubble can keep the shell transparent/small and
+     // make the old Sảnh Trà Đá page appear mixed with the board catalog.
+@@ -4558,7 +4859,7 @@
+     root.removeAttribute('aria-hidden');
+     root.style.removeProperty('display');
+     document.body.classList.add('pz-board-ui', 'pz-games-overlay-open');
+-    show('boardrooms');
++    show('boardrooms', { noHistory: wasHidden });
+     window.PZSetLoungeNavActive?.('game');
+     const gameDockButton = document.querySelector('#vtNav [data-nav="game"]');
+     if (gameDockButton) {
+@@ -4678,7 +4979,14 @@
+       checkinState.textContent = socialMode ? 'SẢNH GIAO LƯU ĐANG MỞ' : (me.dailyResetRequired ? 'ĐIỂM DANH HÔM QUA ĐÃ HẾT HẠN' : (me.socialOnly ? 'HÔM NAY BẠN CHỌN KHÔNG ĐÁNH' : 'ĐÃ ĐIỂM DANH HÔM NAY'));
+       checkinState.className = (socialMode || attendanceBlocked) ? 'pzl-checkin-state social' : 'pzl-checkin-state';
+     }
+-    if (checkinSlots) checkinSlots.textContent = socialMode ? 'Sảnh giao lưu vẫn mở; điểm danh, xé vé và gọi đồ mới tạm khóa trong khung giờ này.' : (attendanceBlocked ? 'Không tính điểm danh hôm nay và không phát sinh tiền vé. Bạn vẫn được vào sảnh giao lưu.' : (Array.isArray(me.timeSlots) && me.timeSlots.length ? 'Khung giờ đã chọn: ' + me.timeSlots.join(' · ') : 'Điểm danh hôm nay đã được ghi nhận.'));
++    const hasChosenTimeSlots = Array.isArray(me.timeSlots) && me.timeSlots.length > 0;
++    if (checkinSlots) checkinSlots.textContent = socialMode
++      ? 'Sảnh giao lưu vẫn mở; điểm danh, xé vé và gọi đồ mới tạm khóa trong khung giờ này.'
++      : (attendanceBlocked
++        ? 'Chưa có lượt điểm danh thi đấu hôm nay. Bạn vẫn được vào sảnh giao lưu; có thể điểm danh một lần khi sẵn sàng.'
++        : (hasChosenTimeSlots
++          ? 'Khung giờ đã chọn: ' + me.timeSlots.join(' · ')
++          : 'Đã điểm danh hôm nay. Bạn có thể chọn khung giờ sau tại Sảnh Trà Đá.'));
+     if (checkinEdit) {
+       checkinEdit.disabled = ownerLounge || socialMode;
+       checkinEdit.hidden = ownerLounge;
+@@ -4686,16 +4994,19 @@
+       checkinEdit.setAttribute('aria-disabled', (socialMode || ownerLounge) ? 'true' : 'false');
+       checkinEdit.style.opacity = (socialMode || ownerLounge) ? '.62' : '';
+       checkinEdit.style.cursor = (socialMode || ownerLounge) ? 'not-allowed' : 'pointer';
+-      checkinEdit.textContent = socialMode ? 'Điểm danh tạm khóa' : (attendanceBlocked ? '🎾 ĐIỂM DANH HÔM NAY' : 'Sửa khung giờ của tôi');
++      checkinEdit.textContent = socialMode
++        ? 'Điểm danh tạm khóa'
++        : (attendanceBlocked
++          ? '🎾 ĐIỂM DANH HÔM NAY'
++          : (hasChosenTimeSlots ? '🕒 SỬA KHUNG GIỜ CHƠI' : '🕒 CHỌN KHUNG GIỜ CHƠI'));
+     }
+     const matches = Array.isArray(state?.matches) ? state.matches : [];
+     const court = !ownerLounge && room && matches.find(m => m.roomId === room.id && [...(m.teamA || []), ...(m.teamB || [])].some(id => dg(getPlayer(id)?.phone) === me.phone));
+     if (court && hint) hint.textContent = `Đến lượt bạn: ra ${court.courtName}!`;
+-    const memberEdit = (ownerLounge || socialMode || attendanceBlocked) ? '' : `<button type="button" data-member-edit="1">Sửa giờ của tôi</button>`;
+     if (ownerLounge || socialMode || attendanceBlocked) memberView = 'all';
+     const memberViewTools = (ownerLounge || socialMode || attendanceBlocked)
+       ? '<div class="pzl-view"><b>👥 THÀNH VIÊN · SẢNH GIAO LƯU</b></div>'
+-      : `<div class="pzl-view"><button type="button" data-member-view="all" class="${memberView === 'all' ? 'on' : ''}">👥 Tất cả</button><button type="button" data-member-view="time" class="${memberView === 'time' ? 'on' : ''}">🕒 Theo khung giờ</button>${memberEdit}</div>`;
++      : `<div class="pzl-view"><button type="button" data-member-view="all" class="${memberView === 'all' ? 'on' : ''}">👥 Tất cả</button><button type="button" data-member-view="time" class="${memberView === 'time' ? 'on' : ''}">🕒 Theo khung giờ</button></div>`;
+     const membersNode = $('pzlMembers');
+     if (membersNode) {
+       try { membersNode.innerHTML = memberViewTools + renderMemberRows(list, room, memberView); }
+@@ -5514,18 +5825,6 @@
+ #pzl .pz-board-game-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+ #pzl .pz-board-game-top i{display:grid;place-items:center;width:clamp(48px,11vw,76px);height:clamp(48px,11vw,76px);border-radius:50%;border:2px solid #2b8de3;background:radial-gradient(circle at 30% 20%,#2a9af5,#064281 70%);color:#fff;font-size:clamp(28px,7vw,44px);font-style:normal;font-weight:950;box-shadow:0 4px 12px #00152c88}
+ #pzl .pz-board-game-card.xiangqi .pz-board-game-top i{border-color:#ff6854;background:radial-gradient(circle at 30% 20%,#ff7863,#b51f25 72%);font-family:serif}
+-#pzl .pz-board-game-card.samloc .pz-board-game-top i{border-color:#f8c13b;background:radial-gradient(circle at 30% 20%,#ffdf63,#bd6b08 78%)}
+-#pzl .pz-board-game-card.phom .pz-board-game-top i{border-color:#66b7ff;background:radial-gradient(circle at 30% 20%,#58b7ff,#124a91 78%)}
+-#pzl .pz-board-game-art.pz-card-art{display:grid;place-items:center;background:radial-gradient(circle at 40% 35%,#1672ad,#08294d 75%)}
+-#pzl .pz-card-fan{position:relative;width:78%;height:78%;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 9px 10px #0008)}
+-#pzl .pz-card-fan i{position:absolute;display:grid;place-items:center;width:29%;height:76%;border:2px solid #e2e8f0;border-radius:9px;background:linear-gradient(145deg,#fff,#dfe8f2);color:#132a48;font-style:normal;font-family:Georgia,serif;font-size:clamp(17px,4.3vw,34px);font-weight:900;box-shadow:0 5px 10px #0005;transform:rotate(-23deg) translateX(-82%)}
+-#pzl .pz-card-fan i:nth-child(2){transform:rotate(-9deg) translateX(-27%);color:#c8273b}
+-#pzl .pz-card-fan i:nth-child(3){transform:rotate(8deg) translateX(27%)}
+-#pzl .pz-card-fan i:nth-child(4){transform:rotate(23deg) translateX(82%);color:#c8273b}
+-#pzl .pz-card-fan.phom i:nth-child(1){transform:rotate(-19deg) translateX(-80%)}
+-#pzl .pz-card-fan.phom i:nth-child(2){transform:rotate(-7deg) translateX(-26%);color:#c8273b}
+-#pzl .pz-card-fan.phom i:nth-child(3){transform:rotate(7deg) translateX(26%)}
+-#pzl .pz-card-fan.phom i:nth-child(4){transform:rotate(19deg) translateX(80%);color:#c8273b}
+ #pzl .pz-board-game-top b{color:#fff;font-size:36px;line-height:1;font-weight:400}
+ #pzl .pz-board-game-info>strong{color:#fff;font-size:clamp(20px,4.6vw,30px);font-weight:950;line-height:1.1}
+ #pzl .pz-board-game-info>small{display:block;margin-top:10px;color:#c5d9ef;font-size:clamp(11px,2.7vw,16px);font-weight:550;line-height:1.5}
+@@ -5651,11 +5950,11 @@
+ 
+ `;
+     document.head.appendChild(css);
+-    const el = document.createElement('div'); el.id = 'pzl';
++    const el = document.createElement('div'); el.id = 'pzl'; el.hidden = true;
+     el.innerHTML = `<header class="row" style="padding-top:calc(8px + env(safe-area-inset-top,0px))"><b id="pzlTitle"></b><span><button type="button" data-do="hide">Thu nhỏ</button></span></header>
+ <div id="pzlLobbyStatus"><p id="pzlHint">Đang khôi phục trạng thái sảnh chờ…</p><button type="button" id="pzlStart" data-do="start" class="start">🎾 BẮT ĐẦU XÉ VÉ</button><div id="pzlInvite"></div><div id="pzlConnectionStatus" hidden role="status" aria-live="polite" style="margin-top:8px;padding:10px 12px;border:1px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700"><span data-connection-message></span><button type="button" data-do="retry" style="margin-left:8px;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 10px">Thử kết nối lại</button></div></div>
+ <nav>${[['list', '🎟️ Điểm danh'], ['boardrooms', '♟ Phòng cờ'], ['chat', '💬 Chat'], ['call', '📹 Mic/Video']].map(([k, l]) => `<button type="button" id="pzlTab-${k}" data-tab="${k}">${l}</button>`).join('')}</nav>
+-<main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần để vào sảnh chờ. Nếu cần thay đổi giờ chơi, chọn “Sửa khung giờ của tôi” bên dưới.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>
++<main><section id="pzlPane-list">${RULES}<div id="pzlCheckinCard" class="pzl-checkin-card"><div class="pzl-checkin-top"><b>🎟️ ĐIỂM DANH · SẢNH CHỜ XÉ VÉ</b><span id="pzlCheckinState" class="pzl-checkin-state">ĐANG KHÔI PHỤC…</span></div><div class="pzl-checkin-guide">Điểm danh một lần mỗi ngày. Sau khi vào Sảnh Trà Đá, bạn có thể chọn hoặc thay đổi khung giờ chơi bất cứ lúc nào trong ngày.</div><div id="pzlCheckinSlots" class="pzl-checkin-slots">Đang khôi phục khung giờ điểm danh…</div><button type="button" id="pzlCheckinEdit" data-member-edit="1" class="pzl-checkin-edit">Sửa khung giờ của tôi</button></div><div id="pzlMembers"></div></section><section id="pzlPane-boardrooms" hidden>
+ <div class="pz-board-page">
+   <div class="pz-board-page-header">
+     <button type="button" class="pz-board-page-back" data-do="hide" aria-label="Quay lại">‹</button>
+@@ -5668,11 +5967,11 @@
+     <div class="pz-board-game-list pz-board-create-list">
+       <button type="button" class="pz-board-create-cta" data-board-open="public">
+         <span class="pz-board-create-icon" aria-hidden="true">♟</span>
+-        <span class="pz-board-create-copy"><strong>Tạo phòng trò chơi</strong><small>Tạo phòng mới hoặc tham gia phòng công khai: Cờ vua, Cờ tướng, Sâm lốc và Phỏm</small></span>
++        <span class="pz-board-create-copy"><strong>Tạo phòng cờ</strong><small>Tạo phòng mới, nhập mã hoặc tham gia phòng cờ công khai</small></span>
+         <span class="pz-board-create-arrow" aria-hidden="true">›</span>
+       </button>
+     </div>
+-    <h3 class="pz-board-section-label">Chọn trò chơi</h3>
++    <h3 class="pz-board-section-label">Chơi cờ trực tiếp</h3>
+     <div class="pz-board-game-list pz-board-quick-games">
+       <button type="button" class="pz-board-game-card chess" data-board-open="chess">
+         <span class="pz-board-game-art"><img src="/assets/images/vantri-chess-card-art.webp" alt="Bàn cờ vua và quân cờ" loading="lazy"></span>
+@@ -5681,14 +5980,6 @@
+       <button type="button" class="pz-board-game-card xiangqi" data-board-open="xiangqi">
+         <span class="pz-board-game-art"><img src="/assets/images/vantri-xiangqi-card-art.webp" alt="Quân cờ tướng bằng gỗ" loading="lazy"></span>
+         <span class="pz-board-game-info"><span class="pz-board-game-top"><i>帥</i><b>›</b></span><strong>Cờ Tướng</strong><small>Đấu trí chiến thuật,<br>kết nối đam mê</small><em>▶&nbsp; Chơi ngay</em></span>
+-      </button>
+-      <button type="button" class="pz-board-game-card samloc" data-board-open="samloc">
+-        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan"><i>J♠</i><i>Q♦</i><i>K♣</i><i>A♥</i></span></span>
+-        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🂡</i><b>›</b></span><strong>Sâm Lốc</strong><small>Nhanh tay · Thử tài<br>đấu bài cùng bạn bè</small><em>▶&nbsp; Chơi ngay</em></span>
+-      </button>
+-      <button type="button" class="pz-board-game-card phom" data-board-open="phom">
+-        <span class="pz-board-game-art pz-card-art"><span class="pz-card-fan phom"><i>10♣</i><i>J♦</i><i>Q♠</i><i>K♥</i></span></span>
+-        <span class="pz-board-game-info"><span class="pz-board-game-top"><i>🃏</i><b>›</b></span><strong>Phỏm</strong><small>Kết nối · Vui vẻ<br>so tài chiến thuật</small><em>▶&nbsp; Chơi ngay</em></span>
+       </button>
+     </div>
+     <section class="pz-board-recent"><div class="pz-board-recent-heading"><span>🏆</span><b>Tiếp tục chơi gần đây</b></div><p><span>◷</span>Chưa có ván chơi gần đây</p></section>
+@@ -5797,6 +6088,13 @@
+       // Cho phép mở mục này ngay cả khi người dùng chưa điểm danh / chưa kết nối sảnh.
+       if (d.tab === 'boardrooms') { window.PZOpenGamesHub?.(); return; }
+       if (!me) return;
++      else if (d.lobbyKick) {
++        ev.preventDefault(); ev.stopPropagation();
++        kickLoungeMember(me.room, d.lobbyKick, b).catch(error => {
++          console.warn('[PeakZone lobby kick]', error);
++          toast('Chưa mời được thành viên ra khỏi sảnh.', 'error');
++        });
++      }
+       else if (d.tab) { show(d.tab); syncChatFabVisibility(); }
+       else if (d.chatBubbleEnable !== undefined) { setChatFabDismissed(false); renderChatHeads(); syncChatFabVisibility(); toast('Đã bật bong bóng Trà đá Vân Trì. Biểu tượng sẽ nằm ở góc dưới màn hình.','success'); }
+       else if (d.pzInstallApp !== undefined) { ev.preventDefault(); installPeakZonePwa(); }
+@@ -5815,7 +6113,7 @@
+       else if (d.chatFloatClose !== undefined) { ev.preventDefault(); ev.stopPropagation(); closeFloatingChatWindow(); }
+       else if (d.chatExit !== undefined) {
+         if (el.classList.contains('pzl-chat-floating-shell')) closeFloatingChatWindow();
+-        else show('list');
++        else goBackLounge('list');
+       }
+       else if (d.chatDeleteThread !== undefined) { ev.preventDefault(); ev.stopPropagation(); deleteChatThreadLocal(d.chatDeleteThread); }
+       else if (d.chatBack !== undefined) {
+@@ -5856,7 +6154,8 @@
+       else if (b.dataset.voiceCancel!==undefined) { clearVoiceDraft(); setVoiceButtonState('idle'); }
+       else if (d.chatRecall) { openChatMoreMessage = ''; recallChatMessage(d.chatRecall); }
+       else if (d.boardOpen === 'chess' || d.boardOpen === 'xiangqi') openBoardGame(d.boardOpen).catch(error => { console.warn('[PeakZone game entry]', error); show('boardrooms'); });
+-      else if (d.boardOpen === 'samloc' || d.boardOpen === 'phom' || d.boardOpen === 'public') {
++      else if (d.boardOpen === 'public') {
++        pushLoungeNavigationSnapshot();
+         const publicView = $('pzlPublicBoards');
+         const publicMount = $('pzlPublicBoardsMount');
+         if (!publicView || !publicMount || typeof window.PZBoardRooms?.mount !== 'function') {
+@@ -5866,7 +6165,7 @@
+         }
+         $('pzlBoardHub').hidden = true;
+         publicView.hidden = false;
+-        try { window.PZBoardRooms.mount(publicMount, d.boardOpen === 'public' ? '' : d.boardOpen); }
++        try { window.PZBoardRooms.mount(publicMount); }
+         catch (e) {
+           console.warn('[PeakZone board rooms]', e);
+           publicView.hidden = true;
+@@ -5874,7 +6173,7 @@
+           toast('Không mở được Phòng cờ. Vui lòng thử lại.', 'error');
+         }
+       }
+-      else if (d.boardBack || d.boardMenu) show('boardrooms');
++      else if (d.boardBack || d.boardMenu) goBackLounge('boardrooms');
+       else if (d.memberView) { memberView = d.memberView; renderPanel(); }
+       else if (d.memberEdit) {
+         if (me.socialOnly || me.dailyResetRequired) startAttendanceToday();
+@@ -5882,22 +6181,11 @@
+       }
+       else if (d.ownerView) { ownerView = d.ownerView; renderOwner(); }
+       else if (d.do === 'hide') {
+-        if (el.classList.contains('pzl-board-home-focus') || el.classList.contains('pzl-game-page-focus')) {
+-          // Back from the board catalog/game returns to Sảnh Trà Đá, not to
+-          // the legacy main homepage and not to a half-hidden overlay.
+-          show('list');
+-          el.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus');
+-          document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+-        } else {
+-          el.hidden = true;
+-          el.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus', 'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode');
+-          document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+-          deactivateLoungeSurface();
+-        }
++        goBackLounge('list');
+       }
+       else if (d.do === 'leave') leave();
+       else if (d.do === 'start') setReady(!me.ready);
+-      else if (d.callLobby !== undefined) show('list');
++      else if (d.callLobby !== undefined) goBackLounge('list');
+       else if (d.call === 'end') hangUp();
+       else if (d.call === 'invite-member') openGroupCallInvitePicker();
+       else if (d.call === 'mic') callUp(false);
+@@ -6118,6 +6406,16 @@
+       if (result?.status !== 'ok' || !result.token || !result.session_id || !result.id) {
+         throw new Error(result?.status === 'no_room' ? 'Phòng không còn tồn tại.' : 'Không thể vào sảnh giao lưu: ' + String(result?.status || 'lỗi máy chủ'));
+       }
++      try {
++        build();
++        const loungeRoot = $('pzl');
++        if (loungeRoot && !document.body.classList.contains('pz-lounge-active')) {
++          loungeRoot.hidden = true;
++          captureLoungeOriginIfNeeded();
++        }
++      } catch (buildError) {
++        throw new Error('Không chuẩn bị được màn hình Sảnh Trà Đá: ' + String(buildError?.message || buildError));
++      }
+       ownerHubOpen = false;
+       $('pzlOwnerLobbyHub')?.remove();
+       me = {
+@@ -6165,12 +6463,43 @@
+   fab.style.cssText = 'position:fixed;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9999;background:#65a30d;color:#fff;font-weight:700;font-size:12px;line-height:1.2;padding:8px 12px;border-radius:999px;box-shadow:0 4px 14px #0008;white-space:nowrap;min-height:34px';
+   async function openLobby() {
+     if (session?.role === 'admin') {
+-      if (me?.isOwnerLounge && $('pzl')) { $('pzl').hidden = false; syncChatFabVisibility(); return true; }
++      const existingRoot = $('pzl');
++      if (me?.isOwnerLounge && existingRoot) {
++        if (existingRoot.hidden && !document.body.classList.contains('pz-lounge-active')) {
++          captureLoungeOriginIfNeeded();
++        }
++        activateLoungeSurface();
++        existingRoot.hidden = false;
++        existingRoot.removeAttribute('aria-hidden');
++        syncChatFabVisibility();
++        return true;
++      }
+       const opened = openOwnerLobbyDashboard(); syncChatFabVisibility(); return opened;
+     }
+     if (session?.role !== 'guest') return false;
++    try { build(); }
++    catch (buildError) { fail(buildError); return false; }
++    const root = $('pzl');
++    if (!root) return false;
++    const loungeAlreadyActive = !root.hidden && document.body.classList.contains('pz-lounge-active');
++    if (!loungeAlreadyActive) {
++      // Capture the current screen before join() can call enter() and show the lounge.
++      root.hidden = true;
++      captureLoungeOriginIfNeeded();
++    }
+     if (!me) { blockedSession = ''; await join(); }
+-    if (me && $('pzl')) { activateLoungeSurface(); $('pzl').hidden = false; syncChatFabVisibility(); return true; }
++    if (me && $('pzl')) {
++      activateLoungeSurface();
++      $('pzl').hidden = false;
++      $('pzl').removeAttribute('aria-hidden');
++      syncChatFabVisibility();
++      return true;
++    }
++    // If the attendance prompt was cancelled, no lounge view was opened.
++    if ($('pzl')?.hidden && !me) {
++      loungeNavigation.origin = null;
++      loungeNavigation.stack.length = 0;
++    }
+     toast(problem || 'Chưa vào được sảnh chờ. Hãy kiểm tra lại phiên đăng nhập và mã phòng.', 'error');
+     return false;
+   }
+@@ -6586,6 +6915,10 @@
+     pzAfter('switchTab', syncChatFabVisibility);
+   }
+ 
++  // Used by the video floating-window UI to reopen the existing call pane without
++  // pushing a duplicate navigation-history entry.
++  window.PZOpenCallPane = () => show('call', { noHistory:true });
++
+   setInterval(() => {
+     if (document.hidden) return;
+     const panelOpen = !!($('pzl') && !$('pzl').hidden);
+--- a/index.html
++++ b/index.html
+@@ -12298,7 +12298,7 @@
+ <script src="/assets/js/peakzone-dupr-match-bridge.js?v=20261225-dupr-stage4-tournament-atomic-01"></script>
+ <script src="/assets/js/21-peakzone-games.js?v=20261228-full-card-rules-coins-02"></script>
+ <script src="/assets/js/21-peakzone-game.js"></script>
+-    <script src="/assets/js/22-peakzone-lobby.js?v=20261228-lounge-history-kick-83"></script>
++    <script src="/assets/js/22-peakzone-lobby.js?v=20261228-chat-group-time-01"></script>
+     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261225-mobile-board-parity-05&rev=20261225-boardroom-delete-palette-01&ui=20261225-chess-room-focus-01&fix=20261226-board-server-03&restore=20261228-boardroom-entry-02&multiGames=20261228-full-rules-wallet-ui-02"></script>
+ <script src="/assets/js/17-push-notifications.js?v=20261228-hide-enabled-push-card-03&base=private-member-id-01"></script>
+ <script src="/assets/js/25-peakzone-community.js?v=20261228-reels-controls-14"></script>
+@@ -12496,7 +12496,7 @@
+ <script src="/assets/js/29-peakzone-lounge-home.js?v=20261228-main-return-avatar-fill-03&mode=main-home-separation-05&mode=20261228-peakzone-vs-lounge-02-online-avatar-square"></script>
+ <script src="/assets/js/30-vantri-chat-redesign.js?v=20261228-voice-emoji-composer-01&navfix=20261228-main-profile-route-01&safearea=thread-header-top-02&video=frameless-attachment-01"></script>
+ <script src="/assets/js/31-vantri-ui-touchups.js?v=20261228-mobile-community-chat-game-fixes-03-media-outside-bubble"></script>
+-<script src="/assets/js/32-vantri-call-ui.js?v=20261228-call-ui-observer-loop-fix-01&font=readable-mobile-04"></script>
++<script src="/assets/js/32-vantri-call-ui.js?v=20261228-call-floating-pip-controls-01"></script>
+ <script src="/assets/js/33-court-mode-restore.js?v=20261228-court-mode-restore-01"></script>
+ </body>
+ </html>
+--- a/tests/peakzone-call-401-media-frame-fix.test.cjs
++++ b/tests/peakzone-call-401-media-frame-fix.test.cjs
+@@ -39,7 +39,8 @@
+   assert.match(touchups, /box-shadow:none!important/);
+ });
+ 
+-test('HTML cache keys are bumped for the changed runtime modules', () => {
+-  assert.match(html, /callauth=heartbeat-publishable-key-02/);
++test('HTML cache keys are bumped for the active lobby and call UI runtime modules', () => {
++  assert.match(html, /22-peakzone-lobby\.js\?v=20261228-chat-group-time-01/);
++  assert.match(html, /32-vantri-call-ui\.js\?v=20261228-call-floating-pip-controls-01/);
+   assert.match(html, /media-outside-bubble/);
+ });
+--- a/tests/peakzone-chat-ui-redesign.test.cjs
++++ b/tests/peakzone-chat-ui-redesign.test.cjs
+@@ -43,5 +43,5 @@
+   assert.match(ui, /searchIcon\.innerHTML\s*=\s*'<svg/, 'search should use a vector magnifier');
+   assert.match(ui, /compose\.innerHTML\s*=\s*'<svg/, 'compose action should use a vector pencil');
+   assert.match(ui, /data-vt-chat-nav="games"[\s\S]*?M8 4h8v3a4 4 0 0 1-8 0/, 'games tab should use a trophy icon');
+-  assert.match(ui, /vt-chat-list-logo[\s\S]*?VÂN TRÌ/, 'header should show the Vân Trì club mark');
++  assert.match(ui, /vt-chat-list-logo[\s\S]*?<img[^>]*alt="Vân Trì Pickleball Club"/, 'header should show the Vân Trì club mark');
+ });
+--- a/tests/peakzone-guest-login-active-fallback.test.cjs
++++ b/tests/peakzone-guest-login-active-fallback.test.cjs
+@@ -10,5 +10,5 @@
+ assert(html.includes("window.session = { role: 'guest', name: guestName"), 'verified fallback must continue through the normal guest app-entry path');
+ assert(!html.includes("rpc('revoke_guest_session_self', { p_session_id: sessionId })"), 'snapshot errors must not self-revoke the session');
+ assert(html.includes("retaining verified session for retry"), 'startup restore must preserve an active session when snapshot is unavailable');
+-assert(html.includes('login=20261226-final-requests-03'), 'lobby client cache key must change with the login fix');
++assert(html.includes('v=20261228-chat-group-time-01'), 'lobby client cache key must change with the login fix');
+ console.log('PASS: verified active guest sessions can enter with synced room fallback; invalid sessions remain blocked; snapshot errors do not revoke/delete sessions.');
+--- a/tests/peakzone-no-room-exit-buttons.test.cjs
++++ b/tests/peakzone-no-room-exit-buttons.test.cjs
+@@ -13,6 +13,6 @@
+ assert(!/data-exit/.test(html), 'Session result card must not render an exit button');
+ assert(!/THOÁT PHÒNG|Thoát phòng<\/button>|Kết thúc xé vé của tôi/.test(allUi), 'No guest-facing room-exit or session-finish button labels may remain');
+ assert(html.includes('Chạm ra ngoài khung này hoặc nhấn Esc để đóng.'), 'Session result card must remain dismissible without an exit button');
+-assert(html.includes('20261226-final-requests-03'), 'Lobby bundle cache version must be bumped');
++assert(html.includes('20261228-chat-group-time-01'), 'Lobby bundle cache version must be bumped');
+ 
+ console.log('PASS: explicit room-exit buttons removed from guest home, lobby header, billing and session-result UI; session result remains dismissible; lobby cache version bumped.');
+--- a/tests/peakzone-rejoin-stale-lobby-token.test.cjs
++++ b/tests/peakzone-rejoin-stale-lobby-token.test.cjs
+@@ -13,7 +13,7 @@
+   'only an authorization/token failure may rotate the lobby token');
+ assert(client.includes('cached lobby token rejected by list RPC; rotating through pz_lobby_resume'),
+   'the fallback path must be traceable in browser logs');
+-assert(html.includes('fix=20261226-final-requests-03'),
++assert(html.includes('v=20261228-chat-group-time-01'),
+   'HTML must bust cache for the updated lobby script');
+ const recoveryStart = client.indexOf('cached lobby token rejected by list RPC; rotating through pz_lobby_resume');
+ const recoveryEnd = client.indexOf('const resumed = await rpc(\'pz_lobby_resume\'', recoveryStart);
+--- a/tests/peakzone-waiting-queue-persistence.test.cjs
++++ b/tests/peakzone-waiting-queue-persistence.test.cjs
+@@ -36,7 +36,7 @@
+ assert(/'queue_status',\s*member_row\.queue_status/.test(sql) && /'online',\s*member_row\.last_seen\s*>\s*now\(\)\s*-\s*interval '60 seconds'/.test(sql), 'RPC must expose queue state separately from connectivity');
+ assert(/queue_status NOT IN \('completed','left'\)/.test(sql), 'completed sessions must not block new check-ins when checking room capacity');
+ assert(!/DELETE\s+FROM\s+public\.(pz_lobby_members|guest_sessions|pz_room_events)/i.test(sql), 'migration must not delete queue, session or room history data');
+-assert(html.includes('20261226-final-requests-03'), 'HTML must invalidate the lobby script cache after removing room-exit controls');
++assert(html.includes('20261228-chat-group-time-01'), 'HTML must invalidate the lobby script cache after removing room-exit controls');
+ assert(client.includes('🎾 BẮT ĐẦU XÉ VÉ</button>'), 'lobby start control must have a visible fallback label before RPC returns');
+ assert(/try \{ renderPanel\(\); \}\s*catch \(renderError\)[\s\S]*?try \{ connect\(\); \}\s*catch \(connectError\)[\s\S]*?try \{ await refresh\(\); \}/.test(client), 'lobby must render session controls before loading the remote member list');
+ assert(client.includes('ready state render'), 'start/pause button must update immediately after explicit ready/pause succeeds');
+--- /dev/null
++++ b/tests/vantri-call-floating-window-chat-groups.test.cjs
+@@ -0,0 +1,48 @@
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const root = path.resolve(__dirname, '..');
++const read = file => fs.readFileSync(path.join(root, file), 'utf8');
++const html = read('index.html');
++const lobby = read('assets/js/22-peakzone-lobby.js');
++const callUi = read('assets/js/32-vantri-call-ui.js');
++
++test('video calls can become a draggable floating window and return to the call pane', () => {
++  assert.match(html, /32-vantri-call-ui\.js\?v=20261228-call-floating-pip-controls-01/);
++  assert.match(callUi, /data-pz-call-float/);
++  assert.match(callUi, /data-pz-call-maximize/);
++  assert.match(callUi, /function makeFloatingCallWindow\(\)/);
++  assert.match(callUi, /function bindCallWindowDrag\(floating\)/);
++  assert.match(callUi, /setPointerCapture\(event\.pointerId\)/);
++  assert.match(callUi, /body\.appendChild\(videos\)/);
++  assert.match(callUi, /body\.appendChild\(bar\)/);
++  assert.match(callUi, /window\.PZOpenCallPane/);
++  assert.match(lobby, /window\.PZOpenCallPane = \(\) => show\('call', \{ noHistory:true \}\)/);
++});
++
++test('call controls start hidden, appear on tap, use SVG icons and a red end button', () => {
++  assert.match(callUi, /pz-call-controls-visible/);
++  assert.match(callUi, /setCallControlsVisible\(!wasVisible,true\)/);
++  assert.match(callUi, /function normalizeCallIcons\(bar\)/);
++  assert.match(callUi, /button\.classList\.contains\('off'\)/);
++  assert.match(callUi, /\.pzl-meet-end \{background:linear-gradient\(145deg,#f04444,#bd1733\)/);
++  assert.match(callUi, /pointer-events:auto!important;isolation:isolate/);
++  assert.doesNotMatch(callUi, /pz-call-float-backdrop/);
++});
++
++test('direct-call remote video is the main layer and self-preview is a draggable top-right inset', () => {
++  assert.match(callUi, /figure\.pzl-meet-tile:not\(#pzlVid-me\)[\s\S]*?inset:0!important/);
++  assert.match(callUi, /#pzlVideos #pzlVid-me \{[\s\S]*?right:14px!important/);
++  assert.match(callUi, /function bindSelfPreviewDrag\(root\)/);
++  assert.match(callUi, /tile\.style\.setProperty\('left'/);
++});
++
++test('chat timestamps render once for each consecutive sender group and message text wraps fully', () => {
++  assert.match(html, /22-peakzone-lobby\.js\?v=20261228-chat-group-time-01/);
++  assert.match(lobby, /function sameChatMessageGroup\(previous, current\)/);
++  assert.match(lobby, /const groupTime = showGroupTime \?/);
++  assert.match(lobby, /chatMessageHtml\(m, favoriteChatMessages\(\), !sameChatMessageGroup\(previousMessage, m\)\)/);
++  assert.match(lobby, /const stateMarkup = \(stateText \|\| \(mine && m\.directTo\)\)/);
++  assert.match(callUi, /\.pzl-chat-text \{display:block!important;max-width:100%!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word!important;/);
++});
+--- a/tests/vantri-lobby-dark-theme.test.cjs
++++ b/tests/vantri-lobby-dark-theme.test.cjs
+@@ -12,7 +12,7 @@
+   assert.match(lobby, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)!important/);
+   assert.match(lobby, /overflow-x:hidden!important/);
+   assert.match(lobby, /#ff9d0a/);
+-  assert.match(index, /22-peakzone-lobby\.js[^\"']*ui=20261227-navy-lounge-01/);
++  assert.match(index, /22-peakzone-lobby\.js[^\"']*v=20261228-chat-group-time-01/);
+ });
+ 
+ test('21:00 notice names exactly the three restricted operations and keeps social features active', () => {

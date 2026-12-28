@@ -1739,6 +1739,16 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
     return chatDateLabelFormatter.format(d);
   }
   function chatTimeLabel(v) { return chatTimeFormatter.format(new Date(chatMillis(v))); }
+  // Consecutive messages from the same sender are grouped for 5 minutes.
+  // The timestamp is rendered once above the first message in each group.
+  function sameChatMessageGroup(previous, current) {
+    if (!previous || !current) return false;
+    if (String(previous.from || '') !== String(current.from || '')
+      || String(previous.directTo || '') !== String(current.directTo || '')
+      || chatDateKey(previous.sentAt) !== chatDateKey(current.sentAt)) return false;
+    const elapsed = chatMillis(current.sentAt) - chatMillis(previous.sentAt);
+    return elapsed >= 0 && elapsed <= 5 * 60 * 1000;
+  }
   function chatInitial(name) { return String(name || 'K').trim().split(/\s+/).slice(-2).map(x=>x[0]||'').join('').toUpperCase() || 'K'; }
   function chatPeerName(peerId) {
     const entry = member(peerId);
@@ -2254,7 +2264,7 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
     finally { pollBusy = false; }
   }
 
-  function chatMessageHtml(m, favorites = favoriteChatMessages()) {
+  function chatMessageHtml(m, favorites = favoriteChatMessages(), showGroupTime = true) {
     const mine = isMyMemberId(m.from), ownClass = mine ? ' mine' : '';
     const sticker = /^\[\[PZ_STICKER:([^\]]+)\]\]$/.exec(String(m.text || ''));
     const stickerEmoji = sticker && CHAT_STICKERS.includes(sticker[1]) ? sticker[1] : '';
@@ -2282,13 +2292,16 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
     const messageMenu = m.kind === 'call_log' ? '' : `<div class="pzl-message-actions"><button type="button" data-chat-reply="${h(m.messageId)}" title="Trả lời" aria-label="Trả lời">↩</button><button type="button" data-chat-react-menu="${h(m.messageId)}" title="Thả cảm xúc" aria-label="Thả cảm xúc">☺</button><button type="button" data-chat-more-menu="${h(menuKey)}" title="Thêm thao tác" aria-label="Thêm thao tác">⋯</button></div><div class="pzl-message-more" data-message-more="${h(menuKey)}"${openChatMoreMessage === menuKey ? '' : ' hidden'}>${canEdit?`<button type="button" data-chat-edit="${h(m.messageId)}">✏️ Sửa tin nhắn</button>`:''}<button type="button" data-chat-copy="${h(m.messageId)}">📋 Sao chép</button><button type="button" data-chat-forward="${h(m.messageId)}">↗ Chuyển tiếp</button><button type="button" data-chat-favorite="${h(m.messageId)}">${favorite?'★ Bỏ quan trọng':'☆ Đánh dấu quan trọng'}</button><button type="button" data-chat-pin="${h(m.messageId)}">${m.pinned?'📌 Bỏ ghim':'📌 Ghim tin nhắn'}</button><button type="button" data-chat-delete="${h(m.messageId)}">🗑 Xóa ở phía tôi</button>${canRecall?`<button type="button" class="danger" data-chat-recall="${h(m.messageId)}">↶ Thu hồi với mọi người</button>`:''}</div><div class="pzl-reaction-menu" data-reaction-menu="${h(m.messageId)}" hidden>${['👍','❤️','😂','😮','😢','👏'].map(e=>`<button type="button" data-chat-reaction="${e}" data-message-id="${h(m.messageId)}" aria-label="Thả ${e}">${e}</button>`).join('')}</div>`;
     const markers = `${m.edited ? '<small class="pzl-chat-edited">· đã sửa</small>' : ''}${m.pinned ? '<small class="pzl-chat-pinned">📌 Đã ghim</small>' : ''}${favorite ? '<small class="pzl-chat-favorite">⭐ Quan trọng</small>' : ''}`;
     const sendState = m.pending ? '<span class="pzl-chat-pending">· Đang gửi…</span>' : '';
+    const stateText = `${sendState}${sendState && read ? ' ' : ''}${read}`;
     const senderAvatar = !mine ? window.PZCommunityProfileForMember?.(m.from)?.avatar_url : '';
     const mediaMessage = !!(stickerImage || m.imageData || m.videoUrl);
     const messageKind = m.kind || (m.videoUrl ? 'video' : m.audioUrl || m.audio || m.voice ? 'voice' : m.imageData || stickerImage ? 'image' : 'text');
+    const groupTime = showGroupTime ? `<div class="pzl-chat-time pzl-chat-group-time">${h(chatTimeLabel(m.sentAt))}</div>` : '';
     const messageContent = mediaMessage
-      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`
-      : `<div class="pzl-chat-bubble">${quote}${body}${markers}<div class="pzl-chat-time">${h(chatTimeLabel(m.sentAt))} ${sendState} ${read}</div></div>`;
-    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${messageContent}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
+      ? `<div class="pzl-chat-media-message">${quote}${body}${markers}</div>`
+      : `<div class="pzl-chat-bubble">${quote}${body}${markers}</div>`;
+    const stateMarkup = (stateText || (mine && m.directTo)) ? `<div class="pzl-chat-state">${stateText}</div>` : '';
+    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${groupTime}${messageContent}${stateMarkup}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
   }
   function chatMessageInActiveThread(m) {
     if (activeChatPeer === 'group') return !m.directTo;
@@ -2311,7 +2324,9 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
     const dayNodes = box.querySelectorAll('.pzl-chat-day');
     const lastDay = dayNodes.length ? dayNodes[dayNodes.length - 1].dataset.day : '';
     if (lastDay !== day) box.insertAdjacentHTML('beforeend', `<div class="pzl-chat-day" data-day="${h(day)}"><span>${h(chatDateLabel(m.sentAt))}</span></div>`);
-    box.insertAdjacentHTML('beforeend', chatMessageHtml(m, favoriteChatMessages()));
+    const visibleThread = currentThreadMessages().filter(item => !needle || `${item.name} ${item.text}`.toLocaleLowerCase('vi').includes(needle));
+    const previousMessage = visibleThread.length > 1 ? visibleThread[visibleThread.length - 2] : null;
+    box.insertAdjacentHTML('beforeend', chatMessageHtml(m, favoriteChatMessages(), !sameChatMessageGroup(previousMessage, m)));
     if (atBottom) box.scrollTop = box.scrollHeight;
     renderReplyPreview();
     renderConversations();
@@ -2327,7 +2342,11 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
     if (!row) { renderChat(); return; }
     const oldTop = box.scrollTop;
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 64;
-    const holder = document.createElement('div'); holder.innerHTML = chatMessageHtml(m, favoriteChatMessages());
+    const needle = (messageSearch || '').trim().toLocaleLowerCase('vi');
+    const visibleThread = currentThreadMessages().filter(item => !needle || `${item.name} ${item.text}`.toLocaleLowerCase('vi').includes(needle));
+    const index = visibleThread.findIndex(item => (m.messageId && item.messageId === m.messageId) || (m.clientMessageId && item.clientMessageId === m.clientMessageId));
+    const showGroupTime = index <= 0 || !sameChatMessageGroup(visibleThread[index - 1], m);
+    const holder = document.createElement('div'); holder.innerHTML = chatMessageHtml(m, favoriteChatMessages(), showGroupTime);
     const replacement = holder.firstElementChild;
     if (replacement) row.replaceWith(replacement);
     if (atBottom) box.scrollTop = box.scrollHeight; else box.scrollTop = oldTop;
@@ -2339,7 +2358,7 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
       if (m.from !== me.id || !m.directTo || !m.messageId) return;
       const row = [...box.querySelectorAll('.pzl-chat-row[data-chat-message-id]')]
         .find(el => el.dataset.chatMessageId === String(m.messageId));
-      const time = row?.querySelector('.pzl-chat-time');
+      const time = row?.querySelector('.pzl-chat-state');
       if (!time) return;
       const readKey = `${m.directTo}|${me.id}`;
       const isRead = Number(chatReadMarkers.get(readKey)||0) >= Number(m.eventId);
@@ -2383,11 +2402,14 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
     const visibleMessages = currentThreadMessages().filter(m => !needle || `${m.name} ${m.text}`.toLocaleLowerCase('vi').includes(needle));
     let lastDay = '';
     const favorites = favoriteChatMessages();
+    let previousMessage = null;
     const markup = visibleMessages.map(m => {
       const day = chatDateKey(m.sentAt);
       let divider = '';
       if (day !== lastDay) { divider = `<div class="pzl-chat-day" data-day="${h(day)}"><span>${h(chatDateLabel(m.sentAt))}</span></div>`; lastDay = day; }
-      return divider + chatMessageHtml(m, favorites);
+      const showGroupTime = !sameChatMessageGroup(previousMessage, m);
+      previousMessage = m;
+      return divider + chatMessageHtml(m, favorites, showGroupTime);
     }).join('') || `<div class="pzl-chat-empty"><span>👋</span><b>${needle?'Không tìm thấy tin nhắn':'Chưa có tin nhắn'}</b><small>${needle?'Thử từ khóa khác.':'Hãy gửi lời chào đầu tiên trong cuộc trò chuyện.'}</small></div>`;
     if (box.innerHTML !== markup) box.innerHTML = markup;
     box.dataset.pzRenderedThread = threadKey;
@@ -6892,6 +6914,10 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     pzAfter('renderAll', () => { syncChatFabVisibility(); updateChatFabBadge(); });
     pzAfter('switchTab', syncChatFabVisibility);
   }
+
+  // Used by the video floating-window UI to reopen the existing call pane without
+  // pushing a duplicate navigation-history entry.
+  window.PZOpenCallPane = () => show('call', { noHistory:true });
 
   setInterval(() => {
     if (document.hidden) return;

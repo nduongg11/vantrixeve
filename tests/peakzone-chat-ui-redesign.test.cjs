@@ -43,5 +43,5 @@ test('Vân Trì chat controls use a consistent inline SVG icon set like the supp
   assert.match(ui, /searchIcon\.innerHTML\s*=\s*'<svg/, 'search should use a vector magnifier');
   assert.match(ui, /compose\.innerHTML\s*=\s*'<svg/, 'compose action should use a vector pencil');
   assert.match(ui, /data-vt-chat-nav="games"[\s\S]*?M8 4h8v3a4 4 0 0 1-8 0/, 'games tab should use a trophy icon');
-  assert.match(ui, /vt-chat-list-logo[\s\S]*?VÂN TRÌ/, 'header should show the Vân Trì club mark');
+  assert.match(ui, /vt-chat-list-logo[\s\S]*?<img[^>]*alt="Vân Trì Pickleball Club"/, 'header should show the Vân Trì club mark');
 });

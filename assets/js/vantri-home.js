@@ -81,21 +81,30 @@
       body.pz-guest-mode.pz-peakzone-main-home #mainApp main { padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important; }
       body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard { display:block!important; max-width:760px!important; padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important; }
       body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #gSecLive #gGuestLobbyQueue.pz-home-legacy-queue { display:block!important; }
-      /* Nút Thoát duy nhất nằm ở góc trên bên phải header trang chủ chính.
-         Nút này dùng sẵn pzGuestLogoutWithSummary để hiện ảnh tổng kết phiên. */
+      /* Main PeakZone page: keep all header content below the device safe area. */
       body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-topbar {
+        position:sticky!important;top:0!important;z-index:35!important;
         display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;
+        padding-top:calc(12px + env(safe-area-inset-top,0px))!important;
       }
-      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-topbar > .pz-guest-logout {
+      /* The single red exit button sits beside the greeting, not beside the brand bar. */
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-main-home-greeting-row {
+        display:flex!important;align-items:center!important;justify-content:space-between!important;
+        gap:10px!important;width:100%!important;min-width:0!important;margin-top:8px!important;
+      }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-main-home-greeting-row > h2 {
+        flex:1 1 auto!important;min-width:0!important;margin:0!important;line-height:1.2!important;
+      }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-main-home-greeting-row > .pz-guest-logout {
         display:inline-flex!important;align-items:center!important;justify-content:center!important;
-        flex:0 0 auto!important;align-self:flex-start!important;margin-left:auto!important;
+        flex:0 0 auto!important;align-self:center!important;margin:0 0 0 auto!important;
         min-height:38px!important;padding:8px 15px!important;white-space:nowrap!important;
-        border:1px solid rgba(254,205,211,.55)!important;border-radius:999px!important;
+        border:1px solid rgba(254,205,211,.72)!important;border-radius:999px!important;
         background:linear-gradient(120deg,#be123c,#e11d48)!important;color:#fff!important;
         font-size:12px!important;font-weight:950!important;line-height:1!important;
-        box-shadow:0 5px 14px rgba(190,18,60,.28)!important;
+        box-shadow:0 5px 14px rgba(190,18,60,.32)!important;
       }
-      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-topbar > .pz-guest-logout:disabled {opacity:.65!important;cursor:wait!important;}
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-main-home-greeting-row > .pz-guest-logout:disabled {opacity:.65!important;cursor:wait!important;}
       #guestHomeCard #pzMainHomeLogoutBar {display:none!important;}
       html body.vt-profile-open.vt-profile-own #pzl #vtProfile.vt-personal-profile-screen {
         display:block!important; visibility:visible!important; opacity:1!important; pointer-events:auto!important;
@@ -181,8 +190,20 @@
     if (!box) return false;
     box.querySelector('#pzMainHomeLogoutBar')?.remove();
     const header = box.querySelector('.pz-guest-topbar');
-    const button = header?.querySelector('.pz-guest-logout');
-    if (!button) return false;
+    const welcome = box.querySelector('.pz-guest-welcome');
+    const title = welcome?.querySelector('h2');
+    const button = box.querySelector('#pzMainHomeLogout') || header?.querySelector('.pz-guest-logout') || box.querySelector('.pz-guest-logout');
+    if (!button || !welcome || !title) return false;
+
+    let row = welcome.querySelector('.pz-main-home-greeting-row');
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'pz-main-home-greeting-row';
+      title.parentNode.insertBefore(row, title);
+    }
+    if (title.parentElement !== row) row.prepend(title);
+    if (button.parentElement !== row) row.append(button);
+
     button.id = 'pzMainHomeLogout';
     button.type = 'button';
     button.setAttribute('aria-label', 'Thoát tài khoản PeakZone');

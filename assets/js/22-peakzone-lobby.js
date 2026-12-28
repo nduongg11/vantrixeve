@@ -94,7 +94,15 @@
 
   function renderMemberRows(list, room, view) {
     const memberName = e => window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(e, 'both') : h(e.name);
-    const row = e => `<div class="row"><span>${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span>${room ? statusText(e, room) : ''}</div>`;
+    const kickButton = e => {
+      const digits = dg(e.phone);
+      const isSelf = String(e.id || '') === String(me?.id || '');
+      const canKick = !!me?.isOwnerLounge && !isSelf && !e.is_owner && digits.length >= 9 && digits.length <= 15;
+      if (!canKick) return '';
+      const inMatch = String(e.queue_status || '') === 'in_match';
+      return `<button type="button" data-lobby-kick="${h(e.id)}" ${inMatch ? 'disabled aria-disabled="true" title="Không thể mời ra khi đang thi đấu"' : ''} style="flex:0 0 auto;min-height:32px;padding:6px 10px;border-radius:9px;border:1px solid ${inMatch ? '#64748b' : '#fb7185'};background:${inMatch ? '#334155' : 'rgba(190,18,60,.22)'};color:${inMatch ? '#cbd5e1' : '#fecdd3'};font-size:11px;font-weight:900">${inMatch ? 'ĐANG ĐẤU' : 'MỜI RA'}</button>`;
+    };
+    const row = e => `<div class="row" style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:0">${memberName(e)}${e.id === me?.id ? (me?.isOwnerLounge ? ' (chủ sân)' : ' (bạn)') : (e.is_owner ? ' (chủ sân)' : '')}${muted.has(e.id) ? ' 🔇 Đã khóa' : ''}</span><span style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap">${room ? statusText(e, room) : ''}${kickButton(e)}</span></div>`;
     if (view === 'all') return list.map(row).join('') || '<p>Chưa có người điểm danh.</p>';
     const groups = new Map();
     list.forEach(e => (Array.isArray(e.time_slots) ? e.time_slots : []).forEach(slot => {
@@ -574,6 +582,68 @@
     } catch (e) { toast('Thao tác thất bại: ' + (e?.message || 'lỗi mạng'), 'error'); }
     renderOwner();
   }
+  async function kickLoungeMember(code, memberId, button) {
+    if (!me?.isOwnerLounge || session?.role !== 'admin') {
+      toast('Chỉ chủ sân mới được mời thành viên ra khỏi Sảnh Trà Đá.', 'error');
+      return false;
+    }
+    const roomCode = String(code || me.room || '').toUpperCase();
+    const target = (cache[roomCode] || []).find(row => String(row.id) === String(memberId));
+    if (!target) {
+      toast('Thành viên không còn trong sảnh. Hãy làm mới danh sách.', 'warning');
+      await refresh().catch(fail);
+      return false;
+    }
+    if (target.is_owner || String(target.id) === String(me.id)) {
+      toast('Không thể mời tài khoản chủ sân ra khỏi sảnh.', 'error');
+      return false;
+    }
+    if (String(target.queue_status || '') === 'in_match') {
+      toast('Thành viên đang thi đấu. Không thể mời ra giữa trận.', 'warning');
+      return false;
+    }
+    if (dg(target.phone).length < 9) {
+      toast('Không xác định được thành viên để mời ra. Hãy tải lại danh sách sảnh.', 'error');
+      return false;
+    }
+    const label = String(target.name || 'thành viên').slice(0, 60);
+    if (!window.confirm(`Mời ${label} ra khỏi Sảnh Trà Đá Vân Trì?
+
+Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số điện thoại hiện tại. Chủ sân có thể cho phép lại bằng thao tác thêm thành viên từ màn hình quản lý.`)) return false;
+
+    const owner = window.PZOwner;
+    if (!owner) { toast('Không tải được xác thực chủ sân.', 'error'); return false; }
+    const token = await owner.login();
+    if (token === 'absent') { toast('Máy chủ chưa có RPC kick thành viên. Hãy chạy SQL83 trước.', 'error'); return false; }
+    if (!token) return false;
+
+    if (button) { button.disabled = true; button.textContent = 'ĐANG MỜI…'; }
+    try {
+      const result = await rpcWithTimeout('pz_lobby_owner_kick', {
+        p_owner: token,
+        p_room: roomCode,
+        p_member: String(memberId)
+      }, 12000);
+      if (result?.status === 'ok') {
+        await refresh();
+        toast(`Đã mời ${label} ra khỏi Sảnh Trà Đá.`, 'success');
+        return true;
+      }
+      if (result?.status === 'in_match') toast('Thành viên đang thi đấu; hãy kết thúc trận trước khi mời ra.', 'warning');
+      else if (result?.status === 'gone') toast('Thành viên đã rời sảnh hoặc không còn hoạt động.', 'info');
+      else if (result?.status === 'owner_member') toast('Không thể mời tài khoản chủ sân ra khỏi sảnh.', 'error');
+      else if (result?.status === 'unauthorized') toast('Phiên chủ sân không hợp lệ. Hãy đăng nhập lại.', 'error');
+      else if (result?.status === 'no_room') toast('Không tìm thấy phòng trong dữ liệu máy chủ.', 'error');
+      else toast('Chưa mời được thành viên ra khỏi sảnh. Mã trạng thái: ' + String(result?.status || 'unknown'), 'error');
+      return false;
+    } catch (error) {
+      toast('Lỗi khi mời thành viên: ' + String(error?.message || 'lỗi mạng'), 'error');
+      return false;
+    } finally {
+      if (button?.isConnected) { button.disabled = false; renderPanel(); }
+    }
+  }
+
   async function toggleLog(code) {
     if (!showLog && !(await window.PZOwner.login())) return;
     showLog = !showLog;
@@ -4467,7 +4537,210 @@
       if (session?.role === 'guest') document.body.classList.add('pz-peakzone-main-home');
     } catch (_) {}
   }
-  function show(t) {
+
+  // In-app navigation history for Sảnh Trà Đá. A back action must restore the
+  // exact previous view (including the screen underneath the lounge), never
+  // hard-route to the PeakZone main homepage unless the user chooses Home.
+  const loungeNavigation = { stack: [], origin: null, restoring: false };
+  const LOUNGE_BODY_CLASSES = [
+    'pz-lounge-active', 'pz-peakzone-main-home', 'pz-board-ui',
+    'pz-games-overlay-open', 'vt-chat-screen-active', 'vt-profile-open',
+    'vt-profile-own', 'vt-profile-public'
+  ];
+  const LOUNGE_ROOT_CLASSES = [
+    'pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus',
+    'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode',
+    'pzl-call-mode', 'vt-profile-mode'
+  ];
+
+  function captureLoungeNavigationSnapshot(kind) {
+    const root = $('pzl');
+    const community = $('pzCommunityRoot');
+    const main = $('mainApp');
+    const paneScroll = {};
+    ['list', 'game', 'chat', 'call', 'boardrooms'].forEach(name => {
+      const pane = $('pzlPane-' + name);
+      if (pane) paneScroll[name] = pane.scrollTop || 0;
+    });
+    const navState = [];
+    document.querySelectorAll('#vtNav [data-nav], #pzHomeBottomNav [data-home-tab], #pzl nav [data-tab]').forEach(button => {
+      navState.push({
+        selector: button.matches('#vtNav [data-nav]') ? `#vtNav [data-nav="${button.dataset.nav}"]` :
+          button.matches('#pzHomeBottomNav [data-home-tab]') ? `#pzHomeBottomNav [data-home-tab="${button.dataset.homeTab}"]` :
+          `#pzl nav [data-tab="${button.dataset.tab}"]`,
+        active: button.classList.contains('sel') || button.classList.contains('is-active') || button.classList.contains('on'),
+        ariaCurrent: button.getAttribute('aria-current')
+      });
+    });
+    return {
+      kind: kind || (root && !root.hidden ? 'lounge' : 'outside'),
+      tab,
+      rootHidden: root ? !!root.hidden : true,
+      rootAriaHidden: root?.getAttribute('aria-hidden'),
+      rootDisplay: root?.style.display || '',
+      rootClasses: Object.fromEntries(LOUNGE_ROOT_CLASSES.map(name => [name, !!root?.classList.contains(name)])),
+      bodyClasses: Object.fromEntries(LOUNGE_BODY_CLASSES.map(name => [name, document.body.classList.contains(name)])),
+      htmlPzcModalOpen: document.documentElement.classList.contains('pzc-modal-open'),
+      bodyPzcModalOpen: document.body.classList.contains('pzc-modal-open'),
+      bodyOverflow: document.body.style.overflow || '',
+      mainHidden: main ? !!main.hidden : null,
+      mainClassHidden: main?.classList.contains('hidden') || false,
+      mainDisplay: main?.style.display || '',
+      communityOpen: !!community?.classList.contains('open'),
+      communityScrollTop: community?.querySelector('.pzc-body')?.scrollTop || 0,
+      ownerHubOpen: !!(ownerHubOpen && session?.role === 'admin'),
+      rootScrollTop: root?.querySelector('main')?.scrollTop || 0,
+      paneScroll,
+      boardHubHidden: $('pzlBoardHub') ? !!$('pzlBoardHub').hidden : true,
+      publicBoardsHidden: $('pzlPublicBoards') ? !!$('pzlPublicBoards').hidden : true,
+      memberView,
+      ownerView,
+      activeChatPeer,
+      threadOpen: !!$('pzlMessenger')?.classList.contains('thread-open'),
+      navState,
+      scrollX: window.scrollX || 0,
+      scrollY: window.scrollY || 0,
+      focusId: document.activeElement?.id || ''
+    };
+  }
+
+  function captureLoungeOriginIfNeeded() {
+    const root = $('pzl');
+    if (!root || !root.hidden || loungeNavigation.origin) return;
+    loungeNavigation.origin = captureLoungeNavigationSnapshot('outside');
+    loungeNavigation.stack.length = 0;
+  }
+
+  function pushLoungeNavigationSnapshot() {
+    if (loungeNavigation.restoring) return;
+    const root = $('pzl');
+    if (!root || root.hidden) return;
+    const snapshot = captureLoungeNavigationSnapshot('lounge');
+    const previous = loungeNavigation.stack[loungeNavigation.stack.length - 1];
+    const same = previous && previous.tab === snapshot.tab &&
+      previous.boardHubHidden === snapshot.boardHubHidden &&
+      previous.publicBoardsHidden === snapshot.publicBoardsHidden &&
+      previous.threadOpen === snapshot.threadOpen;
+    if (!same) loungeNavigation.stack.push(snapshot);
+    if (loungeNavigation.stack.length > 24) loungeNavigation.stack.shift();
+  }
+
+  function restoreLoungeNavigationSnapshot(snapshot) {
+    if (!snapshot) return false;
+    const root = $('pzl');
+    loungeNavigation.restoring = true;
+    try {
+      if (snapshot.kind === 'lounge') {
+        if (!root) return false;
+        root.hidden = false;
+        root.removeAttribute('aria-hidden');
+        root.style.removeProperty('display');
+        memberView = snapshot.memberView || memberView;
+        ownerView = snapshot.ownerView || ownerView;
+        if (tab !== snapshot.tab) show(snapshot.tab, { noHistory: true });
+        else {
+          // Re-render the current pane without pushing a new history entry.
+          show(snapshot.tab, { noHistory: true });
+        }
+        LOUNGE_ROOT_CLASSES.forEach(name => root.classList.toggle(name, !!snapshot.rootClasses?.[name]));
+        LOUNGE_BODY_CLASSES.forEach(name => document.body.classList.toggle(name, !!snapshot.bodyClasses?.[name]));
+        const boardHub = $('pzlBoardHub'), publicBoards = $('pzlPublicBoards');
+        if (boardHub) boardHub.hidden = !!snapshot.boardHubHidden;
+        if (publicBoards) publicBoards.hidden = !!snapshot.publicBoardsHidden;
+        const mainPane = root.querySelector('main');
+        if (mainPane) mainPane.scrollTop = snapshot.rootScrollTop || 0;
+        Object.entries(snapshot.paneScroll || {}).forEach(([name, top]) => {
+          const pane = $('pzlPane-' + name);
+          if (pane) pane.scrollTop = Number(top) || 0;
+        });
+        if (snapshot.threadOpen) {
+          activeChatPeer = snapshot.activeChatPeer || 'group';
+          $('pzlMessenger')?.classList.add('thread-open');
+          renderChat();
+        }
+      } else {
+        // Restore the screen that was visible before Sảnh Trà Đá was opened.
+        if (root) {
+          root.hidden = !!snapshot.rootHidden;
+          if (snapshot.rootAriaHidden == null) root.removeAttribute('aria-hidden');
+          else root.setAttribute('aria-hidden', snapshot.rootAriaHidden);
+          if (snapshot.rootDisplay) root.style.display = snapshot.rootDisplay;
+          else root.style.removeProperty('display');
+          LOUNGE_ROOT_CLASSES.forEach(name => root.classList.toggle(name, !!snapshot.rootClasses?.[name]));
+        }
+        LOUNGE_BODY_CLASSES.forEach(name => document.body.classList.toggle(name, !!snapshot.bodyClasses?.[name]));
+        document.documentElement.classList.toggle('pzc-modal-open', !!snapshot.htmlPzcModalOpen);
+        document.body.classList.toggle('pzc-modal-open', !!snapshot.bodyPzcModalOpen);
+        document.body.style.overflow = snapshot.bodyOverflow || '';
+        const main = $('mainApp');
+        if (main && snapshot.mainHidden !== null) main.hidden = !!snapshot.mainHidden;
+        if (main) {
+          main.classList.toggle('hidden', !!snapshot.mainClassHidden);
+          if (snapshot.mainDisplay) main.style.display = snapshot.mainDisplay;
+          else main.style.removeProperty('display');
+        }
+        const community = $('pzCommunityRoot');
+        const communityCurrentlyOpen = !!community?.classList.contains('open');
+        if (snapshot.communityOpen && !communityCurrentlyOpen) window.PZOpenCommunity?.();
+        else if (!snapshot.communityOpen && communityCurrentlyOpen) window.PZCloseCommunity?.();
+        if (community && snapshot.communityOpen) {
+          const body = community.querySelector('.pzc-body');
+          if (body) body.scrollTop = snapshot.communityScrollTop || 0;
+        }
+        (snapshot.navState || []).forEach(item => {
+          const button = document.querySelector(item.selector);
+          if (!button) return;
+          button.classList.toggle('sel', !!item.active);
+          button.classList.toggle('is-active', !!item.active);
+          button.classList.toggle('on', !!item.active);
+          if (item.ariaCurrent == null) button.removeAttribute('aria-current');
+          else button.setAttribute('aria-current', item.ariaCurrent);
+        });
+        window.scrollTo?.({ left: snapshot.scrollX || 0, top: snapshot.scrollY || 0, behavior: 'auto' });
+        if (snapshot.ownerHubOpen && session?.role === 'admin') {
+          ownerHubOpen = true;
+          renderOwnerLobbyDashboard();
+        } else if (ownerHubOpen) {
+          ownerHubOpen = false;
+          $('pzlOwnerLobbyHub')?.remove();
+        }
+      }
+      if (snapshot.focusId) {
+        const focus = $(snapshot.focusId);
+        if (focus?.isConnected && typeof focus.focus === 'function') {
+          try { focus.focus({ preventScroll: true }); } catch (_) { focus.focus(); }
+        }
+      }
+      return true;
+    } finally {
+      loungeNavigation.restoring = false;
+    }
+  }
+
+  function goBackLounge(fallback = 'list') {
+    const root = $('pzl');
+    if (root?.classList.contains('pzl-chat-floating-shell')) return closeFloatingChatWindow();
+    const previous = loungeNavigation.stack.pop();
+    if (previous) return restoreLoungeNavigationSnapshot(previous);
+    if (loungeNavigation.origin) {
+      const origin = loungeNavigation.origin;
+      loungeNavigation.origin = null;
+      loungeNavigation.stack.length = 0;
+      return restoreLoungeNavigationSnapshot(origin);
+    }
+    // Safe fallback: remain inside the lounge. Never force the PeakZone main
+    // homepage just because the entry screen could not be determined.
+    if (root && !root.hidden && fallback && tab !== fallback) {
+      show(fallback, { noHistory: true });
+      root.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus');
+      document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
+      return true;
+    }
+    return !!(root && !root.hidden);
+  }
+
+  function show(t, options = {}) {
+    if (!options.noHistory && !loungeNavigation.restoring && tab !== t) pushLoungeNavigationSnapshot();
     activateLoungeSurface();
     tab = t; pick = -1;
     const shell = $('pzl');
@@ -4554,6 +4827,8 @@
     catch (error) { console.warn('[PeakZone games hub] build failed', error); return false; }
     const root = $('pzl');
     if (!root) return false;
+    const wasHidden = !!root.hidden;
+    if (wasHidden) captureLoungeOriginIfNeeded();
     // Always leave floating-chat mode before opening the full-screen games page.
     // Otherwise a previous chat bubble can keep the shell transparent/small and
     // make the old Sảnh Trà Đá page appear mixed with the board catalog.
@@ -4562,7 +4837,7 @@
     root.removeAttribute('aria-hidden');
     root.style.removeProperty('display');
     document.body.classList.add('pz-board-ui', 'pz-games-overlay-open');
-    show('boardrooms');
+    show('boardrooms', { noHistory: wasHidden });
     window.PZSetLoungeNavActive?.('game');
     const gameDockButton = document.querySelector('#vtNav [data-nav="game"]');
     if (gameDockButton) {
@@ -5653,7 +5928,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
 
 `;
     document.head.appendChild(css);
-    const el = document.createElement('div'); el.id = 'pzl';
+    const el = document.createElement('div'); el.id = 'pzl'; el.hidden = true;
     el.innerHTML = `<header class="row" style="padding-top:calc(8px + env(safe-area-inset-top,0px))"><b id="pzlTitle"></b><span><button type="button" data-do="hide">Thu nhỏ</button></span></header>
 <div id="pzlLobbyStatus"><p id="pzlHint">Đang khôi phục trạng thái sảnh chờ…</p><button type="button" id="pzlStart" data-do="start" class="start">🎾 BẮT ĐẦU XÉ VÉ</button><div id="pzlInvite"></div><div id="pzlConnectionStatus" hidden role="status" aria-live="polite" style="margin-top:8px;padding:10px 12px;border:1px solid #f59e0b;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700"><span data-connection-message></span><button type="button" data-do="retry" style="margin-left:8px;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 10px">Thử kết nối lại</button></div></div>
 <nav>${[['list', '🎟️ Điểm danh'], ['boardrooms', '♟ Phòng cờ'], ['chat', '💬 Chat'], ['call', '📹 Mic/Video']].map(([k, l]) => `<button type="button" id="pzlTab-${k}" data-tab="${k}">${l}</button>`).join('')}</nav>
@@ -5791,6 +6066,13 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       // Cho phép mở mục này ngay cả khi người dùng chưa điểm danh / chưa kết nối sảnh.
       if (d.tab === 'boardrooms') { window.PZOpenGamesHub?.(); return; }
       if (!me) return;
+      else if (d.lobbyKick) {
+        ev.preventDefault(); ev.stopPropagation();
+        kickLoungeMember(me.room, d.lobbyKick, b).catch(error => {
+          console.warn('[PeakZone lobby kick]', error);
+          toast('Chưa mời được thành viên ra khỏi sảnh.', 'error');
+        });
+      }
       else if (d.tab) { show(d.tab); syncChatFabVisibility(); }
       else if (d.chatBubbleEnable !== undefined) { setChatFabDismissed(false); renderChatHeads(); syncChatFabVisibility(); toast('Đã bật bong bóng Trà đá Vân Trì. Biểu tượng sẽ nằm ở góc dưới màn hình.','success'); }
       else if (d.pzInstallApp !== undefined) { ev.preventDefault(); installPeakZonePwa(); }
@@ -5809,7 +6091,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       else if (d.chatFloatClose !== undefined) { ev.preventDefault(); ev.stopPropagation(); closeFloatingChatWindow(); }
       else if (d.chatExit !== undefined) {
         if (el.classList.contains('pzl-chat-floating-shell')) closeFloatingChatWindow();
-        else show('list');
+        else goBackLounge('list');
       }
       else if (d.chatDeleteThread !== undefined) { ev.preventDefault(); ev.stopPropagation(); deleteChatThreadLocal(d.chatDeleteThread); }
       else if (d.chatBack !== undefined) {
@@ -5851,6 +6133,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       else if (d.chatRecall) { openChatMoreMessage = ''; recallChatMessage(d.chatRecall); }
       else if (d.boardOpen === 'chess' || d.boardOpen === 'xiangqi') openBoardGame(d.boardOpen).catch(error => { console.warn('[PeakZone game entry]', error); show('boardrooms'); });
       else if (d.boardOpen === 'public') {
+        pushLoungeNavigationSnapshot();
         const publicView = $('pzlPublicBoards');
         const publicMount = $('pzlPublicBoardsMount');
         if (!publicView || !publicMount || typeof window.PZBoardRooms?.mount !== 'function') {
@@ -5868,7 +6151,7 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
           toast('Không mở được Phòng cờ. Vui lòng thử lại.', 'error');
         }
       }
-      else if (d.boardBack || d.boardMenu) show('boardrooms');
+      else if (d.boardBack || d.boardMenu) goBackLounge('boardrooms');
       else if (d.memberView) { memberView = d.memberView; renderPanel(); }
       else if (d.memberEdit) {
         if (me.socialOnly || me.dailyResetRequired) startAttendanceToday();
@@ -5876,22 +6159,11 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       }
       else if (d.ownerView) { ownerView = d.ownerView; renderOwner(); }
       else if (d.do === 'hide') {
-        if (el.classList.contains('pzl-board-home-focus') || el.classList.contains('pzl-game-page-focus')) {
-          // Back from the board catalog/game returns to Sảnh Trà Đá, not to
-          // the legacy main homepage and not to a half-hidden overlay.
-          show('list');
-          el.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus');
-          document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
-        } else {
-          el.hidden = true;
-          el.classList.remove('pzl-board-home-focus', 'pzl-game-page-focus', 'pzl-private-game-focus', 'pzl-chat-floating-shell', 'pzl-chat-floating-list', 'chat-mobile-mode');
-          document.body.classList.remove('pz-board-ui', 'pz-games-overlay-open');
-          deactivateLoungeSurface();
-        }
+        goBackLounge('list');
       }
       else if (d.do === 'leave') leave();
       else if (d.do === 'start') setReady(!me.ready);
-      else if (d.callLobby !== undefined) show('list');
+      else if (d.callLobby !== undefined) goBackLounge('list');
       else if (d.call === 'end') hangUp();
       else if (d.call === 'invite-member') openGroupCallInvitePicker();
       else if (d.call === 'mic') callUp(false);
@@ -6112,6 +6384,16 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
       if (result?.status !== 'ok' || !result.token || !result.session_id || !result.id) {
         throw new Error(result?.status === 'no_room' ? 'Phòng không còn tồn tại.' : 'Không thể vào sảnh giao lưu: ' + String(result?.status || 'lỗi máy chủ'));
       }
+      try {
+        build();
+        const loungeRoot = $('pzl');
+        if (loungeRoot && !document.body.classList.contains('pz-lounge-active')) {
+          loungeRoot.hidden = true;
+          captureLoungeOriginIfNeeded();
+        }
+      } catch (buildError) {
+        throw new Error('Không chuẩn bị được màn hình Sảnh Trà Đá: ' + String(buildError?.message || buildError));
+      }
       ownerHubOpen = false;
       $('pzlOwnerLobbyHub')?.remove();
       me = {
@@ -6159,12 +6441,43 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
   fab.style.cssText = 'position:fixed;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9999;background:#65a30d;color:#fff;font-weight:700;font-size:12px;line-height:1.2;padding:8px 12px;border-radius:999px;box-shadow:0 4px 14px #0008;white-space:nowrap;min-height:34px';
   async function openLobby() {
     if (session?.role === 'admin') {
-      if (me?.isOwnerLounge && $('pzl')) { $('pzl').hidden = false; syncChatFabVisibility(); return true; }
+      const existingRoot = $('pzl');
+      if (me?.isOwnerLounge && existingRoot) {
+        if (existingRoot.hidden && !document.body.classList.contains('pz-lounge-active')) {
+          captureLoungeOriginIfNeeded();
+        }
+        activateLoungeSurface();
+        existingRoot.hidden = false;
+        existingRoot.removeAttribute('aria-hidden');
+        syncChatFabVisibility();
+        return true;
+      }
       const opened = openOwnerLobbyDashboard(); syncChatFabVisibility(); return opened;
     }
     if (session?.role !== 'guest') return false;
+    try { build(); }
+    catch (buildError) { fail(buildError); return false; }
+    const root = $('pzl');
+    if (!root) return false;
+    const loungeAlreadyActive = !root.hidden && document.body.classList.contains('pz-lounge-active');
+    if (!loungeAlreadyActive) {
+      // Capture the current screen before join() can call enter() and show the lounge.
+      root.hidden = true;
+      captureLoungeOriginIfNeeded();
+    }
     if (!me) { blockedSession = ''; await join(); }
-    if (me && $('pzl')) { activateLoungeSurface(); $('pzl').hidden = false; syncChatFabVisibility(); return true; }
+    if (me && $('pzl')) {
+      activateLoungeSurface();
+      $('pzl').hidden = false;
+      $('pzl').removeAttribute('aria-hidden');
+      syncChatFabVisibility();
+      return true;
+    }
+    // If the attendance prompt was cancelled, no lounge view was opened.
+    if ($('pzl')?.hidden && !me) {
+      loungeNavigation.origin = null;
+      loungeNavigation.stack.length = 0;
+    }
     toast(problem || 'Chưa vào được sảnh chờ. Hãy kiểm tra lại phiên đăng nhập và mã phòng.', 'error');
     return false;
   }
@@ -6354,19 +6667,6 @@ body.pz-games-overlay-open #mainApp{visibility:hidden!important;pointer-events:n
     if (!opened || !$('pzl')) return false;
     return openFloatingChatWindow(wasVisible, previousTab, 'thread', peerId);
   }
-  // Public profile actions use this bridge instead of guessing a DOM conversation row.
-  // An optional invitation is sent through the same persistent private-chat channel.
-  window.PZOpenPrivateChat = async function (peerId, initialMessage = '') {
-    const id = String(peerId || '');
-    if (!id || id === 'group') return false;
-    const opened = await openFloatingPeerChat(id);
-    if (!opened) return false;
-    const text = String(initialMessage || '').trim().slice(0, 1000);
-    if (!text) return true;
-    const sent = await sendChatPayload({ kind:'text', text }, id, null);
-    if (!sent) throw new Error('Cuộc trò chuyện đã mở nhưng chưa gửi được lời mời.');
-    return true;
-  };
 
   function closeFloatingChatWindow() {
     const root = $('pzl');

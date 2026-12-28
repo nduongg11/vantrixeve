@@ -724,6 +724,12 @@
   async function addReelsComment(postId, content) {
     return api('comment_create', { post_id:String(postId || ''), content:String(content || '').trim().slice(0, 1200) });
   }
+  async function updateReelsVideo(postId, content) {
+    return api('post_update', { post_id:String(postId || ''), content:String(content || '').trim().slice(0, 2200) });
+  }
+  async function deleteReelsVideo(postId) {
+    return api('post_delete', { post_id:String(postId || '') });
+  }
   window.PZCommunityVideoAPI = {
     list:listReelsVideos,
     publishFile:publishReelsVideo,
@@ -731,6 +737,9 @@
     react:reactReelsVideo,
     comments:listReelsComments,
     comment:addReelsComment,
+    update:updateReelsVideo,
+    delete:deleteReelsVideo,
+    currentProfileId:() => String(state.profile?.id || ''),
   };
 
   function openCommunityReels() {
@@ -750,7 +759,7 @@
     if (!script) {
       script = document.createElement('script');
       script.id = 'vtReelsModuleScript';
-      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-upload-02';
+      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-ux-controls-02';
       script.async = true;
     }
     script.dataset.loading = 'true';

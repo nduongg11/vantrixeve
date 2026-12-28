@@ -20,31 +20,23 @@
     const style = document.createElement('style');
     style.id = 'vtWaitExitStyles';
     style.textContent = `
-      #pzl #vtHome .vt-exit-button {
-        display:inline-flex!important;align-items:center!important;justify-content:center!important;
-        box-sizing:border-box!important;min-width:48px!important;min-height:36px!important;
-        padding:0 9px!important;border:1px solid rgba(255,130,130,.55)!important;
-        border-radius:999px!important;background:linear-gradient(120deg,#a9233b,#e34451)!important;
-        color:#fff!important;font-size:11px!important;font-weight:950!important;
-        line-height:1!important;white-space:nowrap!important;box-shadow:0 4px 12px rgba(190,35,55,.22)!important;
-      }
-      #pzl #vtHome .vt-exit-button:disabled {opacity:.6!important;cursor:wait!important;}
-      #pzl #vtHome .vt-top-actions .vt-exit-button {min-height:34px!important;}
+      /* Không đặt nút đăng xuất trong Sảnh Trà Đá/Phòng chờ. Nút thoát chỉ ở
+         header trang chủ PeakZone chính. */
+      #pzl #vtHome .vt-exit-button,
+      #pzl #vtHome .vt-wait-exit { display:none!important; }
       #pzl #pzlPane-list > #vtHome ~ .pzl-rules,
       #pzl #pzlPane-list > #vtHome ~ #pzlCheckinCard,
       #pzl #pzlPane-list > #vtHome ~ #pzlMembers {display:none!important;}
       html body #pzl #vtHome .vt-wait-topbar {
-        grid-template-columns:28px 40px minmax(0,1fr) 34px 34px 48px!important;
+        grid-template-columns:28px 40px minmax(0,1fr) 34px 34px!important;
         gap:5px!important;
       }
       html body #pzl #vtHome .vt-wait-topbar>.vt-wait-bell {grid-column:4!important;}
       html body #pzl #vtHome .vt-wait-topbar>.vt-wait-own-avatar {grid-column:5!important;}
-      html body #pzl #vtHome .vt-wait-topbar>.vt-wait-exit {grid-column:6!important;justify-self:end!important;}
       @media(max-width:380px){
-        html body #pzl #vtHome .vt-wait-topbar {grid-template-columns:25px 36px minmax(0,1fr) 30px 30px 44px!important;gap:4px!important;}
+        html body #pzl #vtHome .vt-wait-topbar {grid-template-columns:25px 36px minmax(0,1fr) 30px 30px!important;gap:4px!important;}
         html body #pzl #vtHome .vt-wait-topbar>.vt-wait-bell {width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;}
         html body #pzl #vtHome .vt-wait-topbar>.vt-wait-own-avatar {width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;}
-        #pzl #vtHome .vt-wait-topbar .vt-wait-exit {min-width:42px!important;min-height:32px!important;padding-inline:6px!important;font-size:10px!important;}
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -89,18 +81,22 @@
       body.pz-guest-mode.pz-peakzone-main-home #mainApp main { padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important; }
       body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard { display:block!important; max-width:760px!important; padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important; }
       body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard #gSecLive #gGuestLobbyQueue.pz-home-legacy-queue { display:block!important; }
-      #guestHomeCard #gSecLive #pzMainHomeLogoutBar {
-        display:none; align-items:center; justify-content:space-between; gap:12px;
-        margin:0 0 12px!important; padding:10px 12px;
-        border:1px solid rgba(248,113,113,.32); border-radius:15px;
-        background:linear-gradient(110deg,rgba(86,24,43,.72),rgba(18,37,68,.96));
+      /* Nút Thoát duy nhất nằm ở góc trên bên phải header trang chủ chính.
+         Nút này dùng sẵn pzGuestLogoutWithSummary để hiện ảnh tổng kết phiên. */
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-topbar {
+        display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;
       }
-      body.pz-peakzone-main-home #guestHomeCard #gSecLive #pzMainHomeLogoutBar { display:flex!important; }
-      #guestHomeCard #gSecLive #pzMainHomeLogoutBar .pz-main-home-exit-copy { display:flex; flex-direction:column; gap:3px; min-width:0; }
-      #guestHomeCard #gSecLive #pzMainHomeLogoutBar .pz-main-home-exit-copy b { color:#fff; font-size:12px; font-weight:900; }
-      #guestHomeCard #gSecLive #pzMainHomeLogoutBar .pz-main-home-exit-copy small { color:#cbd5e1; font-size:10px; line-height:1.3; }
-      #guestHomeCard #gSecLive #pzMainHomeLogout { flex:0 0 auto; min-height:40px; padding:8px 15px; border:1px solid rgba(254,205,211,.35); border-radius:999px; background:linear-gradient(120deg,#be123c,#e11d48); color:#fff; font-size:12px; font-weight:900; box-shadow:0 5px 14px rgba(190,18,60,.22); }
-      #guestHomeCard #gSecLive #pzMainHomeLogout:disabled { opacity:.65; cursor:wait; }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-topbar > .pz-guest-logout {
+        display:inline-flex!important;align-items:center!important;justify-content:center!important;
+        flex:0 0 auto!important;align-self:flex-start!important;margin-left:auto!important;
+        min-height:38px!important;padding:8px 15px!important;white-space:nowrap!important;
+        border:1px solid rgba(254,205,211,.55)!important;border-radius:999px!important;
+        background:linear-gradient(120deg,#be123c,#e11d48)!important;color:#fff!important;
+        font-size:12px!important;font-weight:950!important;line-height:1!important;
+        box-shadow:0 5px 14px rgba(190,18,60,.28)!important;
+      }
+      body.pz-guest-mode.pz-peakzone-main-home #guestHomeCard .pz-guest-topbar > .pz-guest-logout:disabled {opacity:.65!important;cursor:wait!important;}
+      #guestHomeCard #pzMainHomeLogoutBar {display:none!important;}
       html body.vt-profile-open.vt-profile-own #pzl #vtProfile.vt-personal-profile-screen {
         display:block!important; visibility:visible!important; opacity:1!important; pointer-events:auto!important;
         position:fixed!important; inset:0!important; z-index:10080!important; overflow-x:hidden!important; overflow-y:auto!important;
@@ -176,36 +172,22 @@
     if (lounge && utilities?.contains(lounge)) box.insertBefore(lounge, live);
   }
 
-  // The Sảnh Trà Đá redesign removes the original guest topbar (including its
-  // logout control). Re-create a dedicated exit control only inside PeakZone's
-  // own Live section; it stays hidden while the user is in the lounge/chat UI.
+  // Use the real logout button already rendered in the PeakZone main-home
+  // header. Remove the old duplicate that used to sit beside the match section.
+  // The original button calls pzGuestLogoutWithSummary(), which presents the
+  // session-ending image before clearing the guest session.
   function ensurePeakZoneMainHomeLogout() {
     const box = $('guestHomeCard');
-    const live = box?.querySelector('#gSecLive');
-    if (!box || !live) return false;
-    let bar = live.querySelector('#pzMainHomeLogoutBar');
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'pzMainHomeLogoutBar';
-      bar.setAttribute('aria-label', 'Thoát tài khoản PeakZone');
-      bar.innerHTML = `
-        <span class="pz-main-home-exit-copy"><b>PEAKZONE · TRỰC TIẾP</b><small>Thoát tài khoản và xem ảnh tổng kết phiên</small></span>
-        <button type="button" id="pzMainHomeLogout" class="pz-guest-logout" aria-label="Thoát tài khoản PeakZone">Thoát</button>`;
-      live.prepend(bar);
-    }
-    const button = bar.querySelector('#pzMainHomeLogout');
-    if (button && !button.dataset.pzBound) {
-      button.dataset.pzBound = '1';
-      button.addEventListener('click', async () => {
-        if (button.disabled) return;
-        if (typeof window.pzGuestLogoutWithSummary !== 'function') {
-          if (typeof window.toast === 'function') window.toast('Chức năng tổng kết phiên chưa tải xong. Vui lòng tải lại trang.', 'error');
-          return;
-        }
-        try { await window.pzGuestLogoutWithSummary(); }
-        catch (error) { console.error('[PeakZone main-home logout]', error); }
-      });
-    }
+    if (!box) return false;
+    box.querySelector('#pzMainHomeLogoutBar')?.remove();
+    const header = box.querySelector('.pz-guest-topbar');
+    const button = header?.querySelector('.pz-guest-logout');
+    if (!button) return false;
+    button.id = 'pzMainHomeLogout';
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Thoát tài khoản PeakZone');
+    button.setAttribute('title', 'Thoát và xem ảnh kết thúc phiên');
+    button.classList.add('pz-main-home-exit');
     return true;
   }
 
@@ -1333,14 +1315,27 @@
     const parsed = Date.parse(value || '');
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   };
+  const ownLobbyRow = () => {
+    const me = getMe();
+    if (!me?.id) return null;
+    const rows = getMembers();
+    return rows.find(person => String(person?.id || '') === String(me.id))
+      || rows.find(person => phoneDigits(person?.phone) && phoneDigits(person.phone) === phoneDigits(me.phone))
+      || null;
+  };
+  const meQueueStatusFallback = () => String(getMe()?.queueStatus || '').toLowerCase();
+  const isOwnQueueInMatch = () => {
+    const row = ownLobbyRow();
+    const status = String(row?.queue_status || row?.queueStatus || meQueueStatusFallback() || '').toLowerCase();
+    return status === 'in_match';
+  };
   const currentQueueStart = () => {
     const me = getMe();
-    if (!me?.id || !actionState().ready) return 0;
+    if (!me?.id || isOwnQueueInMatch() || !actionState().ready) return 0;
     // Use the authoritative queue_started_at returned by pz_lobby_list.
     // Never substitute last-match time or ticket billing time: those values
     // are not the start of the current waiting turn.
-    const ownRow = getMembers().find(person => String(person?.id || '') === String(me.id));
-    return parseLiveTimestamp(ownRow?.queue_started_at);
+    return parseLiveTimestamp(ownLobbyRow()?.queue_started_at);
   };
   const queueClockMarkup = () => {
     const start = currentQueueStart();
@@ -1391,7 +1386,6 @@
           <button type="button" data-vt="main-interface" aria-label="Về giao diện trang chủ chính" title="Trang chủ chính · Trực tiếp, Đăng ký, Giải đấu">${iconSvg('home')}</button>
           <button type="button" data-vt="bell" aria-label="Thông báo" title="Thông báo">${iconSvg('bell')}</button>
           ${avatar(me || {}, 'vt-header-avatar')}
-          <button type="button" class="vt-exit-button" data-vt="exit" aria-label="Thoát" title="Thoát PeakZone">Thoát</button>
         </div>
       </header>
       <div class="vt-home-content">
@@ -1447,11 +1441,16 @@
       && ((me?.id && String(player.lobbyMemberId || '') === String(me.id))
         || (myPhone && phoneDigits(player.phone) === myPhone))) || null;
     const myMatch = findMyActiveMatch(matches, app, room, me);
-    const firstMatch = myMatch || matches[0] || null;
+    const ownQueueRow = ownLobbyRow();
+    const queueStatus = String(ownQueueRow?.queue_status || ownQueueRow?.queueStatus || me?.queueStatus || '').toLowerCase();
+    const isOwnMatch = !!myMatch || queueStatus === 'in_match';
+    // If the server says the player is in a match but the shared match row is
+    // still arriving, do not display another player's match as their own.
+    const firstMatch = myMatch || (!isOwnMatch ? (matches[0] || null) : null);
     const courtNames = [...new Set([...courts, ...matches.map(match => String(match.courtName || '').trim()).filter(Boolean)])];
     const busyCourts = new Set(matches.map(match => String(match.courtName || '')));
     const nextCourt = courtNames.find(name => name && !busyCourts.has(name)) || null;
-    const selectedCourt = firstMatch?.courtName || nextCourt || null;
+    const selectedCourt = firstMatch?.courtName || (!isOwnMatch ? nextCourt : null) || null;
     const rawMatchType = String(firstMatch?.matchType
       || (selectedCourt && room.courtMatchTypes && room.courtMatchTypes[selectedCourt])
       || room.defaultMatchType || '').trim().toUpperCase();
@@ -1466,17 +1465,16 @@
     const peoplePerMatch = firstMatch
       ? new Set(matchPlayerIds.map(id => String(id))).size
       : (knownSingles ? 2 : knownDoubles ? 4 : null);
-    const courtName = firstMatch?.courtName || nextCourt
+    const courtName = firstMatch?.courtName || (isOwnMatch ? 'Đang cập nhật sân thi đấu' : nextCourt)
       || (courtNames.length ? 'Tất cả sân đang bận' : 'Chưa cấu hình sân');
-    const courtCaption = firstMatch
-      ? `${myMatch ? 'Trận của bạn' : 'Đang có trận'}${matchTypeLabel ? ' · ' + matchTypeLabel : ''}`
-      : nextCourt
-        ? `Sân còn trống${matchTypeLabel ? ' · ' + matchTypeLabel : ''}`
-        : (matches.length ? `${matches.length} trận đang diễn ra` : 'Chưa có trận đang diễn ra');
-    const queueStart = currentQueueStart();
-    const ownQueueRow = getMembers().find(person => String(person?.id || '') === String(me?.id || ''));
-    const queueStatus = String(ownQueueRow?.queue_status || me?.queueStatus || '').toLowerCase();
-    const isOwnMatch = !!myMatch || queueStatus === 'in_match';
+    const courtCaption = isOwnMatch && !myMatch
+      ? 'Máy chủ xác nhận bạn đang thi đấu · đang đồng bộ chi tiết trận'
+      : firstMatch
+        ? `${myMatch ? 'Trận của bạn' : 'Đang có trận'}${matchTypeLabel ? ' · ' + matchTypeLabel : ''}`
+        : nextCourt
+          ? `Sân còn trống${matchTypeLabel ? ' · ' + matchTypeLabel : ''}`
+          : (matches.length ? `${matches.length} trận đang diễn ra` : 'Chưa có trận đang diễn ra');
+    const queueStart = isOwnMatch ? 0 : currentQueueStart();
     const waitActionStatus = isOwnMatch ? { ...status, ready:false, disabled:true, label:'ĐANG THI ĐẤU', icon:'ball' } : status;
     const waitValue = isOwnMatch
       ? 'Đang thi đấu'
@@ -1492,7 +1490,7 @@
     const waitCaption = isOwnMatch
       ? 'Đang thi đấu'
       : status.ready && queueStart
-        ? 'Thời gian từ lúc máy chủ nhận lượt chờ'
+        ? 'Thời gian chờ'
         : status.ready
           ? 'Máy chủ chưa trả mốc bắt đầu hàng chờ'
           : queueStatus === 'paused'
@@ -1508,9 +1506,11 @@
     const currentCourtType = matchTypeLabel || (rawMatchType ? rawMatchType : 'Chưa cấu hình');
     const teamCaption = firstMatch
       ? 'Số người thực tế trong trận'
-      : nextCourt
-        ? (matchTypeLabel ? `Số người cần cho ${currentCourtType}` : 'Chưa cấu hình chế độ đánh ở sân này')
-        : 'Chưa xác định nội dung ghép';
+      : isOwnMatch
+        ? 'Đang đồng bộ đội hình trận từ máy chủ'
+        : nextCourt
+          ? (matchTypeLabel ? `Số người cần cho ${currentCourtType}` : 'Chưa cấu hình chế độ đánh ở sân này')
+          : 'Chưa xác định nội dung ghép';
     const waitingMembers = waiting.length ? waiting.map(person => {
       const online = isOnline(person) || person.lobbyOnline === true;
       return `<button type="button" class="vt-wait-member" data-user="${esc(person.id)}" aria-label="Xem hồ sơ ${esc(getName(person))}"><span class="vt-wait-member-face">${avatarStatic(person)}${online ? '<i class="vt-wait-online-dot" aria-label="Đang online"></i>' : ''}</span><b>${esc(getName(person))}${String(person.id) === String(me?.id) ? ' · Bạn' : ''}</b></button>`;
@@ -1522,7 +1522,6 @@
         <div><b>Vân Trì Pickleball</b><small>Phòng chờ ghép trận</small></div>
         <button type="button" class="vt-wait-bell" data-vt="bell" aria-label="Thông báo">${iconSvg('bell')}</button>
         ${avatar(me || {}, 'vt-wait-own-avatar')}
-        <button type="button" class="vt-exit-button vt-wait-exit" data-vt="exit" aria-label="Thoát" title="Thoát PeakZone">Thoát</button>
       </header>
       <section class="vt-wait-hero">
         <div class="vt-wait-hero-head"><div><div class="vt-wait-status-title"><i class="vt-status-dot ${isOwnMatch || status.ready ? 'is-on' : ''}"></i><b>${isOwnMatch ? 'Đang thi đấu' : status.ready ? 'Đang chờ ghép trận' : (status.blocked ? 'Sảnh giao lưu đang mở' : 'Sẵn sàng ghép trận')}</b></div><small>${isOwnMatch ? `Bạn đang thi đấu tại ${esc(myMatch?.courtName || 'sân đã ghép')}.` : status.ready ? 'Cùng tìm đồng đội, tạo trận đấu vui vẻ!' : status.blocked ? 'Điểm danh, xé vé và gọi đồ mới đang tạm khóa.' : 'Bắt đầu xé vé khi bạn đã sẵn sàng.'}</small></div><span class="vt-wait-count">${iconSvg('users')}<b>${waiting.length}</b><small>người</small></span></div>
@@ -1624,18 +1623,7 @@
     const target = event.target.closest('[data-vt]');
     if (target) {
       const key = target.dataset.vt;
-      if (key === 'exit') {
-        if (target.disabled || window.__pzGuestExitBusy) return;
-        target.disabled = true;
-        const original = target.textContent; target.textContent = 'Đang thoát…';
-        Promise.resolve(window.pzGuestLogoutWithSummary?.()).then(result => {
-          if (result !== true && target.isConnected) { target.disabled = false; target.textContent = original || 'Thoát'; }
-        }).catch(error => {
-          console.warn('[Vân Trì exit]', error);
-          if (target.isConnected) { target.disabled = false; target.textContent = original || 'Thoát'; }
-        });
-      }
-      else if (key === 'main-interface' || key === 'home') { returnToMainInterface(); }
+      if (key === 'main-interface' || key === 'home') { returnToMainInterface(); }
       else if (key === 'wait') { view='wait'; lastMarkup=''; $('pzlTab-list')?.click(); render(); }
       else if (key === 'members') renderMembersSearch();
       else if (key === 'community') window.PZOpenCommunity?.();

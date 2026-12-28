@@ -99,7 +99,14 @@
       #vtReelsRoot .vtr-player.is-yt{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
       @media(max-height:720px){#vtReelsRoot .vtr-player.is-yt{bottom:calc(58px + env(safe-area-inset-bottom,0px))}}
       #vtReelsRoot.vtr-hide-seek .vtr-controlbar{display:none}
-      #vtReelsRoot .vtr-tap{position:absolute;inset:0;z-index:2;cursor:pointer}
+      #vtReelsRoot .vtr-player.is-yt iframe{opacity:0}
+      #vtReelsRoot .vtr-card.is-started .vtr-player.is-yt iframe{opacity:1}
+      #vtReelsRoot .vtr-load{z-index:3}
+      #vtReelsRoot .vtr-load::before{content:'';display:block;width:34px;height:34px;margin:0 auto 10px;border:3px solid #ffffff44;border-top-color:#fff;border-radius:50%;animation:vtr-spin .8s linear infinite}
+      #vtReelsRoot .vtr-heart{position:absolute;z-index:9;left:50%;top:45%;transform:translate(-50%,-50%);font-size:96px;color:#ff4d73;pointer-events:none;animation:vtr-pop .8s ease-out forwards}
+      @keyframes vtr-spin{to{transform:rotate(360deg)}}
+      @keyframes vtr-pop{0%{opacity:0;scale:.5}30%{opacity:1;scale:1.15}100%{opacity:0;scale:1}}
+      #vtReelsRoot .vtr-tap{touch-action:manipulation;position:absolute;inset:0;z-index:2;cursor:pointer}
       @media(max-height:720px){#vtReelsRoot .vtr-head{height:52px}#vtReelsRoot .vtr-community-nav{height:calc(58px + env(safe-area-inset-bottom,0px));min-height:58px}#vtReelsRoot .vtr-community-nav button.vtr-nav-plus{width:44px;height:44px;min-height:44px}#vtReelsRoot .vtr-overlay{inset:auto 0 calc(66px + env(safe-area-inset-bottom,0px));padding-bottom:10px}#vtReelsRoot .vtr-controlbar{bottom:calc(59px + env(safe-area-inset-bottom,0px))}}
       #vtReelsRoot .vtr-comments-list{display:grid;gap:9px;margin:10px 0;max-height:38vh;overflow:auto}#vtReelsRoot .vtr-comment{padding:9px 10px;border-radius:11px;background:#122e4c;color:#e6f1ff;font-size:12px;line-height:1.45;overflow-wrap:anywhere}#vtReelsRoot .vtr-comment b{display:block;margin-bottom:3px;color:#fff}
       #vtReelsRoot .vtr-empty{padding:30px 18px;text-align:center;color:#d0deee;font-size:13px;line-height:1.6}
@@ -135,10 +142,10 @@
     return rows;
   }
 
-  function renderCards() {
+  function renderCards(only) {
     const videos = filteredVideos();
     if (!videos.length) return '<div class="vtr-empty">Chưa có video trong danh mục này. Hãy đăng video đầu tiên cho Cộng đồng Vân Trì!</div>';
-    return videos.map((video,index) => {
+    return (only || videos).map(video => { const index = videos.indexOf(video);
       const safeId = String(video.id).replace(/[^a-zA-Z0-9_-]/g,'-');
       const poster = video.kind === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(video.youtubeId)}/hqdefault.jpg` : '';
       const player = video.kind === 'youtube'
@@ -314,7 +321,7 @@
   }
   function destroyPlayerForCard(card){
     if(!card)return;const id=card.dataset.videoId;const player=state.ytPlayers.get(id);
-    if(player){try{player.pauseVideo?.();player.destroy?.();}catch(_){}state.ytPlayers.delete(id);card.querySelectorAll('.vtr-player iframe,[data-vtr-yt-host]').forEach(node=>node.remove());}
+    if(player){try{player.pauseVideo?.();player.destroy?.();}catch(_){}state.ytPlayers.delete(id);card.classList.remove('is-started');card.querySelectorAll('.vtr-player iframe,[data-vtr-yt-host]').forEach(node=>node.remove());}
   }
   function keepPlaying(card,player){
     for(const delay of [800,2000,4000])setTimeout(()=>{
@@ -343,8 +350,8 @@
       if(!card.isConnected||!host.isConnected||(state.activeCard!==card&&state.warmCard!==card)){host.dataset.loading='0';return;}
       host.dataset.loading='0';host.dataset.created='1';
       const player=new window.YT.Player(host,{width:'100%',height:'100%',videoId,host:'https://www.youtube-nocookie.com',playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,enablejsapi:1,origin:location.origin,cc_load_policy:state.captionsEnabled?1:0,start:Math.max(0,Math.floor(Number(startSeconds)||0))},events:{
-        onReady:event=>{event.target.vtrReady=true;state.ytPlayers.set(card.dataset.videoId,event.target);if(card===state.activeCard){startYouTube(card,event.target,resumePlaying);return;}try{event.target.mute();event.target.pauseVideo();}catch(_){}const loader=card.querySelector('.vtr-load');if(loader)loader.style.display='none';},
-        onStateChange:event=>{if(card===state.activeCard){if(event.data===1){if(state.soundEnabled&&!event.target.vtrMutedResume){try{event.target.unMute();event.target.setVolume(100);}catch(_){}}else{try{event.target.mute();}catch(_){}}}updateProgress();if(event.data===1){applyYouTubeCaptions(event.target);warmNextPlayer(card);}}},
+        onReady:event=>{if(!card.isConnected)return;event.target.vtrReady=true;state.ytPlayers.set(card.dataset.videoId,event.target);if(card===state.activeCard){startYouTube(card,event.target,resumePlaying);return;}try{event.target.mute();event.target.pauseVideo();}catch(_){}const loader=card.querySelector('.vtr-load');if(loader)loader.style.display='none';},
+        onStateChange:event=>{if(card===state.activeCard){if(event.data===1){if(state.soundEnabled&&!event.target.vtrMutedResume){try{event.target.unMute();event.target.setVolume(100);}catch(_){}}else{try{event.target.mute();}catch(_){}}}updateProgress();if(event.data===1){card.classList.add('is-started');const spin=card.querySelector('.vtr-load');if(spin)spin.style.display='none';applyYouTubeCaptions(event.target);warmNextPlayer(card);}}},
         onApiChange:event=>applyYouTubeCaptions(event.target),
         onAutoplayBlocked:()=>{if(card!==state.activeCard)return;try{const retryKey='vtrAutoplayRetry';if(!card.dataset[retryKey]){card.dataset[retryKey]='1';const active=state.ytPlayers.get(card.dataset.videoId);active?.mute?.();setTimeout(()=>{if(card===state.activeCard){try{active?.playVideo?.();}catch(_){}}},180);return;}}catch(_){}const loader=card.querySelector('.vtr-load');if(loader){loader.textContent='Trình duyệt đang hạn chế tự phát video.';loader.style.display='block';}},
         onError:event=>{const loader=card.querySelector('.vtr-load');if(loader){loader.textContent='Video không cho phép nhúng hoặc không khả dụng.';loader.style.display='block';}}
@@ -388,6 +395,7 @@
     if(video){
       if(!video.src){video.src=video.dataset.src||'';video.load();}
       if(video.readyState>=3&&!video.paused)preloadNextVideo(card);else video.addEventListener('playing',()=>preloadNextVideo(card),{once:true});
+      if(!video.dataset.spinner){video.dataset.spinner='1';const spin=show=>{const el=card.querySelector('.vtr-load');if(el)el.style.display=show?'block':'none';};video.addEventListener('waiting',()=>spin(true));video.addEventListener('playing',()=>spin(false));}
       video.autoplay=true;video.playsInline=true;video.muted=true;video.playbackRate=state.playbackRate;
       for(let i=0;i<(video.textTracks?.length||0);i++)video.textTracks[i].mode=state.captionsEnabled?'showing':'disabled';
       video.play().then(()=>{const loading=card.querySelector('.vtr-load');if(loading)loading.style.display='none';if(state.soundEnabled){try{video.muted=false;}catch(_){video.muted=true;}setTimeout(()=>{if(state.activeCard===card&&video.paused){video.muted=true;video.play().catch(()=>{});}},250);}}).catch(error=>{card.classList.add('is-paused');const loading=card.querySelector('.vtr-load');if(loading){loading.textContent=error?.name==='NotAllowedError'?'Trình duyệt đang hạn chế tự phát video.':'Video đang tải, vui lòng thử lại';loading.style.display='block';}});
@@ -437,9 +445,10 @@
       const result=await service.list({limit:24,before:state.nextBefore});
       const more=(result.items||[]).map(normalizePost).filter(Boolean);
       const existing=new Set(state.videos.map(v=>v.id));
-      state.videos.push(...more.filter(v=>!existing.has(v.id)));
+      const added=more.filter(v=>!existing.has(v.id));state.videos.push(...added);
       state.nextBefore=result.next_before;state.hasMore=!!result.has_more;
-      paintFeed(true);
+      const feed=state.root?.querySelector('[data-vtr-feed]');
+      if(feed&&added.length){feed.insertAdjacentHTML('beforeend',renderCards(added));observeCards();}
     }catch(error){console.warn('[Vân Trì Reels load more]',error);}
     finally{state.loading=false;}
   }
@@ -599,6 +608,16 @@
     catch(error){list.textContent='Không tải được bình luận: '+error.message;}
   }
 
+  function handleTap(card){
+    if(state.tapTimer&&state.tapCard===card){
+      clearTimeout(state.tapTimer);state.tapTimer=0;
+      const heart=document.createElement('div');heart.className='vtr-heart';heart.textContent='♥';card.appendChild(heart);setTimeout(()=>heart.remove(),800);
+      const like=card.querySelector('[data-vtr-like]');if(like&&!like.classList.contains('is-liked')&&!like.disabled)like.click();
+      return;
+    }
+    clearTimeout(state.tapTimer);state.tapCard=card;
+    state.tapTimer=setTimeout(()=>{state.tapTimer=0;state.root.classList.toggle('vtr-hide-seek');},280);
+  }
   async function onClick(event) {
     const nav=event.target.closest('[data-vtr-nav]');
     if(nav){const destination=nav.dataset.vtrNav;if(destination==='video')return;close();if(destination==='home')return;const button=document.querySelector(`#pzCommunityRoot [data-pzc-nav="${destination}"]`);if(button)button.click();return;}
@@ -610,7 +629,7 @@
     if(event.target.closest('[data-vtr-manage-close]')){state.root.querySelector('[data-vtr-manage-modal]').hidden=true;state.editPostId=null;return;}
     if(event.target.closest('[data-vtr-delete]')){await deleteManagedVideo();return;}
     if(event.target.closest('[data-vtr-play]')){togglePlay();return;}
-    if(event.target.closest('[data-vtr-tap]')){state.root.classList.toggle('vtr-hide-seek');return;}
+    if(event.target.closest('[data-vtr-tap]')){handleTap(event.target.closest('[data-vtr-card]'));return;}
     if(event.target.closest('[data-vtr-sound]')){setGlobalSound(!state.soundEnabled);const active=currentPlayer();if(active?.kind==='youtube'){try{if(state.soundEnabled){active.player.vtrMutedResume=false;active.player.unMute();active.player.setVolume(100);}else active.player.mute();}catch(_){}}else if(active?.kind==='file'){active.player.muted=!state.soundEnabled;}return;}
     if(event.target.closest('[data-vtr-captions]')||event.target.closest('[data-vtr-settings-captions]')){void toggleCaptions();return;}
     if(event.target.closest('[data-vtr-global-sound]')){setGlobalSound(!state.soundEnabled);return;}

@@ -5,7 +5,7 @@ const js25 = fs.readFileSync(path.join(root, 'assets/js/25-peakzone-community.js
 const js33 = fs.readFileSync(path.join(root, 'assets/js/33-vantri-reels.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const assert = (ok, message) => { if (!ok) throw new Error(message); };
-const version = '20261228-reels-transparent-autoplay-04';
+const version = '20261228-reels-controls-13';
 assert(html.includes(`25-peakzone-community.js?v=${version}`), 'index.html community cache key missing');
 assert(js25.includes(`33-vantri-reels.js?v=${version}`), 'JS25 reels cache key missing');
 assert(js33.includes('.vtr-filters{display:none!important}'), 'top filter tabs must be hidden in Reels');
@@ -14,11 +14,11 @@ assert(js33.includes('.vtr-actions button{') && js33.includes('background:transp
 assert(js33.includes('.vtr-player-tools button{') && js33.includes('background:transparent'), 'player tools should be transparent');
 assert(js33.includes('.vtr-community-nav{') && js33.includes('rgba(4,19,43,.22)'), 'bottom nav should be transparent overlay');
 assert(js33.includes('vtr-nav-plus{') && js33.includes('linear-gradient(145deg,#ffbd27,#ef930d)'), 'center create button should retain sample orange treatment');
-assert(js33.includes('data-vtr-captions') && js33.includes('data-vtr-settings-captions'), 'caption toggles missing');
+assert(!js33.includes('data-vtr-settings-captions class') && js33.includes('captionsEnabled:false'), 'captions must stay off');
 assert(js33.includes('cc_load_policy:state.captionsEnabled?1:0'), 'YouTube captions state not passed to player');
 assert(js33.includes("tracks[i].mode=enabled?'showing':'disabled'"), 'uploaded video text-track toggle missing');
 assert(js33.includes('playerVars:{autoplay:0,controls:0'), 'YouTube must wait until ready to start after muted autoplay setup');
-assert(js33.includes('event.target.mute();event.target.setPlaybackRate(state.playbackRate);if(resumePlaying)event.target.playVideo()'), 'YouTube should mute before play');
+assert(js33.includes('player.mute();player.setPlaybackRate(state.playbackRate);if(resumePlaying)player.playVideo()'), 'YouTube should mute before play');
 assert(js33.includes('video.muted=true') && js33.includes('video.play().then('), 'uploaded videos should begin muted and auto-play');
 assert(js33.includes('IntersectionObserver') && js33.includes('scheduleActiveFromScroll') && js33.includes("feed.addEventListener('scroll'"), 'swipe/scroll should select and auto-play the visible video');
 assert(js33.includes('function captureReturnContext()') && js33.includes('function restoreReturnContext(context)'), 'return-context handling missing');
@@ -27,4 +27,4 @@ assert(js33.includes('communityNav: navButtons.map') && js33.includes('community
 assert(js33.includes('context.returnFocus.focus({preventScroll:true})'), 'focus should restore without jumping page');
 assert(js33.includes("if(!host.hidden)return;") && js33.includes('restoreReturnContext(previous)'), 'avoid overwriting prior state and restore on back');
 assert(!/signOut\(|supabase\.auth\.signOut/.test(js33), 'Reels navigation must not sign out');
-console.log('Vân Trì Reels transparent/autoplay/back-navigation checks: 20/20 passed');
+console.log('Vân Trì Reels transparent/autoplay/back-navigation checks: passed');

@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createR2UploadUrl, deleteR2Object, isR2Configured, isR2ObjectPath, isR2TournamentPath, r2PublicUrl } from '../_shared/r2.ts';
 
 // CORS is intentionally origin-agnostic for this browser endpoint.
 // CORS is not authentication: all non-health actions still validate a PEAKZONE
@@ -24,7 +25,9 @@ const ALLOWED_MEDIA = new Set(['image/jpeg','image/png','image/webp','image/gif'
 const errText = (e: any) => String(e?.message || e || 'Lỗi hệ thống').slice(0,500);
 const toHex = (b: Uint8Array) => [...b].map(x=>x.toString(16).padStart(2,'0')).join('');
 async function sha256(v: string) { return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(v)))); }
-function publicUrl(db: any, path: string | null | undefined) { return path ? db.storage.from('pz-tournaments').getPublicUrl(path).data.publicUrl : ''; }
+function publicUrl(db: any, path: string | null | undefined) { return !path ? '' : (isR2ObjectPath(path) ? r2PublicUrl(path) : db.storage.from('pz-tournaments').getPublicUrl(path).data.publicUrl); }
+function communityAvatarUrl(db: any, path: string | null | undefined) { return !path ? '' : (isR2ObjectPath(path) ? r2PublicUrl(path) : db.storage.from('pz-community').getPublicUrl(path).data.publicUrl); }
+function isTournamentMediaPath(path: string, court: string, tournamentId: string) { return path.startsWith(`${court}/${tournamentId}/`) || isR2TournamentPath(path,court,tournamentId); }
 
 // Tournament access is based only on a valid signed-in PEAKZONE identity.
 // No lobby member row, last_seen heartbeat, room presence, or lobby token is required.
@@ -111,7 +114,7 @@ async function getProfileMap(db:any,ids:string[]){
   const uniq=[...new Set(ids.filter(Boolean))]; if(!uniq.length)return new Map();
   const {data,error}=await db.from('pz_community_profile_public').select('id,court_code,display_name,avatar_path').in('id',uniq);
   if(error)throw error;
-  return new Map((data||[]).map((x:any)=>[x.id,{id:x.id,display_name:x.display_name,avatar_url:publicUrl(db,x.avatar_path)}]));
+  return new Map((data||[]).map((x:any)=>[x.id,{id:x.id,display_name:x.display_name,avatar_url:communityAvatarUrl(db,x.avatar_path)}]));
 }
 async function getTournament(db:any,id:string,court:string,owner:boolean,profileId:string|null){
   const {data:t,error:te}=await db.from('pz_tournaments').select('*').eq('id',id).eq('court_code',court).is('deleted_at',null).maybeSingle();
@@ -226,7 +229,7 @@ async function handle(req:Request):Promise<Response>{
       return json(req,{ok:true,profile:{
         id:profile.id,
         display_name:profile.display_name||auth?.member?.display_name||'Vận động viên',
-        avatar_url:publicUrl(db,profile.avatar_path),
+        avatar_url:communityAvatarUrl(db,profile.avatar_path),
         gender:rating.gender||null,
         gender_label:genderLabel,
         dupr_general:rating.general,
@@ -288,7 +291,7 @@ async function handle(req:Request):Promise<Response>{
     if(action==='partner_options'){
       if(owner)return json(req,{ok:true,partners:[]});
       const {data,error}=await db.from('pz_community_profile_public').select('id,display_name,avatar_path').eq('court_code',court).neq('id',profile.id).order('display_name').limit(300);if(error)throw error;
-      return json(req,{ok:true,partners:(data||[]).map((p:any)=>({id:p.id,name:p.display_name,avatar_url:publicUrl(db,p.avatar_path)}))});
+      return json(req,{ok:true,partners:(data||[]).map((p:any)=>({id:p.id,name:p.display_name,avatar_url:communityAvatarUrl(db,p.avatar_path)}))});
     }
     if(action==='create'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới được tạo giải.'},403);
@@ -638,7 +641,7 @@ async function handle(req:Request):Promise<Response>{
       if(!owner)return json(req,{error:'Chỉ chủ sân mới công bố tổng kết.'},403);
       const id=String(input.tournament_id||''),path=safe(input.poster_path,600);
       const categoryId=String(input.poster_category_id||''),categoryLabel=safe(input.poster_category_label,120);
-      if(!uuidRe.test(id)||!path.startsWith(`${court}/${id}/`))return json(req,{error:'Poster không hợp lệ.'},400);
+      if(!uuidRe.test(id)||!isTournamentMediaPath(path,court,id))return json(req,{error:'Poster không hợp lệ.'},400);
       if(!categoryId||!uuidRe.test(categoryId))return json(req,{error:'Hãy chọn một nội dung thi đấu hợp lệ cho poster.'},400);
       if(!await ensureTournamentCourt(db,id,court))return json(req,{error:'Không tìm thấy giải đấu.'},404);
       const {data:s,error}=await db.from('pz_tournament_summaries').select('summary,poster_path').eq('tournament_id',id).maybeSingle();
@@ -653,9 +656,14 @@ async function handle(req:Request):Promise<Response>{
       if(up)throw up;
       // Remove only the previously published summary poster object after the new one is saved.
       const oldPath=String(s.poster_path||'');
-      if(oldPath&&oldPath!==path&&oldPath.startsWith(`${court}/${id}/`)){
-        const {error:removeError}=await db.storage.from('pz-tournaments').remove([oldPath]);
-        if(removeError)console.warn('[pz-tournaments] previous summary poster cleanup:',removeError.message);
+      if(oldPath&&oldPath!==path&&isTournamentMediaPath(oldPath,court,id)){
+        try {
+          if (isR2ObjectPath(oldPath)) await deleteR2Object(oldPath);
+          else {
+            const {error:removeError}=await db.storage.from('pz-tournaments').remove([oldPath]);
+            if(removeError)console.warn('[pz-tournaments] previous summary poster cleanup:',removeError.message);
+          }
+        } catch (removeError) { console.warn('[pz-tournaments] previous summary poster cleanup:',removeError); }
       }
       return json(req,{ok:true,poster_url:publicUrl(db,path),poster_category_id:categoryId,poster_category_label:nextSummary.poster_category_label,replaced_previous:true});
     }
@@ -663,12 +671,17 @@ async function handle(req:Request):Promise<Response>{
       if(!owner)return json(req,{error:'Chỉ chủ sân mới tải ảnh giải đấu.'},403);
       const mime=String(input.mime||'').toLowerCase(),size=Number(input.size||0),id=String(input.tournament_id||'');if(!ALLOWED_MEDIA.has(mime)||!Number.isFinite(size)||size<=0||size>50*1024*1024)return json(req,{error:'Định dạng hoặc dung lượng tệp không hợp lệ (tối đa 50 MB).'},400);
       if(!uuidRe.test(id))return json(req,{error:'Mã giải không hợp lệ.'},400);if(!await ensureTournamentCourt(db,id,court))return json(req,{error:'Không tìm thấy giải đấu.'},404);
-      const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'} as Record<string,string>)[mime];const path=`${court}/${id}/${crypto.randomUUID()}.${ext}`;
-      const {data,error}=await db.storage.from('pz-tournaments').createSignedUploadUrl(path,{upsert:false});if(error||!data?.token)throw error||new Error('Không tạo được link tải tệp.');return json(req,{ok:true,path,token:data.token,url:publicUrl(db,path)});
+      const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'} as Record<string,string>)[mime];
+      const folder=String(input.folder||(mime.startsWith('video/')?'videos':'posts'));
+      if(!['covers','posts','videos'].includes(folder)||(mime.startsWith('video/')&&folder!=='videos')||(!mime.startsWith('image/')&&folder!=='videos'))return json(req,{error:'Thư mục lưu ảnh/video giải đấu không hợp lệ.'},400);
+      const useR2=isR2Configured();
+      const path=useR2?`${folder}/tournaments/${court}/${id}/${crypto.randomUUID()}.${ext}`:`${court}/${id}/${crypto.randomUUID()}.${ext}`;
+      if(useR2){const upload_url=await createR2UploadUrl(path,mime);return json(req,{ok:true,backend:'r2',path,upload_url,upload_headers:{'Content-Type':mime},url:publicUrl(db,path)});}
+      const {data,error}=await db.storage.from('pz-tournaments').createSignedUploadUrl(path,{upsert:false});if(error||!data?.token)throw error||new Error('Không tạo được link tải tệp.');return json(req,{ok:true,backend:'supabase',path,token:data.token,url:publicUrl(db,path)});
     }
     if(action==='gallery_add'){
       if(!owner)return json(req,{error:'Chỉ chủ sân mới thêm album.'},403);
-      const id=String(input.tournament_id||''),path=safe(input.media_path,600),mime=String(input.mime||'');if(!uuidRe.test(id)||!path.startsWith(`${court}/${id}/`)||!ALLOWED_MEDIA.has(mime))return json(req,{error:'Ảnh/video album không hợp lệ.'},400);if(!await ensureTournamentCourt(db,id,court))return json(req,{error:'Không tìm thấy giải đấu.'},404);
+      const id=String(input.tournament_id||''),path=safe(input.media_path,600),mime=String(input.mime||'');if(!uuidRe.test(id)||!isTournamentMediaPath(path,court,id)||!ALLOWED_MEDIA.has(mime))return json(req,{error:'Ảnh/video album không hợp lệ.'},400);if(!await ensureTournamentCourt(db,id,court))return json(req,{error:'Không tìm thấy giải đấu.'},404);
       const {data,error}=await db.from('pz_tournament_gallery').insert({tournament_id:id,media_path:path,mime,kind:['opening','match','award','team','behind_scenes','video','moment'].includes(input.kind)?input.kind:'moment',caption:safe(input.caption,500)}).select('*').single();if(error)throw error;return json(req,{ok:true,item:{...data,url:publicUrl(db,path)}});
     }
     return json(req,{error:'Thao tác giải đấu không được hỗ trợ.'},400);

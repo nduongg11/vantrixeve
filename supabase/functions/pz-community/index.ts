@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createR2UploadUrl, isR2Configured, isR2ObjectPath, r2PublicUrl } from '../_shared/r2.ts';
 
 const ALLOWED_ORIGINS = new Set([
   'https://xevesanvantri.netlify.app',
@@ -34,6 +35,7 @@ async function sha256(value: string) {
 }
 function publicUrl(db: any, path: string | null | undefined) {
   if (!path) return '';
+  if (isR2ObjectPath(path)) return r2PublicUrl(path);
   return db.storage.from('pz-community').getPublicUrl(path).data.publicUrl;
 }
 function publicMedia(db: any, media: any) {
@@ -224,7 +226,7 @@ async function handle(req: Request): Promise<Response> {
       };
       const ready = Object.entries(checks).filter(([key])=>key!=='migration76_lobby_video_auth').every(([,value])=>Boolean(value));
       const video_ready = !!videoAuth;
-      return respond({ok:ready,service:'pz-community',version:'2026-12-28-community-reels-upload-02',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
+      return respond({ok:ready,service:'pz-community',version:'2026-12-28-community-r2-media-01',ready,video_ready,checks,...(!ready?{error:'Một hoặc nhiều đối tượng migration 43/49/75/77 hoặc quyền xác thực còn thiếu.'}:{})}, ready?200:503);
     }
 
     const auth = await authenticate(db, String(input.p_token || ''), String(input.p_owner || ''));
@@ -379,10 +381,24 @@ async function handle(req: Request): Promise<Response> {
       const max = mime.startsWith('video/') ? 25 * 1024 * 1024 : 10 * 1024 * 1024;
       if (!Number.isFinite(size) || size <= 0 || size > max) return respond({ error: mime.startsWith('video/') ? 'Video tối đa 25 MB.' : 'Mỗi ảnh tối đa 10 MB.' }, 400);
       const ext = ({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov' } as Record<string,string>)[mime];
-      const path = `${courtCode}/${profile.id}/${crypto.randomUUID()}.${ext}`;
+      const requestedFolder = String(input.folder || (mime.startsWith('video/') ? 'videos' : 'posts'));
+      const allowedFolders = new Set(['avatars','covers','posts','videos']);
+      if (!allowedFolders.has(requestedFolder) || (mime.startsWith('video/') && requestedFolder !== 'videos') || (!mime.startsWith('image/') && requestedFolder !== 'videos')) {
+        return respond({ error:'Thư mục tải ảnh/video không hợp lệ.' },400);
+      }
+      if (['avatars','covers'].includes(requestedFolder) && !mime.startsWith('image/')) return respond({ error:'Ảnh hồ sơ chỉ hỗ trợ tệp hình ảnh.' },400);
+      const useR2 = isR2Configured();
+      const path = useR2
+        ? `${requestedFolder}/${courtCode}/${profile.id}/${crypto.randomUUID()}.${ext}`
+        : `${courtCode}/${profile.id}/${crypto.randomUUID()}.${ext}`;
+      if (useR2) {
+        const upload_url = await createR2UploadUrl(path, mime);
+        return respond({ ok:true, backend:'r2', path, upload_url, upload_headers:{'Content-Type':mime}, url:publicUrl(db,path), mime, size });
+      }
+      // Safe compatibility fallback: until R2 secrets are configured, keep the existing Supabase upload path.
       const { data, error } = await db.storage.from('pz-community').createSignedUploadUrl(path, { upsert: false });
       if (error || !data?.token) throw new Error('Không tạo được link tải nội dung: ' + (error?.message || 'unknown'));
-      return respond({ ok: true, path, token: data.token, url: publicUrl(db, path), mime, size });
+      return respond({ ok:true, backend:'supabase', path, token:data.token, url:publicUrl(db,path), mime, size });
     }
 
     if (action === 'court_image_upload_sign') {
@@ -392,10 +408,15 @@ async function handle(req: Request): Promise<Response> {
       if (!['image/jpeg','image/png','image/webp'].includes(mime)) return respond({ error:'Ảnh sân chỉ hỗ trợ JPG, PNG hoặc WebP.' },400);
       if (!Number.isFinite(size) || size <= 0 || size > 8*1024*1024) return respond({ error:'Ảnh sân tối đa 8 MB.' },400);
       const ext = ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'} as Record<string,string>)[mime];
-      const path = `${courtCode}/_court-images/${crypto.randomUUID()}.${ext}`;
+      const useR2 = isR2Configured();
+      const path = useR2 ? `covers/${courtCode}/_court-images/${crypto.randomUUID()}.${ext}` : `${courtCode}/_court-images/${crypto.randomUUID()}.${ext}`;
+      if (useR2) {
+        const upload_url = await createR2UploadUrl(path,mime);
+        return respond({ok:true,backend:'r2',path,upload_url,upload_headers:{'Content-Type':mime},url:publicUrl(db,path),mime,size});
+      }
       const { data, error } = await db.storage.from('pz-community').createSignedUploadUrl(path,{upsert:false});
       if (error || !data?.token) throw new Error('Không tạo được link tải ảnh sân: '+(error?.message||'unknown'));
-      return respond({ ok:true, path, token:data.token, url:publicUrl(db,path), mime, size });
+      return respond({ ok:true, backend:'supabase', path, token:data.token, url:publicUrl(db,path), mime, size });
     }
 
     if (action === 'profile_update') {
@@ -403,7 +424,9 @@ async function handle(req: Request): Promise<Response> {
       for (const field of ['avatar_path','cover_path'] as const) {
         if (Object.prototype.hasOwnProperty.call(input, field)) {
           const path = String(input[field] || '');
-          if (path && !path.startsWith(`${courtCode}/${profile.id}/`)) {
+          const legacyPrefix = `${courtCode}/${profile.id}/`;
+          const r2Prefix = `${field === 'avatar_path' ? 'avatars' : 'covers'}/${courtCode}/${profile.id}/`;
+          if (path && !path.startsWith(legacyPrefix) && !path.startsWith(r2Prefix)) {
             return respond({ error: field === 'cover_path' ? 'Ảnh bìa không thuộc hồ sơ của bạn.' : 'Ảnh đại diện không thuộc hồ sơ của bạn.' }, 403);
           }
           update[field] = path || null;
@@ -646,7 +669,11 @@ async function handle(req: Request): Promise<Response> {
       if ((isVideo && (mediaInput.length !== 1 || !String(mediaInput[0]?.mime || '').startsWith('video/'))) || (!isVideo && mediaInput.length > 10)) return respond({ error: 'Mỗi bài đăng dùng tối đa 10 ảnh hoặc 1 video.' }, 400);
       const normalizedMedia = mediaInput.map((m: any) => {
         const path = String(m.path || ''), mime = String(m.mime || '').toLowerCase();
-        if (!path.startsWith(`${courtCode}/${profile.id}/`) || !['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'].includes(mime)) throw new Error('Tệp đính kèm không hợp lệ.');
+        const legacyPath = path.startsWith(`${courtCode}/${profile.id}/`);
+        const r2Path = mime.startsWith('video/')
+          ? path.startsWith(`videos/${courtCode}/${profile.id}/`)
+          : path.startsWith(`posts/${courtCode}/${profile.id}/`);
+        if ((!legacyPath && !r2Path) || !['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'].includes(mime)) throw new Error('Tệp đính kèm không hợp lệ.');
         return { path, mime, name: safeText(m.name, 120), size: Number(m.size) || 0 };
       });
       const verification = category === 'checkin' ? await isVerifiedCheckin(db, auth) : { ok: false, at: null };

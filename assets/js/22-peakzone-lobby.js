@@ -17,7 +17,6 @@
   const dg = v => String(v || '').replace(/\D/g, '');
   const truthy = v => v === true || v === 1 || v === '1' || String(v).toLowerCase() === 'true' || v === 't';
   const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const verifiedNameHtml = value => window.PZVerifiedNameHtml ? window.PZVerifiedNameHtml(value) : h(value);
   const $ = id => document.getElementById(id);
   const G = window.PZGames;
   const cache = {};                 // MÃ PHÒNG -> danh sách điểm danh
@@ -542,7 +541,14 @@
       ? window.PZLobbyDisplayWaitingPlayers(r.code)
       : getSmartQueue(r);
     const queueMarkup = `<section class="pzl-queue-section"><div class="pzl-queue-title"><b>⏳ Danh sách chờ ghép trận</b><b>${displayQueue.length} người</b></div>${displayQueue.map((p,i)=>`<div class="pzl-queue-item"><span class="pzl-queue-number">${i+1}</span><span class="pzl-queue-name">${window.PZDuprPlayerNameHtml ? window.PZDuprPlayerNameHtml(p, 'both') : h(p.name || 'Khách')}<small>${p.lobbyOnline === false ? 'Offline · vẫn giữ lượt chờ ghép trận' : 'Đang chờ ghép trận'}</small></span></div>`).join('') || '<p class="pzl-queue-empty">Chưa có khách nào đang tham gia hàng chờ ghép trận.</p>'}</section>`;
-    const ownerRows = entries => entries.map(e => `<div class="flex justify-between py-1 text-slate-200"><span>${verifiedNameHtml(e.name)}${om.muted.has(e.id) ? ' <b style="color:#f87171">🔇 Đã khóa mõm</b>' : ''}</span><span>${statusText(e, r)} <button type="button" data-mute="${h(e.id)}" data-on="${om.muted.has(e.id) ? '' : '1'}" class="px-2 py-1 rounded font-bold ${om.muted.has(e.id) ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${om.muted.has(e.id) ? 'MỞ KHÓA' : 'KHÓA MÕM'}</button></span></div>`).join('');
+    const ownerRows = entries => entries.map(e => {
+      const inMatch = String(e.queue_status || '') === 'in_match';
+      const displayName = window.PZVerifiedPhoneHtml ? window.PZVerifiedPhoneHtml(e) : h(e.name);
+      const kickAction = !e.is_owner
+        ? `<button type="button" data-owner-lounge-kick="${h(e.id)}" data-owner-lounge-kick-room="${h(r.code)}" ${inMatch ? 'disabled aria-disabled="true" title="Không thể mời ra khi đang thi đấu"' : ''} class="px-2 py-1 rounded font-bold ${inMatch ? 'bg-slate-600/40 text-slate-300' : 'bg-rose-500/20 text-rose-200'}" style="margin-left:5px">${inMatch ? 'ĐANG ĐẤU' : 'MỜI RA'}</button>`
+        : '';
+      return `<div class="flex justify-between items-center gap-2 py-1 text-slate-200"><span class="min-w-0">${displayName}${om.muted.has(e.id) ? ' <b style="color:#f87171">🔇 Đã khóa mõm</b>' : ''}</span><span class="flex items-center justify-end gap-1 flex-wrap">${statusText(e, r)}${kickAction}<button type="button" data-mute="${h(e.id)}" data-on="${om.muted.has(e.id) ? '' : '1'}" class="px-2 py-1 rounded font-bold ${om.muted.has(e.id) ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${om.muted.has(e.id) ? 'MỞ KHÓA' : 'KHÓA MÕM'}</button></span></div>`;
+    }).join('');
     let ownerDirectory = ownerRows(loungeGuests);
     if (ownerView === 'time') {
       const groups = new Map(); attendanceList.forEach(e => (Array.isArray(e.time_slots) ? e.time_slots : []).forEach(slot => { if (!groups.has(slot)) groups.set(slot, []); groups.get(slot).push(e); }));
@@ -558,6 +564,7 @@
     box.onclick = ev => {
       const d = ev.target.dataset;
       if (d.ownerView) { ownerView = d.ownerView; return renderOwner(); }
+      if (d.ownerLoungeKick) return kickLoungeMember(String(d.ownerLoungeKickRoom || r.code), d.ownerLoungeKick, ev.target.closest('button'));
       if (d.mute) return setMute(String(r.code).toUpperCase(), d.mute, !!d.on, ev.target);
       if (d.log) return toggleLog(String(r.code).toUpperCase());
       const id = d.walk; if (!id) return;
@@ -584,8 +591,11 @@
     renderOwner();
   }
   async function kickLoungeMember(code, memberId, button) {
-    if (!me?.isOwnerLounge || session?.role !== 'admin') {
-      toast('Chỉ chủ sân mới được mời thành viên ra khỏi Sảnh Trà Đá.', 'error');
+    // The owner can kick from the owner management roster without first joining
+    // the lounge as a participant. The server RPC still verifies the owner token
+    // and the room's court, so this UI change does not grant guests kick rights.
+    if (session?.role !== 'admin') {
+      toast('Chỉ chủ sân đã đăng nhập mới được mời thành viên ra khỏi Sảnh Trà Đá.', 'error');
       return false;
     }
     const roomCode = String(code || me.room || '').toUpperCase();
@@ -595,7 +605,7 @@
       await refresh().catch(fail);
       return false;
     }
-    if (target.is_owner || String(target.id) === String(me.id)) {
+    if (target.is_owner || (me?.id && String(target.id) === String(me.id))) {
       toast('Không thể mời tài khoản chủ sân ra khỏi sảnh.', 'error');
       return false;
     }
@@ -626,7 +636,15 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
         p_member: String(memberId)
       }, 12000);
       if (result?.status === 'ok') {
-        await refresh();
+        if (me?.isOwnerLounge && String(me.room || '').toUpperCase() === roomCode) {
+          await refresh();
+        } else {
+          const ownerToken = window.PZOwner?.token?.() || token;
+          await fetchList(courtKey(), roomCode, { kind: 'owner', token: ownerToken });
+          lastLobbyRefreshAt = Date.now();
+          renderOwner();
+          if (ownerHubOpen) renderOwnerLobbyDashboard();
+        }
         toast(`Đã mời ${label} ra khỏi Sảnh Trà Đá.`, 'success');
         return true;
       }
@@ -1866,7 +1884,7 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
       if (isThreadHidden(e.id, last) && activeChatPeer !== e.id) return '';
       const avatarUrl = chatHeadAvatarUrl(e);
       const avatarMarkup = avatarUrl ? `<img src="${h(avatarUrl)}" alt="" loading="lazy" decoding="async">` : h(chatInitial(e.name));
-      return `<div class="pzl-conversation-line" data-chat-kind="${last?.kind === 'call_log' ? 'call' : 'friend'}"><button type="button" class="pzl-conversation${active}" data-chat-peer="${h(e.id)}"><span class="pzl-conv-avatar">${avatarMarkup}<i class="${chatPeerOnline(e.id)?'online':''}"></i></span><span class="pzl-conv-copy"><b>${verifiedNameHtml(e.name || 'Thành viên')}</b><small>${e.former ? 'Đã rời phòng · ' : ''}${h(chatPreview(last))}</small></span><span class="pzl-conv-meta"><small>${last ? h(chatTimeLabel(last.sentAt)) : (chatPeerOnline(e.id)?'Đang online':'')}</small>${count ? `<i>${count>99?'99+':count}</i>` : ''}</span></button><button type="button" class="pzl-conv-delete" data-chat-delete-thread="${h(e.id)}" title="Xóa cuộc trò chuyện" aria-label="Xóa cuộc trò chuyện với ${h(e.name || 'thành viên')}">🗑</button></div>`;
+      return `<div class="pzl-conversation-line" data-chat-kind="${last?.kind === 'call_log' ? 'call' : 'friend'}"><button type="button" class="pzl-conversation${active}" data-chat-peer="${h(e.id)}"><span class="pzl-conv-avatar">${avatarMarkup}<i class="${chatPeerOnline(e.id)?'online':''}"></i></span><span class="pzl-conv-copy"><b>${h(e.name || 'Thành viên')}</b><small>${e.former ? 'Đã rời phòng · ' : ''}${h(chatPreview(last))}</small></span><span class="pzl-conv-meta"><small>${last ? h(chatTimeLabel(last.sentAt)) : (chatPeerOnline(e.id)?'Đang online':'')}</small>${count ? `<i>${count>99?'99+':count}</i>` : ''}</span></button><button type="button" class="pzl-conv-delete" data-chat-delete-thread="${h(e.id)}" title="Xóa cuộc trò chuyện" aria-label="Xóa cuộc trò chuyện với ${h(e.name || 'thành viên')}">🗑</button></div>`;
     }).join('');
     const emptyPrivateRow = needle
       ? '<div class="pzl-conv-empty">Không tìm thấy thành viên phù hợp.</div>'
@@ -2281,7 +2299,7 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
       : m.audio ? `<audio controls preload="none" src="${h(m.audio)}"></audio>`
       : m.videoUrl ? `<video class="pzl-chat-video" controls playsinline preload="metadata" src="${h(m.videoUrl)}"></video>`
       : `<div class="pzl-chat-text">${h(m.text)}</div>`);
-    const quote = m.replyTo ? `<div class="pzl-chat-quote"><b>${verifiedNameHtml(m.replyTo.name || 'Tin nhắn được trả lời')}</b><small>${h(m.replyTo.text || 'Tin nhắn')}</small></div>` : '';
+    const quote = m.replyTo ? `<div class="pzl-chat-quote"><b>${h(m.replyTo.name || 'Tin nhắn được trả lời')}</b><small>${h(m.replyTo.text || 'Tin nhắn')}</small></div>` : '';
     const reactions = (m.reactions||[]).reduce((acc,x)=>{acc[x.emoji]=(acc[x.emoji]||0)+1;return acc;},{});
     const reactionHtml = Object.entries(reactions).map(([emoji,count])=>`<span class="pzl-reaction-chip">${h(emoji)} ${count}</span>`).join('');
     const canRecall = String(m.from) === String(me.id) && !m.pending && !!m.messageId && !m.recalled;
@@ -2302,7 +2320,7 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
       ? `<div class="pzl-chat-media-message">${quote}${body}${markers}</div>`
       : `<div class="pzl-chat-bubble">${quote}${body}${markers}</div>`;
     const stateMarkup = (stateText || (mine && m.directTo)) ? `<div class="pzl-chat-state">${stateText}</div>` : '';
-    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${verifiedNameHtml(m.name)}</div>` : ''}${groupTime}${messageContent}${stateMarkup}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
+    return `<article class="pzl-chat-row${ownClass}" data-message-kind="${h(messageKind)}" data-chat-message-id="${h(m.messageId || '')}" data-chat-client-id="${h(m.clientMessageId || '')}">${!mine ? `<div class="pzl-chat-avatar" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0" aria-label="Xem hồ sơ ${h(m.name || 'thành viên')}">${senderAvatar ? `<img src="${h(senderAvatar)}" alt="" loading="lazy">` : h(chatInitial(m.name))}</div>` : ''}<div class="pzl-chat-body">${!mine ? `<div class="pzl-chat-sender" data-vt-profile-peer="${h(m.from)}" role="button" tabindex="0">${h(m.name)}</div>` : ''}${groupTime}${messageContent}${stateMarkup}${reactionHtml ? `<div class="pzl-message-reactions">${reactionHtml}</div>` : ''}${messageMenu}</div></article>`;
   }
   function chatMessageInActiveThread(m) {
     if (activeChatPeer === 'group') return !m.directTo;
@@ -3210,7 +3228,7 @@ Người này sẽ bị chặn tự vào lại phòng bằng tài khoản/số �
       const name = String(profile.name || 'Thành viên');
       const avatar = profile.avatar_url || profile.avatarUrl || '';
       const initial = name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase() || 'P';
-      return `<button type="button" class="pz-group-call-invite-row" data-call-invite-member="${h(entry.id)}"><span class="pz-group-call-invite-avatar">${avatar ? `<img src="${h(avatar)}" alt="" loading="lazy">` : h(initial)}</span><span><b>${verifiedNameHtml(name)}</b><small>Đang online</small></span><strong>Mời</strong></button>`;
+      return `<button type="button" class="pz-group-call-invite-row" data-call-invite-member="${h(entry.id)}"><span class="pz-group-call-invite-avatar">${avatar ? `<img src="${h(avatar)}" alt="" loading="lazy">` : h(initial)}</span><span><b>${h(name)}</b><small>Đang online</small></span><strong>Mời</strong></button>`;
     }).join('');
     dialog.innerHTML = `<div class="pz-group-call-invite-card" role="dialog" aria-modal="true" aria-labelledby="pzGroupCallInviteTitle"><div class="pz-group-call-invite-head"><b id="pzGroupCallInviteTitle">Mời thành viên vào cuộc gọi</b><button type="button" data-call-invite-close aria-label="Đóng">×</button></div><div class="pz-group-call-invite-list">${rowsHtml || '<p class="pz-group-call-invite-empty">Hiện chưa có thành viên online nào có thể mời.</p>'}</div></div>`;
     dialog.addEventListener('click', async event => {

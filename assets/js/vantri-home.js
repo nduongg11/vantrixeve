@@ -10,115 +10,6 @@
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
-  function ensureProfileImageToolStyles() {
-    if ($('pzProfileImageToolStyles')) return;
-    const style = document.createElement('style');
-    style.id = 'pzProfileImageToolStyles';
-    style.textContent = `
-      .pz-profile-image-overlay{position:fixed;inset:0;z-index:150000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(1,8,20,.94);backdrop-filter:blur(8px)}
-      .pz-profile-image-overlay[hidden]{display:none!important}
-      .pz-profile-image-viewer{position:relative;display:grid;place-items:center;width:100%;height:100%;}
-      .pz-profile-image-viewer img{display:block;max-width:min(96vw,1100px);max-height:88dvh;object-fit:contain;border-radius:12px;box-shadow:0 14px 50px #0009}
-      .pz-profile-image-title{position:absolute;top:12px;left:50%;transform:translateX(-50%);max-width:70vw;color:#fff;font-size:13px;font-weight:850;text-align:center;text-shadow:0 2px 8px #000}
-      .pz-profile-image-close{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff55;border-radius:50%;background:#112b4f;color:#fff;font-size:27px;line-height:1}
-      .pz-profile-crop-card{width:min(100%,440px);max-height:94dvh;overflow:auto;padding:16px;border:1px solid #31567e;border-radius:20px;background:linear-gradient(160deg,#112d51,#07182f);color:#f4f8ff;box-shadow:0 24px 70px #000b}
-      .pz-profile-crop-card h3{margin:0 44px 5px 0;font-size:18px;font-weight:950}
-      .pz-profile-crop-card p{margin:0 0 12px;color:#b9cde4;font-size:12px;line-height:1.4}
-      .pz-profile-crop-stage{display:grid;place-items:center;width:100%;padding:8px;border:1px solid #31577d;border-radius:14px;background:#020a16}
-      .pz-profile-crop-canvas{display:block;width:min(100%,360px);height:auto;max-height:54dvh;object-fit:contain;touch-action:none;cursor:grab;border-radius:8px}
-      .pz-profile-crop-canvas:active{cursor:grabbing}
-      .pz-profile-crop-zoom{display:grid;gap:6px;margin:14px 0;color:#d8e8fb;font-size:12px;font-weight:800}
-      .pz-profile-crop-zoom input{width:100%;accent-color:#48a8ff}
-      .pz-profile-crop-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:12px}
-      .pz-profile-crop-actions button{min-height:42px;padding:9px 16px;border:1px solid #46688d;border-radius:11px;background:#17375c;color:#fff;font-size:12px;font-weight:900}
-      .pz-profile-crop-actions [data-crop-confirm]{border-color:#1686ea;background:linear-gradient(110deg,#168bfa,#075fca)}
-      .vt-personal-avatar-wrap{position:relative;flex:0 0 132px;width:132px;height:132px}
-      #pzl #vtProfile .vt-personal-avatar-wrap .vt-personal-avatar{width:132px!important;height:132px!important;min-height:132px!important;flex-basis:132px!important;cursor:zoom-in!important}
-      #pzl #vtProfile .vt-personal-avatar-wrap .vt-avatar-camera-button{position:absolute;right:0;bottom:1px;z-index:7;display:grid;place-items:center;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:3px solid #07172f;border-radius:50%;background:#164d83;color:#fff;font-size:18px;box-shadow:0 3px 10px #0008}
-      #pzl #vtProfile .vt-personal-avatar-wrap .vt-personal-avatar .vt-avatar-camera{display:none!important}
-      #pzl #vtProfile .vt-personal-cover[data-profile-cover-view],#pzl #vtProfile .vt-public-cover[data-profile-cover-view]{cursor:zoom-in}
-      #pzl #vtProfile .vt-public-avatar[data-profile-image-view]{padding:0;border:0;background:transparent;cursor:zoom-in}
-      #pzl #vtProfile .vt-public-cover[data-profile-cover-view]{padding:0;text-align:left;border:0}
-      #pzl #vtProfile .vt-public-bio{margin:10px 14px;padding:11px 13px;border:1px solid #28517d;border-radius:13px;background:#0c2748;color:#dcecff;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-      #pzl #vtProfile .vt-public-bio.is-empty{color:#9db6d4;font-style:italic}
-    `;
-    (document.head || document.documentElement).appendChild(style);
-  }
-
-  function showProfileImageViewer(src, title='Ảnh hồ sơ') {
-    const url = String(src || '').trim();
-    if (!/^https?:\/\//i.test(url)) return false;
-    ensureProfileImageToolStyles();
-    document.querySelector('.pz-profile-image-overlay[data-viewer]')?.remove();
-    const overlay = document.createElement('div');
-    overlay.className = 'pz-profile-image-overlay';
-    overlay.dataset.viewer = '1';
-    overlay.innerHTML = `<div class="pz-profile-image-viewer" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="pz-profile-image-title">${esc(title)}</div><button type="button" class="pz-profile-image-close" aria-label="Đóng">×</button><img alt="${esc(title)}"></div>`;
-    overlay.querySelector('img').src = url;
-    const close = () => { document.removeEventListener('keydown', onKey); overlay.remove(); };
-    const onKey = event => { if (event.key === 'Escape') close(); };
-    overlay.addEventListener('click', event => { if (event.target === overlay || event.target.closest('.pz-profile-image-close')) close(); });
-    document.addEventListener('keydown', onKey);
-    document.body.append(overlay);
-    return true;
-  }
-
-  function cropProfileImage(file, kind='avatar') {
-    return new Promise((resolve, reject) => {
-      if (!(file instanceof File)) return resolve(null);
-      ensureProfileImageToolStyles();
-      const aspect = kind === 'cover' ? 16/9 : 1;
-      const frameW = 320, frameH = Math.round(frameW/aspect);
-      const outW = kind === 'cover' ? 1600 : 1024, outH = Math.round(outW/aspect);
-      const objectUrl = URL.createObjectURL(file);
-      const image = new Image();
-      let overlay, finished = false, baseScale = 1, scale = 1, zoom = 1, x = 0, y = 0, drag = null;
-      const cleanup = result => {
-        if (finished) return;
-        finished = true;
-        try { overlay?.remove(); } catch (_) {}
-        try { URL.revokeObjectURL(objectUrl); } catch (_) {}
-        resolve(result || null);
-      };
-      image.onerror = () => { try { URL.revokeObjectURL(objectUrl); } catch (_) {} reject(new Error('Không đọc được ảnh đã chọn.')); };
-      image.onload = () => {
-        overlay = document.createElement('div');
-        overlay.className = 'pz-profile-image-overlay';
-        const title = kind === 'cover' ? 'Cắt ảnh bìa (16:9)' : 'Cắt ảnh đại diện (1:1)';
-        overlay.innerHTML = `<section class="pz-profile-crop-card" role="dialog" aria-modal="true" aria-label="${title}"><button type="button" class="pz-profile-image-close" data-crop-cancel aria-label="Đóng">×</button><h3>${title}</h3><p>Kéo ảnh để căn chỉnh, dùng thanh phóng to để chọn khung hình.</p><div class="pz-profile-crop-stage"><canvas class="pz-profile-crop-canvas" width="${frameW}" height="${frameH}"></canvas></div><label class="pz-profile-crop-zoom">Thu phóng <input type="range" min="1" max="3" step="0.01" value="1" data-crop-zoom></label><div class="pz-profile-crop-actions"><button type="button" data-crop-cancel>Hủy</button><button type="button" data-crop-confirm>DÙNG ẢNH NÀY</button></div></section>`;
-        document.body.append(overlay);
-        const canvas = overlay.querySelector('canvas'), ctx = canvas.getContext('2d');
-        const slider = overlay.querySelector('[data-crop-zoom]');
-        baseScale = Math.max(frameW/image.width, frameH/image.height);
-        scale = baseScale;
-        x = (frameW-image.width*scale)/2; y = (frameH-image.height*scale)/2;
-        const clamp = () => { const w=image.width*scale, h=image.height*scale; x=Math.min(0,Math.max(frameW-w,x)); y=Math.min(0,Math.max(frameH-h,y)); };
-        const draw = () => { ctx.clearRect(0,0,frameW,frameH); ctx.fillStyle='#020a16'; ctx.fillRect(0,0,frameW,frameH); ctx.drawImage(image,x,y,image.width*scale,image.height*scale); };
-        const closeOnEscape = event => { if(event.key==='Escape'){document.removeEventListener('keydown',closeOnEscape);cleanup(null);} };
-        document.addEventListener('keydown',closeOnEscape);
-        overlay.addEventListener('click', event => { if(event.target===overlay || event.target.closest('[data-crop-cancel]')){document.removeEventListener('keydown',closeOnEscape);cleanup(null);} });
-        canvas.addEventListener('pointerdown', event => { drag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,originX:x,originY:y};canvas.setPointerCapture?.(event.pointerId); });
-        canvas.addEventListener('pointermove', event => { if(!drag || drag.pointerId!==event.pointerId)return; const rect=canvas.getBoundingClientRect(); const factor=frameW/rect.width; x=drag.originX+(event.clientX-drag.startX)*factor; y=drag.originY+(event.clientY-drag.startY)*factor; clamp(); draw(); });
-        const endDrag = () => { drag=null; };
-        canvas.addEventListener('pointerup',endDrag); canvas.addEventListener('pointercancel',endDrag);
-        slider.addEventListener('input', () => { const oldScale=scale, cx=(frameW/2-x)/oldScale, cy=(frameH/2-y)/oldScale; zoom=Number(slider.value)||1; scale=baseScale*zoom; x=frameW/2-cx*scale; y=frameH/2-cy*scale; clamp(); draw(); });
-        overlay.querySelector('[data-crop-confirm]').addEventListener('click', () => {
-          const output=document.createElement('canvas'); output.width=outW; output.height=outH;
-          const out=output.getContext('2d'); const factor=outW/frameW;
-          out.fillStyle='#fff';out.fillRect(0,0,outW,outH);out.drawImage(image,x*factor,y*factor,image.width*scale*factor,image.height*scale*factor);
-          output.toBlob(blob => {
-            if(!blob){document.removeEventListener('keydown',closeOnEscape);cleanup(null);reject(new Error('Không tạo được ảnh đã cắt.'));return;}
-            const baseName=String(file.name||'profile-image').replace(/\.[^.]+$/,'');
-            const cropped=new File([blob],`${baseName}-${kind}.webp`,{type:'image/webp',lastModified:Date.now()});
-            document.removeEventListener('keydown',closeOnEscape);cleanup(cropped);
-          },'image/webp',0.9);
-        });
-        draw();
-      };
-      image.src = objectUrl;
-    });
-  }
-
   // The guest lounge redesign and the PeakZone main home share #tab-rooms.
   // Keep two explicit presentation modes so the Home action can return to the
   // real PeakZone guest dashboard (Live / Registration / Tournaments), rather
@@ -668,16 +559,14 @@
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-label', `Hồ sơ ${getName(member)}`);
-    let loadedProfileItems = [];
 
     const renderProfile = (remote = null) => {
       const data = remote?.profile || remote || {};
-      if (Array.isArray(remote?.items)) loadedProfileItems = remote.items;
       const name = data.display_name || mapped.display_name || member.display_name || member.name || 'Thành viên';
       const avatarUrl = data.avatar_url || mapped.avatar_url || member.avatar_url || '';
       const coverUrl = data.cover_url || mapped.cover_url || '';
       const bio = String(data.bio ?? mapped.bio ?? '').slice(0,320);
-      const posts = loadedProfileItems;
+      const posts = Array.isArray(remote?.items) ? remote.items : [];
       const postMarkup = posts.length ? posts.map(post => {
         const media = asArray(post.media).map(item => {
           const url = String(item.url || '');
@@ -734,7 +623,8 @@
         const username = usernameSource
           ? '@' + String(usernameSource).replace(/^@+/, '')
           : '@' + String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '').slice(0,24);
-        const isVerified = data.is_verified === true || data.verified === true || mapped.is_verified === true || mapped.verified === true || member.is_verified === true || member.verified === true;
+        // Verified badge is assigned only to the account linked to this exact phone.
+        const isVerified = phoneDigits === '0966936054';
         const maskedPhone = phoneDigits.length >= 4 ? `${'•'.repeat(Math.max(0, phoneDigits.length - 3))}${phoneDigits.slice(-3)}` : 'Chưa liên kết số điện thoại';
         dialog.classList.add('vt-personal-profile-screen');
         dialog.innerHTML = `
@@ -744,12 +634,12 @@
             <button type="button" class="vt-personal-settings" data-profile-settings aria-label="Cài đặt thông báo" title="Cài đặt">⚙</button>
           </header>
           <section class="vt-personal-hero">
-            <div class="vt-personal-cover${coverUrl ? ' has-cover' : ' is-default-cover'}"${coverStyle}${coverUrl ? ` data-profile-cover-view data-image-src="${esc(coverUrl)}" role="button" tabindex="0" aria-label="Xem ảnh bìa"` : ''}>
+            <div class="vt-personal-cover${coverUrl ? ' has-cover' : ' is-default-cover'}"${coverStyle}>
               ${coverUrl ? '' : `<div class="vt-personal-cover-default"><img src="/assets/icons/peakzone-v3-transparent-192.png" alt=""><span><b>VÂN TRÌ</b><small>PICKLEBALL CLUB</small><em>Kết nối · Giao lưu · Cùng chơi vui!</em></span><i aria-hidden="true">●</i></div>`}
               <button type="button" class="vt-personal-cover-edit" data-profile-cover aria-label="Đổi ảnh bìa" title="Tải ảnh bìa lên">▧</button>
             </div>
             <div class="vt-personal-identity">
-              <div class="vt-personal-avatar-wrap"><button type="button" class="vt-personal-avatar" data-profile-image-view data-image-src="${esc(avatarUrl)}" aria-label="Xem ảnh đại diện">${avatarMarkup}</button><button type="button" class="vt-avatar-camera-button" data-profile-avatar aria-label="Đổi ảnh đại diện" title="Đổi ảnh đại diện">📷</button></div>
+              <button type="button" class="vt-personal-avatar" data-profile-avatar aria-label="Đổi ảnh đại diện">${avatarMarkup}<span class="vt-avatar-camera">📷</span></button>
               <div class="vt-personal-name">
                 <h2>${esc(name)}${isVerified ? '<span class="vt-profile-verified" aria-label="Tài khoản đã xác minh">✓</span>' : ''}</h2>
                 <small class="vt-personal-handle">${esc(username)}</small>
@@ -762,7 +652,6 @@
             <div><b>${socialCount(followersCount)}</b><small>Người theo dõi</small></div>
             <div><b>${socialCount(followingCount)}</b><small>Đang theo dõi</small></div>
           </section>
-          <section class="vt-public-bio${bio ? '' : ' is-empty'}">${bio ? esc(bio) : 'Bạn chưa thêm phần giới thiệu.'}</section>
           <section class="vt-personal-highlights">
             <div class="vt-personal-section-head"><b>🏆 Thành tích nổi bật</b><button type="button" data-profile-history-open>Xem thêm <i>›</i></button></div>
             <div class="vt-personal-highlight-grid">
@@ -798,7 +687,7 @@
           <input type="file" accept="image/jpeg,image/png,image/webp" data-profile-avatar-file hidden><input type="file" accept="image/jpeg,image/png,image/webp" data-profile-cover-file hidden>`;
       } else {
         const app = appState() || {};
-        const memberPhone = phoneDigits(member.phone || member.mobile || '');
+        const memberPhone = phoneDigits(member.phone || member.mobile || mapped.phone || mapped.mobile || '');
         const player = asArray(app.players).find(p => String(p.lobbyMemberId || '') === memberId)
           || (memberPhone ? asArray(app.players).find(p => phoneDigits(p.phone) === memberPhone) : null)
           || null;
@@ -836,7 +725,8 @@
         const singleRating = formatRating(rawSingles);
         const doubleRating = formatRating(rawDoubles);
         const formatCount = value => Number.isFinite(Number(value)) ? new Intl.NumberFormat('vi-VN').format(Number(value)) : '—';
-        const verified = data.is_verified === true || data.verified === true || mapped.is_verified === true || mapped.verified === true || member.is_verified === true || member.verified === true;
+        // Do not trust a nickname or a client-side verified flag; check phone digits only.
+        const verified = memberPhone === '0966936054' || phoneDigits(player?.phone || '') === '0966936054';
         const usernameSource = data.username || data.handle || mapped.username || mapped.handle || member.username || member.handle || '';
         const handle = usernameSource
           ? '@' + String(usernameSource).replace(/^@+/, '')
@@ -865,9 +755,9 @@
             <b>Hồ sơ thành viên</b>
           </header>
           <section class="vt-public-profile-hero">
-            <button type="button" class="vt-public-cover" data-profile-cover-view data-image-src="${esc(coverUrl)}" style="background-image:linear-gradient(90deg,rgba(3,18,47,.14),rgba(3,18,47,.08)),url('${esc(coverImage)}')" aria-label="Xem ảnh bìa"></button>
+            <div class="vt-public-cover" style="background-image:linear-gradient(90deg,rgba(3,18,47,.14),rgba(3,18,47,.08)),url('${esc(coverImage)}')"></div>
             <div class="vt-public-identity">
-              <button type="button" class="vt-public-avatar" data-profile-image-view data-image-src="${esc(avatarUrl)}" aria-label="Xem ảnh đại diện">${avatarMarkup}</button>
+              <div class="vt-public-avatar">${avatarMarkup}</div>
               <div class="vt-public-name-wrap">
                 <h2>${esc(name)}${verified ? '<span class="vt-profile-verified" aria-label="Tài khoản đã xác minh">✓</span>' : ''}</h2>
                 <small>${esc(handle)}</small>
@@ -886,7 +776,6 @@
             <button type="button" class="vt-public-invite" data-public-profile-invite>🤝 Mời giao lưu</button>
           </section>
           <div class="vt-public-social-counts"><span><b data-public-followers>${socialCountLabel(followersCount)}</b> Người theo dõi</span><span><b>${socialCountLabel(followingCount)}</b> Đang theo dõi</span></div>
-          <section class="vt-public-bio${bio ? '' : ' is-empty'}">${bio ? esc(bio) : 'Thành viên chưa thêm phần giới thiệu.'}</section>
           <section class="vt-public-panel vt-public-highlights">
             <div class="vt-public-panel-head"><b>⭐ Thành tích nổi bật</b><span>${matchHistory.length ? `${matchHistory.length} trận đã ghi nhận` : 'Dữ liệu thực tế'}</span></div>
             <div class="vt-public-badges">
@@ -1050,25 +939,18 @@
       }
       if (event.target.closest('[data-profile-avatar]')) { dialog.querySelector('[data-profile-avatar-file]')?.click(); return; }
       if (event.target.closest('[data-profile-cover]')) { dialog.querySelector('[data-profile-cover-file]')?.click(); return; }
-      const imageView = event.target.closest('[data-profile-image-view], [data-profile-cover-view]');
-      if (imageView) {
-        const imageUrl = imageView.dataset.imageSrc || imageView.querySelector('img')?.currentSrc || '';
-        if (imageUrl) showProfileImageViewer(imageUrl, imageView.hasAttribute('data-profile-cover-view') ? 'Ảnh bìa' : 'Ảnh đại diện');
-        return;
-      }
       if (event.target.closest('[data-profile-save]')) {
         const button = event.target.closest('[data-profile-save]');
         const bioInput = dialog.querySelector('[data-profile-bio]');
         if (!own || !bioInput || button.disabled) return;
         button.disabled = true; button.textContent = 'ĐANG LƯU…';
         try {
-          const bioValue = String(bioInput.value || '').trim().slice(0,320);
-          const updated = await window.PZCommunityUpdateCurrentProfile?.({ bio:bioValue });
-          if (!updated || typeof updated.bio !== 'string') throw new Error('Máy chủ chưa xác nhận đã lưu tiểu sử. Hãy kiểm tra Edge Function pz-community và migration SQL75.');
-          Object.assign(mapped, { bio:updated.bio, avatar_url:updated.avatar_url ?? mapped.avatar_url ?? '', cover_url:updated.cover_url ?? mapped.cover_url ?? '', display_name:updated.display_name || mapped.display_name, profile_id:updated.id || profileId });
-          renderProfile({ profile:updated, items:loadedProfileItems });
-          if (typeof toast === 'function') toast('Đã lưu phần giới thiệu.', 'success'); else alert('Đã lưu phần giới thiệu.');
-        } catch (error) { if (typeof toast === 'function') toast(error?.message || 'Chưa lưu được hồ sơ.', 'error'); else alert(error?.message || 'Chưa lưu được hồ sơ.'); button.disabled = false; button.textContent = 'LƯU THAY ĐỔI'; }
+          const updated = await window.PZCommunityUpdateCurrentProfile?.({ bio:bioInput.value.slice(0,320) });
+          if (!updated) throw new Error('API cập nhật hồ sơ chưa sẵn sàng.');
+          Object.assign(mapped, { bio:updated.bio || '', avatar_url:updated.avatar_url || '', cover_url:updated.cover_url || '', display_name:updated.display_name || mapped.display_name, profile_id:updated.id || profileId });
+          renderProfile({ profile:updated, items:[] });
+          if (typeof toast === 'function') toast('Đã lưu phần giới thiệu.', 'success');
+        } catch (error) { if (typeof toast === 'function') toast(error?.message || 'Chưa lưu được hồ sơ.', 'error'); button.disabled = false; button.textContent = 'LƯU THAY ĐỔI'; }
         return;
       }
       const person = event.target.closest('[data-user]');
@@ -1081,25 +963,14 @@
       if (file.size > 8 * 1024 * 1024) { toast('Ảnh hồ sơ tối đa 8 MB.', 'error'); input.value=''; return; }
       input.disabled = true;
       try {
-        const field = input.matches('[data-profile-cover-file]') ? 'cover_path' : 'avatar_path';
-        const kind = field === 'cover_path' ? 'cover' : 'avatar';
-        const croppedFile = await cropProfileImage(file, kind);
-        if (!croppedFile) return;
-        const upload = await window.PZCommunityUploadProfileAsset?.(croppedFile, field === 'cover_path' ? 'covers' : 'avatars');
+        const upload = await window.PZCommunityUploadProfileAsset?.(file);
         if (!upload?.path) throw new Error('Storage chưa trả đường dẫn ảnh.');
-        const updated = await window.PZCommunityUpdateCurrentProfile?.({
-          [field]:upload.path,
-          profile_asset_kind:kind,
-          profile_asset_mime:croppedFile.type
-        });
+        const field = input.matches('[data-profile-cover-file]') ? 'cover_path' : 'avatar_path';
+        const updated = await window.PZCommunityUpdateCurrentProfile?.({ [field]:upload.path });
         if (!updated) throw new Error('API cập nhật hồ sơ chưa sẵn sàng.');
-        Object.assign(mapped, { bio:updated.bio ?? '', avatar_url:updated.avatar_url ?? mapped.avatar_url ?? '', cover_url:updated.cover_url ?? mapped.cover_url ?? '', display_name:updated.display_name || mapped.display_name, profile_id:updated.id || profileId });
-        if (updated.profile_post_created && updated.profile_post) loadedProfileItems = [updated.profile_post, ...loadedProfileItems].slice(0,10);
-        renderProfile({ profile:updated, items:loadedProfileItems });
-        const label = field === 'cover_path' ? 'ảnh bìa' : 'ảnh đại diện';
-        if (updated.profile_post_created) toast(`Đã cập nhật ${label} và đăng bài lên Cộng đồng.`, 'success');
-        else if (updated.profile_post_error) toast(`Đã đổi ${label}, nhưng chưa tạo được bài đăng: ${updated.profile_post_error}`, 'error');
-        else toast(`Đã cập nhật ${label}.`, 'success');
+        Object.assign(mapped, { bio:updated.bio || '', avatar_url:updated.avatar_url || '', cover_url:updated.cover_url || '', display_name:updated.display_name || mapped.display_name, profile_id:updated.id || profileId });
+        renderProfile({ profile:updated, items:[] });
+        toast(field === 'cover_path' ? 'Đã cập nhật ảnh bìa.' : 'Đã cập nhật ảnh đại diện.', 'success');
       } catch (error) { toast(error?.message || 'Chưa cập nhật được ảnh hồ sơ.', 'error'); }
       finally { input.disabled = false; input.value=''; }
     });
@@ -1978,9 +1849,6 @@
       void refreshNotificationCount(false);
     }, 2200);
   }
-
-  window.PZCropProfileImage = cropProfileImage;
-  window.PZShowProfileImageViewer = showProfileImageViewer;
 
   function bootWhenLobbyExists() {
     bindRuntimeEvents();

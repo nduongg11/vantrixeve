@@ -56,43 +56,33 @@
     }).join('');
   }
 
-  function normalizeVerifiedName(value) {
-    return String(value ?? '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[đĐ]/g, 'd')
-      .toLocaleLowerCase('vi')
-      .replace(/[^a-z0-9]+/g, ' ')
-      .trim()
-      .replace(/\s+/g, ' ');
-  }
+  const VERIFIED_PHONE = '0966936054';
+  const digitsOnly = value => String(value ?? '').replace(/\D/g, '');
 
-  // Display-only PeakZone verification mark for the exact requested nickname.
-  // This is not an authentication/security signal; the server-side owner role
-  // continues to control privileged actions such as kicking lounge members.
-  function isPeakZoneVerifiedName(value) {
-    const raw = value && typeof value === 'object'
-      ? (value.name || value.display_name || value.displayName || value.full_name || '')
+  // The verified mark belongs only to the account linked to this exact phone.
+  // Never infer verification from a display name or nickname.
+  function isPeakZoneVerifiedPhone(value) {
+    const phone = value && typeof value === 'object'
+      ? (value.phone || value.mobile || value.phone_number || value.phoneNumber || '')
       : value;
-    return normalizeVerifiedName(raw) === 'thuy duong';
+    return digitsOnly(phone) === VERIFIED_PHONE;
   }
 
   function verifiedNameHtml(value) {
-    const raw = value && typeof value === 'object'
+    const rawName = value && typeof value === 'object'
       ? (value.name || value.display_name || value.displayName || value.full_name || 'Thành viên')
       : (value || 'Thành viên');
-    const name = esc(raw);
-    const verified = isPeakZoneVerifiedName(raw)
-      ? '<span class="pz-verified-user" role="img" aria-label="Tài khoản Thùy Dương đã xác minh" title="Tài khoản Thùy Dương đã xác minh"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M10 0.8l2.15 1.1 2.4-.1 1.2 2.1 2.1 1.2-.1 2.4 1.1 2.15-1.1 2.15.1 2.4-2.1 1.2-1.2 2.1-2.4-.1L10 18.8l-2.15-1.1-2.4.1-1.2-2.1-2.1-1.2.1-2.4L1.15 10l1.1-2.15-.1-2.4 2.1-1.2 1.2-2.1 2.4.1L10 .8z"/><path d="M5.7 10.2l2.8 2.7 5.9-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+    const badge = isPeakZoneVerifiedPhone(value)
+      ? '<span class="pz-verified-user" role="img" aria-label="Tài khoản đã xác minh" title="Tài khoản đã xác minh"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M10 0.8l2.15 1.1 2.4-.1 1.2 2.1 2.1 1.2-.1 2.4 1.1 2.15-1.1 2.15.1 2.4-2.1 1.2-1.2 2.1-2.4-.1L10 18.8l-2.15-1.1-2.4.1-1.2-2.1-2.1-1.2.1-2.4L1.15 10l1.1-2.15-.1-2.4 2.1-1.2 1.2-2.1 2.4.1L10 .8z"/><path d="M5.7 10.2l2.8 2.7 5.9-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
       : '';
-    return `${name}${verified}`;
+    return `${esc(rawName)}${badge}`;
   }
 
   function playerNameHtml(player, matchOrMode = 'both') {
-    const name = player?.name || player?.display_name || player?.displayName || 'VĐV';
     const mode = matchOrMode === 'both' ? 'both' : matchMode(matchOrMode);
+    const name = verifiedNameHtml(player);
     const badges = ratingBadgeHtml(player, mode);
-    return `<span class="pz-dupr-player-name">${verifiedNameHtml(name)}${badges ? `<span class="pz-dupr-badges">${badges}</span>` : ''}</span>`;
+    return `<span class="pz-dupr-player-name">${name}${badges ? `<span class="pz-dupr-badges">${badges}</span>` : ''}</span>`;
   }
 
   function teamNameHtml(ids, players, matchOrMode = 'both') {
@@ -119,11 +109,11 @@
     root.document.head.appendChild(style);
   }
 
-  const api = Object.freeze({ normalizeMode, matchMode, rating, ratingText, ratingBadgeHtml, normalizeVerifiedName, isPeakZoneVerifiedName, verifiedNameHtml, playerNameHtml, teamNameHtml, installStyles });
+  const api = Object.freeze({ normalizeMode, matchMode, rating, ratingText, ratingBadgeHtml, isPeakZoneVerifiedPhone, verifiedNameHtml, playerNameHtml, teamNameHtml, installStyles });
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.PZDuprDisplay = api;
   root.PZDuprPlayerNameHtml = playerNameHtml;
-  root.PZVerifiedNameHtml = verifiedNameHtml;
+  root.PZVerifiedPhoneHtml = verifiedNameHtml;
   root.PZDuprTeamNameHtml = teamNameHtml;
   installStyles();
 })(typeof window !== 'undefined' ? window : globalThis);

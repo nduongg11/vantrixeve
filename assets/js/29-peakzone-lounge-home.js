@@ -160,6 +160,45 @@
     #pzHomeOnline .pz-home-online-row>.pz-home-avatar{display:grid!important;place-items:center!important;box-sizing:border-box!important;width:48px!important;height:48px!important;min-width:48px!important;max-width:48px!important;min-height:48px!important;max-height:48px!important;flex:0 0 48px!important;aspect-ratio:1/1!important;overflow:hidden!important;border-radius:50%!important;}
     #pzHomeOnline .pz-home-online-row>.pz-home-avatar>img{display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;}
   `;
+  style.textContent += `
+    html body #pzl #pzlPane-game .pz-game-page-inner :is(.pz-game-head,.pz-game-status,.pz-game-select-banner,.pz-game-select-note,.pz-opponent-empty){
+      background:linear-gradient(125deg,#103970,#061c42 72%)!important;color:white!important;border:1px solid #285ea2!important;border-radius:18px!important}
+    html body #pzl #pzlPane-game .pz-live-game-inner .pz-board-frame{box-shadow:0 0 0 2px #356ab4,0 12px 32px #0005!important}
+    html body #pzl #pzlPane-game .pz-game-status .pz-live-dot{background:#31ee99;box-shadow:0 0 8px #31ee9980}
+    /* Shared lounge surfaces, scoped away from court management. */
+    body.pz-guest-mode:not(.pz-peakzone-main-home) #guestHomeCard,
+    #pzl:has(#pzlPane-list:not([hidden])) > main,
+    #pzCommunityRoot .pzc-shell,#pzlPane-chat .pzl-conversations{
+      background:radial-gradient(ellipse at 95% 0%,#0a3473,transparent 48%),#020f29!important;color:#f6faff}
+    body:not(.pz-peakzone-main-home) #pzLoungeHomeHeader,
+    #pzl:has(#pzlPane-list:not([hidden])) > header,#pzCommunityRoot .pzc-top,#pzl #pzlPane-chat .vt-chat-list-header{
+      background:linear-gradient(135deg,#020f29 35%,#072455 35%,#062056 54%,#0b3975 54%,#061b42 78%)!important;
+      border-bottom:1px solid #235591!important;color:white!important}
+    body:not(.pz-peakzone-main-home) #guestHomeCard :is(#pzHomeQueue,#pzHomeOnline,#pzHomeFeed,#pzHomeUtilities,#gSecLive,#gSecProfile),
+    #pzl #pzlPane-list #pzlCheckinCard,#pzCommunityRoot #pzcPosts .pzc-post{
+      background:linear-gradient(135deg,#0d3470,#061c42 65%,#051637)!important;border:1px solid #245ba1!important;
+      border-radius:18px!important;color:#f6faff!important;box-shadow:0 6px 18px #0003!important}
+    #pzl #pzlPane-list #pzlMembers>.row{background:#091f48!important;border-color:#214c87!important;color:white!important}
+    body:not(.pz-peakzone-main-home) #pzHomeAttendance{
+      background:linear-gradient(118deg,#ff9e00,#f56600 60%,#dd4d00 60%,#ff8700)!important;border:1px solid #ffcf52!important;border-radius:18px}
+    body:not(.pz-peakzone-main-home) #pzHomeAttendance>button{color:#a63800;background:white;min-height:44px}
+    #pzl #pzlLobbyStatus #pzlStart.start:not(.on):not(.locked):not(:disabled){background:linear-gradient(#ffb509,#ff7100)!important;color:#2b1500!important;border-radius:26px!important;border:1px solid #ffcf52!important}
+    body:not(.pz-peakzone-main-home) #pzHomeBottomNav,#pzCommunityRoot .pzc-bottom-nav,#pzl .vt-chat-bottom-nav{
+      background:#031535!important;border-top:1px solid #28598f!important;box-shadow:0 -6px 20px #0003!important}
+    #pzHomeBottomNav button.is-active{box-shadow:inset 0 3px #ffae00;color:#ffbd20!important;border-radius:5px}
+    @media(min-width:380px) and (max-width:899px){
+      body:not(.pz-peakzone-main-home) #pzHomeAttendance{grid-template-columns:40px minmax(0,1fr) auto;gap:8px;min-height:94px;padding:12px}
+      #pzHomeAttendance .pz-home-attendance-icon{width:40px;height:40px;font-size:28px}
+      #pzHomeAttendance .pz-home-attendance-copy b{font-size:16px}
+      #pzHomeAttendance .pz-home-attendance-copy strong{font-size:12px}
+      #pzHomeAttendance>button{grid-column:auto;padding:8px 10px;font-size:11px}
+    }
+    @media(max-width:379px){
+      #pzLoungeHomeHeader .pz-home-brand-title b{font-size:16px}
+      #pzLoungeHomeHeader .pz-home-brand-logo{width:40px;height:40px;flex-basis:40px}
+      #pzLoungeHomeHeader .pz-home-brand-lockup{gap:5px}
+    }
+  `;
   if (!document.getElementById(style.id)) document.head.appendChild(style);
   const getSession = () => window.session || {};
   const getState = () => { try { return typeof state !== 'undefined' && state ? state : (window.state || {}); } catch (_) { return window.state || {}; } };

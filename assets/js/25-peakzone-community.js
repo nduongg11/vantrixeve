@@ -759,7 +759,7 @@
     if (!script) {
       script = document.createElement('script');
       script.id = 'vtReelsModuleScript';
-      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-ux-controls-02';
+      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-transparent-autoplay-04';
       script.async = true;
     }
     script.dataset.loading = 'true';

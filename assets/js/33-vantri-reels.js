@@ -24,8 +24,8 @@
   };
   const state = {
     root:null, observer:null, activeCard:null, videos:[...CURATED], nextBefore:null, hasMore:false,
-    loading:false, filter:'all', returnFocus:null, returnContext:null, commentsPost:null,
-    soundEnabled:safeStore.get('vtReelsSound','0') === '1', playbackRate:Number(safeStore.get('vtReelsRate','1')) || 1,
+    loading:false, filter:'all', returnFocus:null, returnContext:null, commentsPost:null, scrollRaf:0,
+    soundEnabled:safeStore.get('vtReelsSound','0') === '1', captionsEnabled:safeStore.get('vtReelsCaptions','0') === '1', playbackRate:Number(safeStore.get('vtReelsRate','1')) || 1,
     ytPlayers:new Map(), progressTimer:0, editPostId:null, settingsVideoId:null, seeking:false
   };
   let ytApiPromise = null;
@@ -35,18 +35,18 @@
     const style = document.createElement('style');
     style.id = 'vtReelsStyles';
     style.textContent = `
-      #vtReelsRoot{position:fixed;inset:0;z-index:130000;display:flex;flex-direction:column;background:#020916;color:#f8fbff;padding-top:env(safe-area-inset-top,0px);padding-bottom:0;font-family:inherit;isolation:isolate}
+      #vtReelsRoot{position:fixed;inset:0;z-index:130000;display:block;background:#020916;color:#f8fbff;padding:0;font-family:inherit;isolation:isolate;overflow:hidden}
       #vtReelsRoot[hidden]{display:none!important}#vtReelsRoot *{box-sizing:border-box}
-      #vtReelsRoot .vtr-head{height:54px;flex:0 0 54px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid #1e3858;background:#071a34}
-      #vtReelsRoot .vtr-back,#vtReelsRoot .vtr-add{height:38px;border:1px solid #31577e;border-radius:12px;background:#102b4d;color:#fff;font-weight:850}
-      #vtReelsRoot .vtr-back{width:38px;font-size:24px;line-height:1}#vtReelsRoot .vtr-add{padding:0 12px;background:linear-gradient(110deg,#e9820b,#ffb52a);border:0;font-size:12px}
-      #vtReelsRoot .vtr-title{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}#vtReelsRoot .vtr-title b{font-size:16px;font-weight:950}#vtReelsRoot .vtr-title small{font-size:10px;color:#9bb4d2}
-      #vtReelsRoot .vtr-filters{display:flex;gap:7px;overflow-x:auto;padding:9px 12px;background:#071a34;scrollbar-width:none;flex:0 0 auto}
-      #vtReelsRoot .vtr-filter{white-space:nowrap;border:1px solid #365a7f;border-radius:999px;padding:8px 13px;background:#102a49;color:#cfdef0;font-size:11px;font-weight:850}
-      #vtReelsRoot .vtr-filter.is-active{background:#ffc02d;border-color:#ffc02d;color:#13213a}
-      #vtReelsRoot .vtr-status{flex:0 0 auto;padding:4px 12px;background:#071a34;color:#8faecf;font-size:10px;min-height:18px}
-      #vtReelsRoot .vtr-feed{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;background:#000;-webkit-overflow-scrolling:touch}
-      #vtReelsRoot .vtr-card{position:relative;height:100%;min-height:0;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#02050b;isolation:isolate}
+      /* Reels fills the whole viewport; chrome floats above the video instead of taking layout space. */
+      #vtReelsRoot .vtr-head{position:absolute;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:0;height:58px;display:flex;align-items:center;gap:10px;padding:0 14px;border:0;background:linear-gradient(180deg,rgba(2,18,43,.08),rgba(2,18,43,0));pointer-events:none}
+      #vtReelsRoot .vtr-head>*{pointer-events:auto}
+      #vtReelsRoot .vtr-back,#vtReelsRoot .vtr-add{height:40px;border:1px solid rgba(255,255,255,.24);border-radius:14px;background:transparent;color:#fff;font-weight:850;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 5px #00152f}
+      #vtReelsRoot .vtr-back{width:40px;font-size:25px;line-height:1}#vtReelsRoot .vtr-add{padding:0 13px;background:transparent;border-color:rgba(255,255,255,.24);font-size:12px}
+      #vtReelsRoot .vtr-title{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;text-shadow:0 1px 6px #00152f}#vtReelsRoot .vtr-title b{font-size:17px;font-weight:950}#vtReelsRoot .vtr-title small{font-size:10px;color:#e0eaf8}
+      #vtReelsRoot .vtr-filters{display:none!important}
+      #vtReelsRoot .vtr-status{display:none!important}
+      #vtReelsRoot .vtr-feed{position:absolute;inset:0;width:100%;height:100%;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;background:#000;-webkit-overflow-scrolling:touch}
+      #vtReelsRoot .vtr-card{position:relative;width:100%;height:100%;height:100dvh;min-height:100vh;min-height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#02050b;isolation:isolate}
       #vtReelsRoot .vtr-player{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
       #vtReelsRoot .vtr-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.92;transition:opacity .2s;background:#06162b}
       #vtReelsRoot .vtr-yt-host{position:absolute;inset:0;width:100%;height:100%;z-index:1}
@@ -54,19 +54,19 @@
       #vtReelsRoot .vtr-player video{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:contain}
       #vtReelsRoot .vtr-player iframe{width:100%;height:100%;border:0;background:#000}
       #vtReelsRoot .vtr-load{position:absolute;inset:auto 16px 50% 16px;transform:translateY(50%);text-align:center;color:#d5e3f5;font-size:13px;pointer-events:none}
-      #vtReelsRoot .vtr-overlay{position:absolute;z-index:4;inset:auto 0 24px;display:flex;align-items:flex-end;justify-content:space-between;gap:9px;padding:74px 12px 18px;background:linear-gradient(transparent,rgba(0,0,0,.84));pointer-events:none}
+      #vtReelsRoot .vtr-overlay{position:absolute;z-index:4;inset:auto 0 calc(76px + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;justify-content:space-between;gap:9px;padding:74px 13px 15px;background:linear-gradient(transparent,rgba(0,0,0,.70));pointer-events:none}
       #vtReelsRoot .vtr-copy{max-width:calc(100% - 62px);min-width:0;pointer-events:auto;text-shadow:0 2px 8px #000}
       #vtReelsRoot .vtr-source{display:flex;align-items:center;gap:7px;margin-bottom:7px;color:#fff;font-size:11px;font-weight:900}.vtr-avatar{width:28px;height:28px;flex:0 0 28px;border-radius:50%;object-fit:cover;border:1px solid #fff8;background:#173a5e}
       #vtReelsRoot .vtr-source i{width:7px;height:7px;border-radius:50%;background:#ffc02d}
       #vtReelsRoot .vtr-copy h3{font-size:15px;line-height:1.25;font-weight:950;margin:0 0 6px}#vtReelsRoot .vtr-copy p{font-size:12px;line-height:1.42;color:#e4edf8;margin:0 0 7px;white-space:pre-wrap;overflow-wrap:anywhere}
       #vtReelsRoot .vtr-copy small{color:#adc2dc;font-size:10px}
       #vtReelsRoot .vtr-actions{display:flex;flex-direction:column;align-items:center;gap:9px;pointer-events:auto;padding-bottom:6px;flex:0 0 48px;z-index:5}
-      #vtReelsRoot .vtr-actions button{width:46px;min-height:44px;border:0;background:rgba(6,20,39,.78);border-radius:14px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;font-weight:850;backdrop-filter:blur(8px)}
+      #vtReelsRoot .vtr-actions button{width:48px;min-height:46px;border:1px solid transparent;background:transparent;border-radius:50%;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;font-weight:850;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 5px #00152f;box-shadow:none}
       #vtReelsRoot .vtr-actions button span{font-size:21px;line-height:1}#vtReelsRoot .vtr-actions button.is-liked{color:#ff6d91}#vtReelsRoot .vtr-actions button:disabled{opacity:.45}
-      #vtReelsRoot .vtr-community-nav{display:grid;grid-template-columns:1fr 1fr 1.15fr 1fr 1fr;align-items:center;gap:2px;flex:0 0 auto;height:calc(62px + env(safe-area-inset-bottom,0px));min-height:62px;padding:3px 10px calc(3px + env(safe-area-inset-bottom,0px));border-top:1px solid #1b426d;background:linear-gradient(180deg,#0a2850,#061b3b);box-shadow:0 -8px 22px #00112f55}
-      #vtReelsRoot .vtr-community-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:46px;padding:2px 1px;border:0;border-radius:11px;background:transparent;color:#d1e3f8;font-size:10px;font-weight:800;white-space:nowrap}
+      #vtReelsRoot .vtr-community-nav{position:absolute;z-index:20;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr 1.15fr 1fr 1fr;align-items:center;gap:2px;height:calc(66px + env(safe-area-inset-bottom,0px));min-height:66px;padding:3px 10px calc(3px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.12);background:linear-gradient(180deg,rgba(7,29,62,.06),rgba(4,19,43,.22));box-shadow:none;backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px)}
+      #vtReelsRoot .vtr-community-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:46px;padding:2px 1px;border:1px solid transparent;border-radius:11px;background:transparent;color:#f2f7ff;font-size:10px;font-weight:800;white-space:nowrap;text-shadow:0 1px 4px #00152f}
       #vtReelsRoot .vtr-community-nav button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#vtReelsRoot .vtr-community-nav button.is-active{color:#ffbf24}
-      #vtReelsRoot .vtr-community-nav button.vtr-nav-plus{width:50px;height:50px;min-height:50px;justify-self:center;border-radius:50%;background:linear-gradient(145deg,#ffb62c,#ee7b08);color:#fff;font-size:28px;font-weight:500;box-shadow:0 5px 15px #f08b1570}
+      #vtReelsRoot .vtr-community-nav button.vtr-nav-plus{width:50px;height:50px;min-height:50px;justify-self:center;border:1px solid rgba(255,224,153,.52);border-radius:50%;background:rgba(245,161,24,.30);color:#fff;font-size:28px;font-weight:500;box-shadow:0 3px 12px rgba(240,139,21,.20);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
       #vtReelsRoot .vtr-modal{position:absolute;inset:0;z-index:1000;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.72);padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));isolation:isolate}
       #vtReelsRoot .vtr-modal[data-vtr-settings-modal],#vtReelsRoot .vtr-modal[data-vtr-manage-modal]{z-index:1200}
       #vtReelsRoot .vtr-modal[hidden]{display:none!important}#vtReelsRoot .vtr-sheet{position:relative;z-index:1201;width:min(100%,560px);max-height:min(78dvh,620px);overflow:auto;border:1px solid #54789c;border-radius:20px;background:#0b203a;padding:16px;box-shadow:0 20px 60px #000e;overscroll-behavior:contain}
@@ -75,22 +75,28 @@
       #vtReelsRoot .vtr-sheet textarea{min-height:76px;resize:vertical}#vtReelsRoot .vtr-sheet .vtr-hint{color:#9db7d2;font-size:11px;line-height:1.4;margin:7px 0}
       #vtReelsRoot .vtr-sheet-actions{display:flex;gap:8px;margin-top:12px}#vtReelsRoot .vtr-sheet-actions button{flex:1;min-height:44px;border:1px solid #3b5f81;border-radius:11px;background:#173653;color:#fff;font-weight:850}
       #vtReelsRoot .vtr-sheet-actions button[type=submit]{background:linear-gradient(110deg,#e9820b,#ffb52a);color:#fff;border:0}#vtReelsRoot .vtr-sheet-actions button:disabled{opacity:.55}
-      #vtReelsRoot .vtr-player-tools{position:absolute;z-index:8;top:12px;right:12px;display:flex;gap:8px}
-      #vtReelsRoot .vtr-player-tools button{width:40px;height:40px;border:1px solid #ffffff55;border-radius:50%;background:#06172dbb;color:#fff;font-size:19px;display:grid;place-items:center;backdrop-filter:blur(8px)}
+      #vtReelsRoot .vtr-player-tools{position:absolute;z-index:8;top:calc(64px + env(safe-area-inset-top,0px));right:12px;display:flex;gap:8px}
+      #vtReelsRoot .vtr-player-tools button{width:40px;height:40px;border:1px solid transparent;border-radius:50%;background:transparent;color:#fff;font-size:17px;font-weight:900;display:grid;place-items:center;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 5px #00152f;box-shadow:none}
       #vtReelsRoot .vtr-player-tools button:active{transform:scale(.96)}
       #vtReelsRoot .vtr-play-center{position:absolute;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border:1px solid #ffffff88;border-radius:50%;background:#06172d88;color:#fff;font-size:24px;display:grid;place-items:center;opacity:0;transition:opacity .16s;pointer-events:none}
       #vtReelsRoot .vtr-card.is-paused .vtr-play-center{opacity:1;pointer-events:auto}
-      #vtReelsRoot .vtr-controlbar{position:absolute;z-index:10;left:10px;right:68px;bottom:2px;display:flex;align-items:center;gap:6px;height:27px;padding:2px 4px;border-radius:9px;background:linear-gradient(90deg,#06172dbb,#06172d66);color:#fff}
+      #vtReelsRoot .vtr-controlbar{position:absolute;z-index:10;left:12px;right:68px;bottom:calc(68px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:6px;height:29px;padding:2px 3px;border:1px solid transparent;border-radius:12px;background:transparent;color:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 5px #00152f}
       #vtReelsRoot .vtr-controlbar button{width:24px;height:24px;flex:0 0 24px;border:0;background:transparent;color:#fff;font-size:14px;padding:0}
       #vtReelsRoot .vtr-controlbar time{font-size:9px;font-variant-numeric:tabular-nums;color:#fff;min-width:29px;text-align:center}
       #vtReelsRoot .vtr-seek{width:100%;min-width:0;height:20px;accent-color:#ffc02d;touch-action:pan-x;cursor:pointer}
-      #vtReelsRoot .vtr-owner-menu{margin-left:auto;width:30px;height:30px;border:1px solid #ffffff55;border-radius:50%;background:#06172dbb;color:#fff;font-size:20px;line-height:1}
+      #vtReelsRoot .vtr-owner-menu{margin-left:auto;width:30px;height:30px;border:1px solid transparent;border-radius:50%;background:transparent;color:#fff;font-size:20px;line-height:1;backdrop-filter:none;text-shadow:0 1px 5px #00152f}
+      #vtReelsRoot [data-vtr-captions].is-on{background:rgba(255,192,45,.32);border-color:rgba(255,210,100,.78);color:#ffe19a}
+      #vtReelsRoot .vtr-play-center{background:transparent;border-color:rgba(255,255,255,.70);backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 5px #00152f}
+
+      #vtReelsRoot .vtr-actions button:hover,#vtReelsRoot .vtr-actions button:focus-visible,#vtReelsRoot .vtr-player-tools button:hover,#vtReelsRoot .vtr-player-tools button:focus-visible,#vtReelsRoot .vtr-community-nav button:hover,#vtReelsRoot .vtr-community-nav button:focus-visible{background:transparent;outline:1px solid rgba(255,255,255,.36);outline-offset:1px}
+      #vtReelsRoot .vtr-community-nav button.vtr-nav-plus{background:linear-gradient(145deg,#ffbd27,#ef930d);border-color:rgba(255,232,179,.82);box-shadow:0 3px 14px rgba(255,160,10,.22)}
+      #vtReelsRoot .vtr-player-tools [data-vtr-captions]{font-size:13px;letter-spacing:-.5px}
       #vtReelsRoot .vtr-settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #294866;color:#eaf3fc;font-size:13px}
       #vtReelsRoot .vtr-settings-row select{min-width:130px;max-width:55%;min-height:38px;border:1px solid #41658a;border-radius:9px;background:#06172c;color:#fff;padding:7px}
       #vtReelsRoot .vtr-sheet-action{min-height:36px;padding:0 12px;border:1px solid #41658a;border-radius:9px;background:#173653;color:#fff;font-weight:800}
       #vtReelsRoot .vtr-sheet .vtr-danger{background:#792b3b!important;border-color:#aa485a!important;color:#fff!important}
       #vtReelsRoot .vtr-poster{object-position:center center}
-      @media(max-height:720px){#vtReelsRoot .vtr-head{height:48px;flex-basis:48px}#vtReelsRoot .vtr-filters{padding-top:6px;padding-bottom:6px}#vtReelsRoot .vtr-status{min-height:15px;padding-top:2px;padding-bottom:2px}#vtReelsRoot .vtr-community-nav{height:calc(56px + env(safe-area-inset-bottom,0px));min-height:56px}#vtReelsRoot .vtr-community-nav button.vtr-nav-plus{width:46px;height:46px;min-height:46px}}
+      @media(max-height:720px){#vtReelsRoot .vtr-head{height:52px}#vtReelsRoot .vtr-community-nav{height:calc(58px + env(safe-area-inset-bottom,0px));min-height:58px}#vtReelsRoot .vtr-community-nav button.vtr-nav-plus{width:44px;height:44px;min-height:44px}#vtReelsRoot .vtr-overlay{inset:auto 0 calc(66px + env(safe-area-inset-bottom,0px));padding-bottom:10px}#vtReelsRoot .vtr-controlbar{bottom:calc(59px + env(safe-area-inset-bottom,0px))}}
       #vtReelsRoot .vtr-comments-list{display:grid;gap:9px;margin:10px 0;max-height:38vh;overflow:auto}#vtReelsRoot .vtr-comment{padding:9px 10px;border-radius:11px;background:#122e4c;color:#e6f1ff;font-size:12px;line-height:1.45;overflow-wrap:anywhere}#vtReelsRoot .vtr-comment b{display:block;margin-bottom:3px;color:#fff}
       #vtReelsRoot .vtr-empty{padding:30px 18px;text-align:center;color:#d0deee;font-size:13px;line-height:1.6}
       @media(min-width:768px){#vtReelsRoot .vtr-feed{display:flex;flex-direction:column;align-items:center;background:#020916}#vtReelsRoot .vtr-card{width:min(520px,100%);border-inline:1px solid #183657}}
@@ -106,7 +112,7 @@
     if (!youtube && !/^https:\/\//i.test(String(media.url || ''))) return null;
     return {
       id:`post-${post.id}`, postId:post.id, kind:youtube ? 'youtube' : 'file', youtubeId:youtube ? media.video_id : '',
-      url:youtube ? '' : media.url, sourceUrl:youtube ? (media.source_url || `https://www.youtube.com/watch?v=${media.video_id}`) : media.url,
+      url:youtube ? '' : media.url, captionUrl:!youtube && /^https:\/\//i.test(String(media.caption_url || media.subtitle_url || '')) ? String(media.caption_url || media.subtitle_url) : '', sourceUrl:youtube ? (media.source_url || `https://www.youtube.com/watch?v=${media.video_id}`) : media.url,
       title:String(post.content || '').trim().slice(0,100) || (youtube ? 'Video YouTube từ cộng đồng' : 'Video thành viên Vân Trì'),
       caption:String(post.content || '').trim(), creator:String(post.author?.display_name || 'Thành viên Vân Trì'),
       avatarUrl:String(post.author?.avatar_url || ''), authorId:String(post.author?.id || ''),
@@ -133,7 +139,7 @@
       const poster = video.kind === 'youtube' ? `https://i.ytimg.com/vi/${encodeURIComponent(video.youtubeId)}/hqdefault.jpg` : '';
       const player = video.kind === 'youtube'
         ? `<img class="vtr-poster" data-vtr-poster src="${esc(poster)}" alt="" loading="lazy" decoding="async"><div class="vtr-yt-host" id="vtr-yt-${esc(safeId)}" data-vtr-yt-host data-video-id="${esc(video.youtubeId)}"></div>`
-        : `<video data-vtr-video data-src="${esc(video.url)}" playsinline loop preload="none" disablepictureinpicture></video>`;
+        : `<video data-vtr-video data-src="${esc(video.url)}" autoplay muted playsinline webkit-playsinline loop preload="none" disablepictureinpicture>${video.captionUrl ? `<track kind="captions" src="${esc(video.captionUrl)}" srclang="vi" label="Tiếng Việt">` : ''}</video>`;
       const avatar = video.avatarUrl ? `<img class="vtr-avatar" src="${esc(video.avatarUrl)}" alt="" loading="lazy" decoding="async">` : '<span class="vtr-avatar">VT</span>';
       const creatorLine = video.curated ? `${esc(video.creator)} · Video tuyển chọn` : `${avatar}<span>${esc(video.creator)}</span>`;
       const likeButton = video.postId
@@ -146,7 +152,7 @@
         <div class="vtr-player">
           ${player}
           <div class="vtr-load">Đang chuẩn bị video…</div>
-          <div class="vtr-player-tools"><button type="button" data-vtr-sound aria-label="Bật/tắt âm thanh">${state.soundEnabled?'🔊':'🔇'}</button><button type="button" data-vtr-settings="${esc(video.id)}" aria-label="Cài đặt video">⚙</button></div>
+          <div class="vtr-player-tools"><button type="button" data-vtr-sound aria-label="Bật/tắt âm thanh">${state.soundEnabled?'🔊':'🔇'}</button><button type="button" data-vtr-captions aria-label="${state.captionsEnabled?'Tắt phụ đề':'Bật phụ đề'}" aria-pressed="${state.captionsEnabled?'true':'false'}" title="Bật/tắt phụ đề" class="${state.captionsEnabled?'is-on':''}">CC</button><button type="button" data-vtr-settings="${esc(video.id)}" aria-label="Cài đặt video">⚙</button></div>
           <button type="button" class="vtr-play-center" data-vtr-play aria-label="Phát hoặc tạm dừng">▶</button>
           <div class="vtr-controlbar"><button type="button" data-vtr-play aria-label="Phát hoặc tạm dừng">▶</button><time data-vtr-current>0:00</time><input class="vtr-seek" data-vtr-seek type="range" min="0" max="1000" step="1" value="0" aria-label="Tua video"><time data-vtr-duration>0:00</time></div>
         </div>
@@ -163,8 +169,7 @@
     root.id='vtReelsRoot'; root.hidden=true; root.setAttribute('role','dialog'); root.setAttribute('aria-modal','true'); root.setAttribute('aria-label','Video Vân Trì');
     root.innerHTML = `
       <header class="vtr-head"><button type="button" class="vtr-back" data-vtr-close aria-label="Quay lại">‹</button><div class="vtr-title"><b>Video Vân Trì</b><small>Vuốt lên để xem video tiếp theo</small></div><button type="button" class="vtr-add" data-vtr-compose>＋ Đăng video</button></header>
-      <nav class="vtr-filters" aria-label="Lọc video"><button type="button" class="vtr-filter is-active" data-vtr-filter="all">Dành cho bạn</button><button type="button" class="vtr-filter" data-vtr-filter="latest">Mới nhất</button><button type="button" class="vtr-filter" data-vtr-filter="beginner">Người mới</button><button type="button" class="vtr-filter" data-vtr-filter="skills">Kỹ thuật</button><button type="button" class="vtr-filter" data-vtr-filter="strategy">Chiến thuật</button></nav>
-      <div class="vtr-status" data-vtr-status>Video tuyển chọn Pickleball · Đang tải video cộng đồng…</div>
+      <div class="vtr-status" data-vtr-status aria-live="polite">Video tuyển chọn Pickleball · Đang tải video cộng đồng…</div>
       <div class="vtr-feed" data-vtr-feed>${renderCards()}</div>
       <nav class="vtr-community-nav" aria-label="Điều hướng cộng đồng">
         <button type="button" data-vtr-nav="home"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg><span>Trang chủ</span></button>
@@ -175,7 +180,7 @@
       </nav>
       <div class="vtr-modal" data-vtr-publish-modal hidden><form class="vtr-sheet" data-vtr-publish-form><h3>Đăng video vào Cộng đồng</h3><label for="vtrCaption">Mô tả video</label><textarea id="vtrCaption" name="content" maxlength="2200" placeholder="Chia sẻ khoảnh khắc Pickleball của bạn…"></textarea><label for="vtrFile">Tải video từ điện thoại</label><input id="vtrFile" name="file" type="file" accept="video/mp4,video/webm,video/quicktime"><p class="vtr-hint">MP4, WebM hoặc MOV · tối đa 25 MB · tối đa 60 giây.</p><label for="vtrYoutube">Hoặc dán link YouTube</label><input id="vtrYoutube" name="url" type="url" inputmode="url" placeholder="https://youtu.be/... hoặc youtube.com/watch?v=..."><p class="vtr-hint">Chỉ chọn một cách: tải video hoặc dán link. Video YouTube cần cho phép nhúng để phát trong PeakZone.</p><div class="vtr-sheet-actions"><button type="button" data-vtr-publish-cancel>Hủy</button><button type="submit">ĐĂNG VIDEO</button></div></form></div>
       <div class="vtr-modal" data-vtr-comments-modal hidden><div class="vtr-sheet"><h3>Bình luận video</h3><div class="vtr-comments-list" data-vtr-comments-list>Đang tải bình luận…</div><form data-vtr-comment-form><label for="vtrCommentInput">Viết bình luận</label><input id="vtrCommentInput" name="content" maxlength="1200" required placeholder="Nhập bình luận…"><div class="vtr-sheet-actions"><button type="button" data-vtr-comments-close>Đóng</button><button type="submit">GỬI</button></div></form></div></div>
-      <div class="vtr-modal" data-vtr-settings-modal hidden><section class="vtr-sheet" role="dialog" aria-modal="true" aria-label="Cài đặt video"><h3>Cài đặt video</h3><div class="vtr-settings-row"><span>Chất lượng</span><select data-vtr-quality><option value="auto">Tự động</option></select></div><div class="vtr-settings-row"><span>Tốc độ phát</span><select data-vtr-rate><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1">Bình thường</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></div><div class="vtr-settings-row"><span>Âm thanh cho video tiếp theo</span><button type="button" data-vtr-global-sound class="vtr-sheet-action">${state.soundEnabled?'Đang bật':'Đang tắt'}</button></div><div class="vtr-sheet-actions"><button type="button" data-vtr-settings-close>Đóng</button></div></section></div>
+      <div class="vtr-modal" data-vtr-settings-modal hidden><section class="vtr-sheet" role="dialog" aria-modal="true" aria-label="Cài đặt video"><h3>Cài đặt video</h3><div class="vtr-settings-row"><span>Chất lượng</span><select data-vtr-quality><option value="auto">Tự động</option></select></div><div class="vtr-settings-row"><span>Tốc độ phát</span><select data-vtr-rate><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1">Bình thường</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></div><div class="vtr-settings-row"><span>Phụ đề</span><button type="button" data-vtr-settings-captions class="vtr-sheet-action">${state.captionsEnabled?'Đang bật':'Đang tắt'}</button></div><div class="vtr-settings-row"><span>Âm thanh cho video tiếp theo</span><button type="button" data-vtr-global-sound class="vtr-sheet-action">${state.soundEnabled?'Đang bật':'Đang tắt'}</button></div><div class="vtr-sheet-actions"><button type="button" data-vtr-settings-close>Đóng</button></div></section></div>
       <div class="vtr-modal" data-vtr-manage-modal hidden><form class="vtr-sheet" data-vtr-edit-form><h3>Quản lý video của bạn</h3><label for="vtrEditCaption">Mô tả video</label><textarea id="vtrEditCaption" name="content" maxlength="2200" required></textarea><div class="vtr-sheet-actions"><button type="button" data-vtr-manage-close>Hủy</button><button type="submit">Lưu chỉnh sửa</button></div><div class="vtr-sheet-actions"><button type="button" class="vtr-danger" data-vtr-delete>🗑 Xóa video đã đăng</button></div></form></div>`;
     root.addEventListener('click', onClick);
     root.addEventListener('submit', onSubmit);
@@ -183,6 +188,8 @@
     root.addEventListener('input', onInput);
     document.body.appendChild(root);
     state.root=root;
+    const feed=root.querySelector('[data-vtr-feed]');
+    if(feed){feed.addEventListener('scroll',scheduleActiveFromScroll,{passive:true});feed.addEventListener('scrollend',scheduleActiveFromScroll,{passive:true});}
     observeCards();
     return root;
   }
@@ -200,6 +207,25 @@
       if(last&&entries.some(e=>e.target===last&&e.isIntersecting)&&state.hasMore)void loadMore();
     },{root:feed,threshold:[.25,.6,.85]});
     cards.forEach(card=>state.observer.observe(card));
+  }
+
+  function scheduleActiveFromScroll(){
+    if(state.scrollRaf)return;
+    state.scrollRaf=requestAnimationFrame(()=>{
+      state.scrollRaf=0;
+      const feed=state.root?.querySelector('[data-vtr-feed]');if(!feed||state.root.hidden)return;
+      const feedRect=feed.getBoundingClientRect(),feedHeight=feed.clientHeight||window.innerHeight,center=feedRect.top+feedHeight/2;
+      const cards=[...feed.querySelectorAll('[data-vtr-card]')];let best=null,bestVisible=0,bestDistance=Infinity;
+      for(const card of cards){
+        const rect=card.getBoundingClientRect();
+        const visible=Math.max(0,Math.min(rect.bottom,feedRect.bottom)-Math.max(rect.top,feedRect.top));
+        const ratio=visible/Math.max(1,Math.min(rect.height,feedHeight));
+        const distance=Math.abs((rect.top+rect.bottom)/2-center);
+        if(ratio>bestVisible||(ratio===bestVisible&&distance<bestDistance)){best=card;bestVisible=ratio;bestDistance=distance;}
+      }
+      if(best&&bestVisible>=.55)activateCard(best);
+      if(cards.length&&best===cards[cards.length-1]&&state.hasMore)void loadMore();
+    });
   }
 
   function stopProgressTimer(){if(state.progressTimer){clearInterval(state.progressTimer);state.progressTimer=0;}}
@@ -233,6 +259,42 @@
     for(const player of state.ytPlayers.values()){try{if(state.soundEnabled)player.unMute();else player.mute();}catch(_){}}
     state.root?.querySelectorAll('[data-vtr-video]').forEach(video=>{video.muted=!state.soundEnabled;});
   }
+  function syncCaptionsButtons(){
+    state.root?.querySelectorAll('[data-vtr-captions]').forEach(button=>{
+      button.classList.toggle('is-on',!!state.captionsEnabled);
+      button.setAttribute('aria-pressed',state.captionsEnabled?'true':'false');
+      button.setAttribute('aria-label',state.captionsEnabled?'Tắt phụ đề':'Bật phụ đề');
+      button.title=state.captionsEnabled?'Tắt phụ đề':'Bật phụ đề';
+    });
+    state.root?.querySelectorAll('[data-vtr-settings-captions]').forEach(button=>{
+      button.textContent=state.captionsEnabled?'Đang bật':'Đang tắt';
+      button.setAttribute('aria-pressed',state.captionsEnabled?'true':'false');
+    });
+  }
+  async function toggleCaptions(){
+    const active=currentPlayer();
+    if(!active)return;
+    const enabled=!state.captionsEnabled;
+    state.captionsEnabled=enabled;safeStore.set('vtReelsCaptions',enabled?'1':'0');syncCaptionsButtons();
+    if(active.kind==='file'){
+      const tracks=active.player.textTracks;
+      if(!tracks || !tracks.length){
+        state.captionsEnabled=false;safeStore.set('vtReelsCaptions','0');syncCaptionsButtons();
+        const status=state.root?.querySelector('[data-vtr-status]');if(status){status.textContent='Video này chưa có tệp phụ đề.';setTimeout(()=>{if(status.isConnected)status.textContent='';},2600);}return;
+      }
+      for(let i=0;i<tracks.length;i++)tracks[i].mode=enabled?'showing':'disabled';
+      return;
+    }
+    // YouTube exposes cc_load_policy as an embed parameter, but not a live caption on/off method.
+    // Re-create the active iframe at the current timestamp with captions enabled/disabled.
+    const card=active.card;let at=0,playing=true;
+    try{at=Number(active.player.getCurrentTime?.()||0);playing=active.player.getPlayerState?.()===1;}catch(_){}
+    destroyPlayerForCard(card);
+    const playerArea=card.querySelector('.vtr-player');
+    if(playerArea){const host=document.createElement('div');host.className='vtr-yt-host';host.dataset.vtrYtHost='';host.dataset.videoId=activeVideoItem()?.youtubeId||'';host.id='vtr-yt-'+String(card.dataset.videoId).replace(/[^a-zA-Z0-9_-]/g,'-');const stale=playerArea.querySelector('iframe');if(stale)stale.remove();playerArea.insertBefore(host,playerArea.querySelector('.vtr-load'));}
+    void createYouTubePlayer(card,at,playing);
+  }
+
   function loadYouTubeApi(){
     if(window.YT?.Player)return Promise.resolve(window.YT);
     if(ytApiPromise)return ytApiPromise;
@@ -253,7 +315,7 @@
     if(!card)return;const id=card.dataset.videoId;const player=state.ytPlayers.get(id);
     if(player){try{player.pauseVideo?.();player.destroy?.();}catch(_){}state.ytPlayers.delete(id);}
   }
-  async function createYouTubePlayer(card){
+  async function createYouTubePlayer(card, startSeconds=0, resumePlaying=true){
     let host=card.querySelector('[data-vtr-yt-host]');const video=videoById(card.dataset.videoId);if(!host&&video?.youtubeId){host=document.createElement('div');host.className='vtr-yt-host';host.dataset.vtrYtHost='';host.dataset.videoId=video.youtubeId;host.id='vtr-yt-'+String(card.dataset.videoId).replace(/[^a-zA-Z0-9_-]/g,'-');card.querySelector('.vtr-player')?.appendChild(host);}
     if(!host||host.dataset.created==='1'||host.dataset.loading==='1')return;
     host.dataset.loading='1';const videoId=host.dataset.videoId;
@@ -261,9 +323,10 @@
       await loadYouTubeApi();
       if(!card.isConnected||state.activeCard!==card){host.dataset.loading='0';return;}
       host.dataset.loading='0';host.dataset.created='1';
-      const player=new window.YT.Player(host,{width:'100%',height:'100%',videoId,host:'https://www.youtube-nocookie.com',playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,modestbranding:1,playsinline:1,rel:0,enablejsapi:1,origin:location.origin},events:{
-        onReady:event=>{state.ytPlayers.set(card.dataset.videoId,event.target);if(card!==state.activeCard){try{event.target.pauseVideo();}catch(_){}return;}try{if(state.soundEnabled)event.target.unMute();else event.target.mute();event.target.setPlaybackRate(state.playbackRate);event.target.playVideo();}catch(_){}const loader=card.querySelector('.vtr-load');if(loader)loader.style.display='none';startProgressTimer();},
-        onStateChange:event=>{if(card===state.activeCard)updateProgress();},
+      const player=new window.YT.Player(host,{width:'100%',height:'100%',videoId,host:'https://www.youtube-nocookie.com',playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,enablejsapi:1,origin:location.origin,cc_load_policy:state.captionsEnabled?1:0,start:Math.max(0,Math.floor(Number(startSeconds)||0))},events:{
+        onReady:event=>{state.ytPlayers.set(card.dataset.videoId,event.target);if(card!==state.activeCard){try{event.target.pauseVideo();}catch(_){}return;}try{const frame=event.target.getIframe?.();frame?.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');frame?.setAttribute('playsinline','');event.target.mute();event.target.setPlaybackRate(state.playbackRate);if(resumePlaying)event.target.playVideo();else event.target.pauseVideo();}catch(_){}const loader=card.querySelector('.vtr-load');if(loader)loader.style.display='none';startProgressTimer();},
+        onStateChange:event=>{if(card===state.activeCard){if(event.data===1){if(state.soundEnabled){try{event.target.unMute();event.target.setVolume(100);}catch(_){}}else{try{event.target.mute();}catch(_){}}}updateProgress();}},
+        onAutoplayBlocked:()=>{if(card!==state.activeCard)return;try{const retryKey='vtrAutoplayRetry';if(!card.dataset[retryKey]){card.dataset[retryKey]='1';const active=state.ytPlayers.get(card.dataset.videoId);active?.mute?.();setTimeout(()=>{if(card===state.activeCard){try{active?.playVideo?.();}catch(_){}}},180);return;}}catch(_){}const loader=card.querySelector('.vtr-load');if(loader){loader.textContent='Trình duyệt đang hạn chế tự phát video.';loader.style.display='block';}},
         onError:event=>{const loader=card.querySelector('.vtr-load');if(loader){loader.textContent='Video không cho phép nhúng hoặc không khả dụng.';loader.style.display='block';}}
       }});
       state.ytPlayers.set(card.dataset.videoId,player);
@@ -290,8 +353,9 @@
     const video=card.querySelector('[data-vtr-video]');
     if(video){
       if(!video.src){video.src=video.dataset.src||'';video.load();}
-      video.muted=!state.soundEnabled;video.playbackRate=state.playbackRate;
-      video.play().then(()=>{const loading=card.querySelector('.vtr-load');if(loading)loading.style.display='none';}).catch(()=>{card.classList.add('is-paused');});
+      video.autoplay=true;video.playsInline=true;video.muted=true;video.playbackRate=state.playbackRate;
+      for(let i=0;i<(video.textTracks?.length||0);i++)video.textTracks[i].mode=state.captionsEnabled?'showing':'disabled';
+      video.play().then(()=>{const loading=card.querySelector('.vtr-load');if(loading)loading.style.display='none';if(state.soundEnabled){try{video.muted=false;}catch(_){video.muted=true;}}}).catch(error=>{card.classList.add('is-paused');const loading=card.querySelector('.vtr-load');if(loading){loading.textContent=error?.name==='NotAllowedError'?'Trình duyệt đang hạn chế tự phát video.':'Video đang tải, vui lòng thử lại';loading.style.display='block';}});
       startProgressTimer();
     }
     warmNextPoster(card);
@@ -349,12 +413,25 @@
     const communityRoot=document.getElementById('pzCommunityRoot');
     const communityBody=communityRoot?.querySelector('.pzc-body') || null;
     const navButtons=communityRoot ? [...communityRoot.querySelectorAll('[data-pzc-nav]')] : [];
+    const tabs=communityRoot ? [...new Set(communityRoot.querySelectorAll('[data-pzc-filter], [role=tab]'))] : [];
+    const scrollContainers=communityRoot ? [...new Set(communityRoot.querySelectorAll('.pzc-body, .pzc-filter, [data-pzc-scroll]'))].map(element=>({element,top:element.scrollTop||0,left:element.scrollLeft||0})) : [];
+    const tabStates=tabs.map(element=>({
+      element,
+      active:element.classList.contains('active'),
+      selected:element.getAttribute('aria-selected'),
+      current:element.getAttribute('aria-current')
+    }));
     return {
       returnFocus: document.activeElement,
       communityRoot,
       communityWasOpen: !!communityRoot?.classList.contains('open'),
       communityScrollTop: communityBody?.scrollTop || 0,
+      communityScrollLeft: communityBody?.scrollLeft || 0,
+      communityScrollContainers: scrollContainers,
+      pageScrollX: window.scrollX || 0,
+      pageScrollY: window.scrollY || 0,
       communityNav: navButtons.map(button=>({button, active:button.classList.contains('active')})),
+      communityTabs: tabStates,
       bodyOverflow: document.body.style.overflow || '',
       hadReelsBodyClass: document.body.classList.contains('vt-reels-open')
     };
@@ -369,19 +446,31 @@
       context.communityNav.forEach(({button,active})=>{
         if (button?.isConnected) button.classList.toggle('active', active);
       });
-      const body=root.querySelector('.pzc-body');
-      if (body) body.scrollTop=context.communityScrollTop;
+      (context.communityTabs||[]).forEach(({element,active,selected,current})=>{
+        if(!element?.isConnected)return;
+        element.classList.toggle('active',active);
+        if(selected===null)element.removeAttribute('aria-selected');else element.setAttribute('aria-selected',selected);
+        if(current===null)element.removeAttribute('aria-current');else element.setAttribute('aria-current',current);
+      });
     }
     if (context.bodyOverflow) document.body.style.overflow=context.bodyOverflow;
     else document.body.style.removeProperty('overflow');
     document.body.classList.toggle('vt-reels-open', context.hadReelsBodyClass);
-    if (context.returnFocus?.isConnected && typeof context.returnFocus.focus==='function') {
-      try { context.returnFocus.focus({preventScroll:true}); } catch (_) { context.returnFocus.focus(); }
-    }
+    // Restore after the overlay has been hidden and the prior community view has painted.
+    requestAnimationFrame(()=>{
+      const body=root?.isConnected?root.querySelector('.pzc-body'):null;
+      if(body){body.scrollTop=context.communityScrollTop;body.scrollLeft=context.communityScrollLeft;}
+      (context.communityScrollContainers||[]).forEach(({element,top,left})=>{if(element?.isConnected){element.scrollTop=top;element.scrollLeft=left;}});
+      try{window.scrollTo({left:context.pageScrollX,top:context.pageScrollY,behavior:'instant'});}catch(_){window.scrollTo(context.pageScrollX,context.pageScrollY);}
+      if (context.returnFocus?.isConnected && typeof context.returnFocus.focus==='function') {
+        try { context.returnFocus.focus({preventScroll:true}); } catch (_) { context.returnFocus.focus(); }
+      }
+    });
   }
 
   function open() {
     const host=build();
+    if(!host.hidden)return;
     state.returnContext=captureReturnContext();
     state.returnFocus=state.returnContext.returnFocus;
     host.hidden=false;
@@ -389,7 +478,7 @@
     const feed=host.querySelector('[data-vtr-feed]');if(feed)feed.scrollTop=0;
     state.activeCard=null;observeCards();
     const first=host.querySelector('[data-vtr-card]');if(first)activateCard(first);
-    host.querySelector('[data-vtr-close]')?.focus();
+    try{host.querySelector('[data-vtr-close]')?.focus({preventScroll:true});}catch(_){host.querySelector('[data-vtr-close]')?.focus();}
     document.querySelectorAll('#pzCommunityRoot [data-pzc-nav]').forEach(button=>button.classList.toggle('active',button.dataset.pzcNav==='video'));
     void refreshVideos();
   }
@@ -421,7 +510,7 @@
     const player=state.ytPlayers.get(videoId);
     if(player){try{let levels=player.getAvailableQualityLevels?.()||[];if(!levels.length)levels=['hd1080','hd720','large','medium','small'];for(const level of levels){if(!level)continue;const option=document.createElement('option');option.value=level;option.textContent=({hd2160:'2160p',hd1440:'1440p',hd1080:'1080p',hd720:'720p',large:'480p',medium:'360p',small:'240p',tiny:'144p'})[level]||level;quality.appendChild(option);}const selected=player.getPlaybackQuality?.();if(selected&&[...quality.options].some(option=>option.value===selected))quality.value=selected;}catch(_){}}
     else if(item.kind==='file'){const opt=document.createElement('option');opt.value='source';opt.textContent='Chất lượng gốc';quality.appendChild(opt);}
-    rate.value=String(state.playbackRate||1);setGlobalSound(state.soundEnabled);modal.hidden=false;
+    rate.value=String(state.playbackRate||1);setGlobalSound(state.soundEnabled);syncCaptionsButtons();modal.hidden=false;
   }
   function seekActive(value){
     const active=currentPlayer();if(!active)return;let duration=0;
@@ -474,6 +563,7 @@
     if(event.target.closest('[data-vtr-delete]')){await deleteManagedVideo();return;}
     if(event.target.closest('[data-vtr-play]')){togglePlay();return;}
     if(event.target.closest('[data-vtr-sound]')){setGlobalSound(!state.soundEnabled);const active=currentPlayer();if(active?.kind==='youtube'){try{if(state.soundEnabled){active.player.unMute();active.player.setVolume(100);}else active.player.mute();}catch(_){}}else if(active?.kind==='file'){active.player.muted=!state.soundEnabled;}return;}
+    if(event.target.closest('[data-vtr-captions]')||event.target.closest('[data-vtr-settings-captions]')){void toggleCaptions();return;}
     if(event.target.closest('[data-vtr-global-sound]')){setGlobalSound(!state.soundEnabled);return;}
     const settings=event.target.closest('[data-vtr-settings]');if(settings){openSettings(settings.dataset.vtrSettings);return;}
     const manage=event.target.closest('[data-vtr-manage]');if(manage){openManage(manage.dataset.vtrManage);return;}

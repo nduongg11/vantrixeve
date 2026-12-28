@@ -96,6 +96,7 @@
       #vtReelsRoot .vtr-sheet-action{min-height:36px;padding:0 12px;border:1px solid #41658a;border-radius:9px;background:#173653;color:#fff;font-weight:800}
       #vtReelsRoot .vtr-sheet .vtr-danger{background:#792b3b!important;border-color:#aa485a!important;color:#fff!important}
       #vtReelsRoot .vtr-poster{object-position:center center}
+      #vtReelsRoot .vtr-tap{position:absolute;inset:0;z-index:2;cursor:pointer}
       @media(max-height:720px){#vtReelsRoot .vtr-head{height:52px}#vtReelsRoot .vtr-community-nav{height:calc(58px + env(safe-area-inset-bottom,0px));min-height:58px}#vtReelsRoot .vtr-community-nav button.vtr-nav-plus{width:44px;height:44px;min-height:44px}#vtReelsRoot .vtr-overlay{inset:auto 0 calc(66px + env(safe-area-inset-bottom,0px));padding-bottom:10px}#vtReelsRoot .vtr-controlbar{bottom:calc(59px + env(safe-area-inset-bottom,0px))}}
       #vtReelsRoot .vtr-comments-list{display:grid;gap:9px;margin:10px 0;max-height:38vh;overflow:auto}#vtReelsRoot .vtr-comment{padding:9px 10px;border-radius:11px;background:#122e4c;color:#e6f1ff;font-size:12px;line-height:1.45;overflow-wrap:anywhere}#vtReelsRoot .vtr-comment b{display:block;margin-bottom:3px;color:#fff}
       #vtReelsRoot .vtr-empty{padding:30px 18px;text-align:center;color:#d0deee;font-size:13px;line-height:1.6}
@@ -151,6 +152,7 @@
       return `<article class="vtr-card" data-vtr-card data-video-id="${esc(video.id)}">
         <div class="vtr-player">
           ${player}
+          <div class="vtr-tap" data-vtr-tap></div>
           <div class="vtr-load">Đang chuẩn bị video…</div>
           <div class="vtr-player-tools"><button type="button" data-vtr-sound aria-label="Bật/tắt âm thanh">${state.soundEnabled?'🔊':'🔇'}</button><button type="button" data-vtr-captions aria-label="${state.captionsEnabled?'Tắt phụ đề':'Bật phụ đề'}" aria-pressed="${state.captionsEnabled?'true':'false'}" title="Bật/tắt phụ đề" class="${state.captionsEnabled?'is-on':''}">CC</button><button type="button" data-vtr-settings="${esc(video.id)}" aria-label="Cài đặt video">⚙</button></div>
           <button type="button" class="vtr-play-center" data-vtr-play aria-label="Phát hoặc tạm dừng">▶</button>
@@ -271,6 +273,9 @@
       button.setAttribute('aria-pressed',state.captionsEnabled?'true':'false');
     });
   }
+  function applyYouTubeCaptions(player){
+    for(const name of ['captions','cc']){try{if(state.captionsEnabled)player.loadModule(name);else player.unloadModule(name);}catch(_){}}
+  }
   async function toggleCaptions(){
     const active=currentPlayer();
     if(!active)return;
@@ -285,14 +290,7 @@
       for(let i=0;i<tracks.length;i++)tracks[i].mode=enabled?'showing':'disabled';
       return;
     }
-    // YouTube exposes cc_load_policy as an embed parameter, but not a live caption on/off method.
-    // Re-create the active iframe at the current timestamp with captions enabled/disabled.
-    const card=active.card;let at=0,playing=true;
-    try{at=Number(active.player.getCurrentTime?.()||0);playing=active.player.getPlayerState?.()===1;}catch(_){}
-    destroyPlayerForCard(card);
-    const playerArea=card.querySelector('.vtr-player');
-    if(playerArea){const host=document.createElement('div');host.className='vtr-yt-host';host.dataset.vtrYtHost='';host.dataset.videoId=activeVideoItem()?.youtubeId||'';host.id='vtr-yt-'+String(card.dataset.videoId).replace(/[^a-zA-Z0-9_-]/g,'-');const stale=playerArea.querySelector('iframe');if(stale)stale.remove();playerArea.insertBefore(host,playerArea.querySelector('.vtr-load'));}
-    void createYouTubePlayer(card,at,playing);
+    applyYouTubeCaptions(active.player);
   }
 
   function loadYouTubeApi(){
@@ -335,7 +333,8 @@
       host.dataset.loading='0';host.dataset.created='1';
       const player=new window.YT.Player(host,{width:'100%',height:'100%',videoId,host:'https://www.youtube-nocookie.com',playerVars:{autoplay:0,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,enablejsapi:1,origin:location.origin,cc_load_policy:state.captionsEnabled?1:0,start:Math.max(0,Math.floor(Number(startSeconds)||0))},events:{
         onReady:event=>{event.target.vtrReady=true;state.ytPlayers.set(card.dataset.videoId,event.target);if(card===state.activeCard){startYouTube(card,event.target,resumePlaying);return;}try{event.target.mute();event.target.pauseVideo();}catch(_){}const loader=card.querySelector('.vtr-load');if(loader)loader.style.display='none';},
-        onStateChange:event=>{if(card===state.activeCard){if(event.data===1){if(state.soundEnabled){try{event.target.unMute();event.target.setVolume(100);}catch(_){}}else{try{event.target.mute();}catch(_){}}}updateProgress();if(event.data===1)warmNextPlayer(card);}},
+        onStateChange:event=>{if(card===state.activeCard){if(event.data===1){if(state.soundEnabled&&!event.target.vtrMutedResume){try{event.target.unMute();event.target.setVolume(100);}catch(_){}}else{try{event.target.mute();}catch(_){}}}updateProgress();if(event.data===1){applyYouTubeCaptions(event.target);warmNextPlayer(card);}}},
+        onApiChange:event=>applyYouTubeCaptions(event.target),
         onAutoplayBlocked:()=>{if(card!==state.activeCard)return;try{const retryKey='vtrAutoplayRetry';if(!card.dataset[retryKey]){card.dataset[retryKey]='1';const active=state.ytPlayers.get(card.dataset.videoId);active?.mute?.();setTimeout(()=>{if(card===state.activeCard){try{active?.playVideo?.();}catch(_){}}},180);return;}}catch(_){}const loader=card.querySelector('.vtr-load');if(loader){loader.textContent='Trình duyệt đang hạn chế tự phát video.';loader.style.display='block';}},
         onError:event=>{const loader=card.querySelector('.vtr-load');if(loader){loader.textContent='Video không cho phép nhúng hoặc không khả dụng.';loader.style.display='block';}}
       }});
@@ -539,7 +538,18 @@
   }
   function togglePlay(){
     const active=currentPlayer();if(!active)return;
-    try{if(active.kind==='youtube'){const playing=active.player.getPlayerState?.()===1;if(playing)active.player.pauseVideo();else active.player.playVideo();}else if(active.player.paused)active.player.play().catch(()=>{});else active.player.pause();}catch(_){}
+    try{
+      if(active.kind==='youtube'){
+        const player=active.player,now=player.getPlayerState?.();
+        if(now===1||now===3)player.pauseVideo();
+        else{
+          player.playVideo();
+          // Điện thoại có thể chặn phát tiếp khi đang bật tiếng: phát lại ở chế độ tắt tiếng.
+          setTimeout(()=>{const after=player.getPlayerState?.();if(state.activeCard===active.card&&after!==1&&after!==3){player.vtrMutedResume=true;player.mute();player.playVideo();}},700);
+        }
+      }else if(active.player.paused)active.player.play().catch(()=>{active.player.muted=true;active.player.play().catch(()=>{});});
+      else active.player.pause();
+    }catch(_){}
     setTimeout(updateProgress,80);
   }
   function setPlaybackRate(rate){
@@ -582,8 +592,8 @@
     if(event.target.closest('[data-vtr-settings-close]')){state.root.querySelector('[data-vtr-settings-modal]').hidden=true;return;}
     if(event.target.closest('[data-vtr-manage-close]')){state.root.querySelector('[data-vtr-manage-modal]').hidden=true;state.editPostId=null;return;}
     if(event.target.closest('[data-vtr-delete]')){await deleteManagedVideo();return;}
-    if(event.target.closest('[data-vtr-play]')){togglePlay();return;}
-    if(event.target.closest('[data-vtr-sound]')){setGlobalSound(!state.soundEnabled);const active=currentPlayer();if(active?.kind==='youtube'){try{if(state.soundEnabled){active.player.unMute();active.player.setVolume(100);}else active.player.mute();}catch(_){}}else if(active?.kind==='file'){active.player.muted=!state.soundEnabled;}return;}
+    if(event.target.closest('[data-vtr-play],[data-vtr-tap]')){togglePlay();return;}
+    if(event.target.closest('[data-vtr-sound]')){setGlobalSound(!state.soundEnabled);const active=currentPlayer();if(active?.kind==='youtube'){try{if(state.soundEnabled){active.player.vtrMutedResume=false;active.player.unMute();active.player.setVolume(100);}else active.player.mute();}catch(_){}}else if(active?.kind==='file'){active.player.muted=!state.soundEnabled;}return;}
     if(event.target.closest('[data-vtr-captions]')||event.target.closest('[data-vtr-settings-captions]')){void toggleCaptions();return;}
     if(event.target.closest('[data-vtr-global-sound]')){setGlobalSound(!state.soundEnabled);return;}
     const settings=event.target.closest('[data-vtr-settings]');if(settings){openSettings(settings.dataset.vtrSettings);return;}

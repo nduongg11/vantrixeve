@@ -127,7 +127,7 @@
 #pzl .pzl-sticker-picker,#pzl .pzl-emoji-picker{background:#0b2240!important;border-color:#31577e!important;color:#fff!important;}
 
 /* ---------- Five-destination navigation matching the Vân Trì app reference ---------- */
-#pzl.chat-mobile-mode{height:100dvh!important;max-height:100dvh!important;min-height:0!important;padding-top:env(safe-area-inset-top,0px)!important;padding-bottom:0!important;overflow:hidden!important;gap:0!important;}
+#pzl.chat-mobile-mode{height:100vh!important;max-height:100vh!important;min-height:0!important;padding-top:env(safe-area-inset-top,0px)!important;padding-bottom:0!important;overflow:hidden!important;gap:0!important;}
 #pzl.chat-mobile-mode>header,#pzl.chat-mobile-mode>#pzlLobbyStatus{display:none!important;}
 #pzl.chat-mobile-mode>main{order:1!important;display:flex!important;flex:1 1 0!important;width:100%!important;height:0!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;overflow:hidden!important;}
 #pzl.chat-mobile-mode>nav:not(.vt-chat-bottom-nav),#pzl.chat-mobile-mode>#vtNav{display:none!important;}
@@ -177,7 +177,7 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
  #pzl.chat-mobile-mode .vt-chat-filters{gap:6px;padding-inline:10px;padding-bottom:8px;}
  #pzl.chat-mobile-mode .vt-chat-filters button{min-height:37px!important;padding:6px 11px!important;font-size:11px!important;}
  #pzl.chat-mobile-mode .pzl-conv-search{min-height:44px!important;margin:0 10px 5px!important;}
- #pzl.chat-mobile-mode .pzl-conv-search input{height:40px!important;font-size:13px!important;}
+ #pzl.chat-mobile-mode .pzl-conv-search input{height:40px!important;font-size:16px!important;}
  #pzl.chat-mobile-mode #pzlChatConversations{padding:0 9px 78px!important;}
  #pzl.chat-mobile-mode .pzl-conversation-line .pzl-conversation{min-height:68px!important;gap:10px;padding:7px!important;}
  #pzl.chat-mobile-mode .pzl-conv-avatar{width:49px;height:49px;flex-basis:49px;}
@@ -199,7 +199,7 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
  #pzl.chat-mobile-mode .vt-chat-quick-actions{gap:6px;padding:7px 8px 6px;}
  #pzl.chat-mobile-mode .vt-chat-quick-actions button{min-height:36px!important;padding:6px 10px!important;font-size:10px!important;}
  #pzl.chat-mobile-mode #pzlForm{padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px))!important;}
- #pzl.chat-mobile-mode #pzlForm .pzl-chat-input-wrap input#pzlText{height:43px!important;min-height:43px!important;font-size:14px!important;}
+ #pzl.chat-mobile-mode #pzlForm .pzl-chat-input-wrap input#pzlText{height:43px!important;min-height:43px!important;font-size:16px!important;}
  #pzl.chat-mobile-mode #pzlMoreToggle{width:40px!important;min-width:40px!important;flex-basis:40px!important;height:40px!important;min-height:40px!important;}
  #pzl.chat-mobile-mode #pzlForm .pzl-chat-send{width:40px!important;min-width:40px!important;flex-basis:40px!important;height:42px!important;min-height:42px!important;}
  #pzl.chat-mobile-mode #pzlForm #pzlVoice.pzl-chat-voice-adjacent,
@@ -423,12 +423,56 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
  border-color:rgba(255,189,66,.22)!important;box-shadow:inset 0 0 0 1px rgba(255,189,66,.08)!important;
 }
 #pzl #vtNav [data-nav="game"].sel i{filter:drop-shadow(0 0 5px rgba(255,189,66,.32));}
+/* Floating chat is a contained window, not the full-screen chat route. */
+html body #pzl.pzl-chat-floating-shell>.vt-chat-bottom-nav{display:none!important;}
+html body #pzl.pzl-chat-floating-shell #pzlPane-chat .pzl-conversations{max-width:none!important;flex-basis:100%!important;}
+html body #pzl.pzl-chat-floating-shell #pzlPane-chat #pzlChatConversations{padding-bottom:82px!important;}
+html body #pzl.pzl-chat-floating-shell .vt-chat-compose{bottom:12px!important;}
+html body #pzl.pzl-chat-floating-shell #pzlChatFloatingClose{display:grid!important;flex:0 0 34px!important;}
+html body #pzl.chat-mobile-mode.vt-keyboard-open:not(.pzl-chat-floating-shell){height:var(--vt-chat-height,100vh)!important;max-height:var(--vt-chat-height,100vh)!important;}
+html body #pzl.chat-mobile-mode:not(.pzl-chat-floating-shell){top:var(--vt-chat-top,0px)!important;box-sizing:border-box!important;}
+html body #pzl.chat-mobile-mode #pzlForm{flex:0 0 auto!important;}
+html body #pzl.chat-mobile-mode #pzlForm .pzl-chat-input-wrap input#pzlText,
+html body #pzl.chat-mobile-mode #pzlChatSearch{font-size:16px!important;min-width:0!important;}
+html body #pzl.chat-mobile-mode .pzl-chat-header{flex:0 0 auto!important;min-width:0!important;}
+html body #pzl.chat-mobile-mode #pzlLog{min-height:0!important;scroll-behavior:auto!important;}
+html body #pzl.chat-mobile-mode.vt-keyboard-open>.vt-chat-bottom-nav{display:none!important;}
+html body #pzl.chat-mobile-mode.vt-keyboard-open #pzlForm{padding-bottom:8px!important;}
+html body #pzl.pzl-chat-floating-shell>main{
+ width:560px!important;max-width:calc(100vw - 24px)!important;
+ height:680px!important;max-height:calc(100vh - 120px)!important;min-height:0!important;
+}
+html body #pzl.pzl-chat-floating-shell.chat-mobile-mode>main{
+ top:auto!important;left:8px!important;right:8px!important;width:auto!important;
+ bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;
+ height:78vh!important;max-height:calc(100vh - 100px)!important;min-height:0!important;
+}
+html body #pzl.pzl-chat-floating-shell.chat-mobile-mode.vt-keyboard-open>main{
+ bottom:calc(var(--vt-chat-bottom,0px) + 8px)!important;
+ height:calc(var(--vt-chat-height,100vh) - 16px)!important;
+ max-height:calc(var(--vt-chat-height,100vh) - 16px)!important;
+}
+@supports(height:100dvh){
+ html body #pzl.chat-mobile-mode{height:var(--vt-chat-height,100dvh)!important;max-height:var(--vt-chat-height,100dvh)!important;}
+ html body #pzl.pzl-chat-floating-shell>main{max-height:calc(100dvh - 120px)!important;}
+ html body #pzl.pzl-chat-floating-shell.chat-mobile-mode>main{
+  bottom:calc(var(--vt-chat-bottom,0px) + 76px + env(safe-area-inset-bottom,0px))!important;
+  height:min(78dvh,720px,calc(var(--vt-chat-height,100dvh) - 100px - env(safe-area-inset-top,0px)))!important;
+  max-height:calc(var(--vt-chat-height,100dvh) - 100px)!important;
+ }
+ html body #pzl.pzl-chat-floating-shell.chat-mobile-mode.vt-keyboard-open>main{
+  bottom:calc(var(--vt-chat-bottom,0px) + 8px)!important;
+  height:min(720px,calc(var(--vt-chat-height,100dvh) - 16px))!important;
+  max-height:calc(var(--vt-chat-height,100dvh) - 16px)!important;
+ }
+}
+@media(max-width:420px){
+ html body #pzl.pzl-chat-floating-shell .pzl-chat-header{gap:4px!important;padding-left:6px!important;padding-right:6px!important;}
+ html body #pzl.pzl-chat-floating-shell .pzl-chat-header-actions{gap:3px!important;}
+ html body #pzl.pzl-chat-floating-shell .pzl-chat-header-title{min-width:0!important;}
+}
 `;
   document.head.appendChild(style);
-  const headOrderObserver = new MutationObserver(() => {
-    if (style.isConnected && document.head.lastElementChild !== style) document.head.appendChild(style);
-  });
-  headOrderObserver.observe(document.head, { childList:true });
 
   let activeFilter = 'all';
   let decoratedRoot = null;
@@ -436,6 +480,36 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
   let callObserver = null;
   let shellStateObserver = null;
   let lastNavMode = false;
+  let viewportRaf = 0;
+  // Only adjust the visible chat surface when an editable control opens the
+  // software keyboard. Never resize the page or override intentional zoom.
+  function syncChatViewport() {
+    viewportRaf = 0;
+    const root = decoratedRoot;
+    if (!root) return;
+    const vv = window.visualViewport;
+    const editable = document.activeElement?.matches('input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=submit]),textarea,[contenteditable="true"]');
+    const focused = editable && root.contains(document.activeElement);
+    const layoutHeight = document.documentElement.clientHeight;
+    const keyboard = !!(root.classList.contains('chat-mobile-mode') && !root.hidden && focused && vv && Math.abs(vv.scale-1)<.05 && layoutHeight-vv.height>100);
+    root.classList.toggle('vt-keyboard-open',keyboard);
+    for(const [name,value] of [
+      ['--vt-chat-height',keyboard?Math.round(vv.height):null],
+      ['--vt-chat-top',keyboard?Math.round(vv.offsetTop):null],
+      ['--vt-chat-bottom',keyboard?Math.max(0,Math.round(layoutHeight-vv.height-vv.offsetTop)):null]
+    ]) {
+      if(value===null)root.style.removeProperty(name);
+      else if(root.style.getPropertyValue(name)!==value+'px')root.style.setProperty(name,value+'px');
+    }
+  }
+  function scheduleChatViewport() {
+    if(!viewportRaf)viewportRaf=requestAnimationFrame(syncChatViewport);
+  }
+  window.visualViewport?.addEventListener('resize',scheduleChatViewport,{passive:true});
+  window.visualViewport?.addEventListener('scroll',scheduleChatViewport,{passive:true});
+  window.addEventListener('resize',scheduleChatViewport,{passive:true});
+  document.addEventListener('focusin',scheduleChatViewport);
+  document.addEventListener('focusout',scheduleChatViewport);
 
   const onlineCount = () => {
     const list = Array.isArray(window.__vtList) ? window.__vtList : [];
@@ -760,9 +834,12 @@ body.vt-profile-open.vt-profile-own #pzl #vtProfile .vt-personal-bottom-nav{posi
     // Move this layer to the end of <head> now so the redesign reliably wins.
     if (style.isConnected) document.head.appendChild(style);
     root.addEventListener('click', onRootClick);
-    const syncExternalNav = () => document.body.classList.toggle('vt-chat-screen-active', root.classList.contains('chat-mobile-mode'));
+    const syncExternalNav = () => {
+      document.body.classList.toggle('vt-chat-screen-active', !root.hidden && root.classList.contains('chat-mobile-mode') && !root.classList.contains('pzl-chat-floating-shell'));
+      scheduleChatViewport();
+    };
     shellStateObserver = new MutationObserver(syncExternalNav);
-    shellStateObserver.observe(root, { attributes:true, attributeFilter:['class'] });
+    shellStateObserver.observe(root, { attributes:true, attributeFilter:['class','hidden'] });
     syncExternalNav();
     updateRoot(root);
     const list = root.querySelector('#pzlChatConversations');

@@ -1,0 +1,68 @@
+[
+  {
+    "path": "assets/js/25-peakzone-community.js",
+    "mode": "replace",
+    "original_sha256": "5ac517470aa730e15af49f8978cce0bc8e58f2826c9a44948fe7b47b237f438a",
+    "expected_sha256": "a4ee8d77f85b851d2a5314c951a16f2512ef2b0af6dfb354e7ccb660a456c6a6"
+  },
+  {
+    "path": "assets/js/30-vantri-chat-redesign.js",
+    "mode": "replace",
+    "original_sha256": "d7e069600e8eae22b933a3f87bb5bf0e27d68203577c510d2facb96daa8dfdbe",
+    "expected_sha256": "317857237f29dc9260aa9f16d0d59e814c2279354fc052ea1551e38fc1fc635c"
+  },
+  {
+    "path": "assets/js/31-vantri-ui-touchups.js",
+    "mode": "replace",
+    "original_sha256": "ceb27c865917c57c804a9241f9d1e28a4a16c237facce8e5c1b7922bbda4f3fb",
+    "expected_sha256": "d1f2a3536305c0eec87d72feb09c4670e3677dcc1054983bd4b5abccfad31a74"
+  },
+  {
+    "path": "assets/js/32-vantri-call-ui.js",
+    "mode": "replace",
+    "original_sha256": "8b02d8b22db2c44cd89ff2c9fe138e435b5121c31ec5f7a188417db9f16e7ee6",
+    "expected_sha256": "906a241ff2587db36a8395166c4027dac395a2bfe178324b7cc4fe2a75b95d37"
+  },
+  {
+    "path": "assets/js/33-vantri-reels.js",
+    "mode": "replace",
+    "original_sha256": "00f6d12d3bcd3bc939c36a250af555f7276ea5423a9a9440eca542de71e9aad0",
+    "expected_sha256": "e26ae2009d3633c35a04ef5adce634ecb515154ee9df385e6a1ca2b687e206b8"
+  },
+  {
+    "path": "assets/js/vantri-call.js",
+    "mode": "replace",
+    "original_sha256": "9064597655d7d9fb23ffc569d5c98896800a5fb07fb86df6e3c2e90b116012ff",
+    "expected_sha256": "af016c7685b841d0ac339f7ac982a1247f64329fde9b601a31d6a6e9d36205ee"
+  },
+  {
+    "path": "assets/js/vantri-status.js",
+    "mode": "new",
+    "original_sha256": null,
+    "expected_sha256": "2a3a31871978185a36459b3e29c638b04b2a09a25028c6c2db5f679ffebd5886"
+  },
+  {
+    "path": "assets/vantri.css",
+    "mode": "new",
+    "original_sha256": null,
+    "expected_sha256": "38ad813aa03b0239cc33f9b53c42223ad165d8a12fc4eb37a62898c47fb73e79"
+  },
+  {
+    "path": "assets/js/22-peakzone-lobby.js",
+    "mode": "patch",
+    "original_sha256": "9857155064592abce2a477f06a07d2baefe97f1c9a6cb23d4a430fdc3426fa5e",
+    "expected_sha256": "1245d68393472b4c5a66509fcd7c65c74bc2747be1d587fc8e2306430cf6b5d9"
+  },
+  {
+    "path": "index.html",
+    "mode": "patch",
+    "original_sha256": "e63b96474af0e207fb4ffafb4bdf7f9392c4595ab59d26b837781cbb09ec6796",
+    "expected_sha256": "86bd6cab1c523958f3b46cf1857818ce5063e6a64f6eadcf92b5d5099541ea0e"
+  },
+  {
+    "path": "tests/vantri-ui-stability.test.cjs",
+    "mode": "new",
+    "original_sha256": null,
+    "expected_sha256": "3dc61a584f33d85118bb00a9a3d0d92990c5dbe3730252ee12440b0bdf4381da"
+  }
+]

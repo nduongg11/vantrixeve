@@ -829,7 +829,7 @@
     if (!script) {
       script = document.createElement('script');
       script.id = 'vtReelsModuleScript';
-      script.src = '/assets/js/33-vantri-reels.js?v=20261229-reels-audio-16';
+      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-controls-15&rev=vt2&hash=e26ae2009d36';
       script.async = true;
     }
     script.dataset.loading = 'true';

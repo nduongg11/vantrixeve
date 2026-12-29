@@ -36,3 +36,12 @@ html body #pzl #vtHome .vt-top-actions{display:flex;align-items:center;gap:5px;f
  #pzl>header .pzl-home-return span{display:none}
  #pzl>header .pzl-home-return{min-width:44px;justify-content:center}
 }
+
+/* Mobile editing must not trigger focus zoom; keep user pinch zoom available. */
+@media (max-width:1024px) and (pointer:coarse) {
+ html body :is(input:not([type=radio],[type=checkbox],[type=range],[type=color],[type=button],[type=submit],[type=reset],[type=file]),textarea,select,[contenteditable="true"]) {
+  font-size:16px!important;max-width:100%;
+ }
+ html body #pzl #pzlPane-chat #pzlChatSearch,
+ html body #pzl #pzlPane-chat #pzlForm input#pzlText {font-size:16px!important;}
+}

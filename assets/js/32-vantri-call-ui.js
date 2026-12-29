@@ -298,7 +298,7 @@
 #pzl .pzl-meet-end span svg {stroke:#fff!important;}
 
 #pzl>.pz-call-float-window {
-  position:fixed!important;z-index:100600!important;top:calc(82px + env(safe-area-inset-top,0px))!important;right:12px!important;left:auto!important;
+  position:fixed!important;z-index:100600!important;top:var(--vt-call-top,calc(82px + env(safe-area-inset-top,0px)))!important;right:var(--vt-call-right,12px)!important;left:var(--vt-call-left,auto)!important;
   display:flex!important;flex-direction:column!important;width:min(360px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;
   min-width:0!important;margin:0!important;padding:0!important;overflow:hidden!important;
   border:2px solid #258ff0!important;border-radius:19px!important;background:#071a31!important;color:#f5faff!important;
@@ -376,7 +376,7 @@
 #pzl #pzlLog .pzl-chat-group-time {display:block!important;margin:2px 0 5px!important;font-size:12px!important;line-height:1.2!important;color:#8293a9!important;}
 #pzl #pzlLog .pzl-chat-state {display:flex!important;justify-content:flex-end!important;gap:4px!important;min-height:0!important;margin-top:3px!important;font-size:11px!important;}
 @media(max-width:520px) {
-  #pzl>.pz-call-float-window {top:calc(72px + env(safe-area-inset-top,0px))!important;right:8px!important;width:min(300px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;border-radius:16px!important;}
+  #pzl>.pz-call-float-window {top:var(--vt-call-top,calc(72px + env(safe-area-inset-top,0px)))!important;right:var(--vt-call-right,8px)!important;width:min(300px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;border-radius:16px!important;}
   #pzl .pz-call-float-head {min-height:39px;padding:4px 6px 4px 10px;}
   #pzl .pz-call-float-head button {flex-basis:32px;width:32px;height:32px;min-width:32px!important;min-height:32px!important;}
   #pzl .pz-call-float-window.group #pzlVideos {max-height:36vh!important;}
@@ -651,6 +651,20 @@
     bindCallWindowDrag(floating);
   }
 
+  function positionFloatingCall(floating,x,y) {
+    const width=floating.offsetWidth,height=floating.offsetHeight;
+    const left=Math.max(4,Math.min(window.innerWidth-width-4,x));
+    const top=Math.max(4,Math.min(window.innerHeight-height-4,y));
+    floating.style.setProperty('--vt-call-left',left+'px');
+    floating.style.setProperty('--vt-call-top',top+'px');
+    floating.style.setProperty('--vt-call-right','auto');
+  }
+  window.addEventListener('resize',()=>{
+    if(!floatingCall)return;
+    const rect=floatingCall.getBoundingClientRect();
+    if(floatingCall.style.getPropertyValue('--vt-call-left') || rect.bottom>window.innerHeight || rect.right>window.innerWidth)
+      positionFloatingCall(floatingCall,rect.left,rect.top);
+  },{passive:true});
   function bindCallWindowDrag(floating) {
     const head = floating.querySelector('.pz-call-float-head');
     if (!head || head.dataset.dragBound) return;
@@ -660,15 +674,12 @@
       if (event.target.closest('button') || (event.button !== undefined && event.button !== 0)) return;
       const rect = floating.getBoundingClientRect();
       drag = {id:event.pointerId,dx:event.clientX-rect.left,dy:event.clientY-rect.top};
-      floating.style.left = `${rect.left}px`; floating.style.top = `${rect.top}px`; floating.style.right = 'auto';
+      positionFloatingCall(floating,rect.left,rect.top);
       try { head.setPointerCapture(event.pointerId); } catch (_) {}
     });
     head.addEventListener('pointermove', event => {
       if (!drag || drag.id !== event.pointerId) return;
-      const width = floating.offsetWidth, height = floating.offsetHeight;
-      const left = Math.max(4,Math.min(window.innerWidth-width-4,event.clientX-drag.dx));
-      const top = Math.max(4,Math.min(window.innerHeight-height-4,event.clientY-drag.dy));
-      floating.style.left = `${left}px`; floating.style.top = `${top}px`;
+      positionFloatingCall(floating,event.clientX-drag.dx,event.clientY-drag.dy);
     });
     const end = event => { if (drag?.id === event.pointerId) drag = null; };
     head.addEventListener('pointerup',end); head.addEventListener('pointercancel',end);
@@ -738,6 +749,11 @@
     const pane = document.getElementById('pzlPane-call');
     if (!root || !pane) return false;
     if (boundRoot === root) return true;
+    if (boundRoot) {
+      closeFloatingCall(false);
+      for(const observer of [sourceObserver,headerParentObserver,callBarObserver,callGridObserver,callRootObserver]) observer?.disconnect();
+      sourceObserver=headerParentObserver=callBarObserver=callGridObserver=callRootObserver=null;
+    }
     boundRoot = root;
     ensureHeaders();
     bindHeaderSources(root, pane);
@@ -748,12 +764,17 @@
 
   // #pzl is appended directly to body by the lobby module. Wait only for that
   // one insertion; do not observe every nested chat/video mutation on the page.
-  if (!init() && document.body) {
-    const bootObserver = new MutationObserver(() => {
-      if (init()) bootObserver.disconnect();
+  init();
+  if(document.body){
+    const bootObserver=new MutationObserver(()=> {
+      if(boundRoot?.isConnected)return;
+      if(!init()&&boundRoot){
+        closeFloatingCall(false);
+        for(const observer of [sourceObserver,headerParentObserver,callBarObserver,callGridObserver,callRootObserver]) observer?.disconnect();
+        sourceObserver=headerParentObserver=callBarObserver=callGridObserver=callRootObserver=null;
+        boundRoot=null;
+      }
     });
-    bootObserver.observe(document.body, {childList:true});
-    // Covers the small race where #pzl was appended just before observation.
-    if (init()) bootObserver.disconnect();
+    bootObserver.observe(document.body,{childList:true});
   }
 })();

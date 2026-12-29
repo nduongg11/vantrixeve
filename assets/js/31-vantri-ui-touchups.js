@@ -231,6 +231,24 @@ html body #pzl #pzlLog .pzl-chat-media-message .pzl-chat-time{
   padding:2px 2px 0!important;margin:0!important;background:transparent!important;
   border:0!important;box-shadow:none!important;text-align:inherit!important;
 }
+/* Call history is an event card, not a sent/received text bubble. */
+html body #pzl #pzlLog .pzl-chat-row[data-message-kind="call_log"] .pzl-chat-bubble{
+ background:#e7ecf2!important;color:#243648!important;border:0!important;
+ box-shadow:none!important;border-radius:12px!important;padding:10px 12px!important;
+}
+html body #pzl #pzlLog .pzl-chat-row[data-message-kind="call_log"] .pzl-chat-call-card{
+ display:flex;align-items:center;gap:8px;max-width:100%;overflow-wrap:anywhere;
+ color:#243648;font-size:14px;font-weight:650;line-height:1.4;
+}
+html body #pzl #pzlLog .pzl-chat-call-card .pzl-chat-call-icon{flex:0 0 22px;width:22px;text-align:center;color:#526477;font-size:19px;}
+html body #pzl #pzlLog .pzl-chat-call-card.is-missed .pzl-chat-call-icon{color:#b91c1c;}
+html body #pzl #pzlLog .pzl-chat-row[data-message-kind="call_log"] .pzl-chat-bubble .pzl-chat-time{color:#526477!important;}
+@media(prefers-color-scheme:dark){
+ html body #pzl #pzlLog .pzl-chat-row[data-message-kind="call_log"] .pzl-chat-bubble{background:#303943!important;color:#f0f4f8!important;}
+ html body #pzl #pzlLog .pzl-chat-row[data-message-kind="call_log"] .pzl-chat-call-card{color:#f0f4f8;}
+ html body #pzl #pzlLog .pzl-chat-call-card .pzl-chat-call-icon{color:#c0cbd7;}
+ html body #pzl #pzlLog .pzl-chat-call-card.is-missed .pzl-chat-call-icon{color:#ff8989;}
+}
 `;
   // Body-level style is deliberately after the app's dynamically appended head styles.
   (document.body || document.documentElement).appendChild(style);
@@ -278,7 +296,10 @@ html body #pzl #pzlLog .pzl-chat-media-message .pzl-chat-time{
     if (chatBack) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      returnToLoungeHome();
+      const root = chatBack.closest('#pzl');
+      if (root?.classList.contains('pzl-chat-floating-shell')) {
+        root.querySelector('[data-chat-float-close]')?.click();
+      } else returnToLoungeHome();
     }
   }, true);
 

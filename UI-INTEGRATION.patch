@@ -1,0 +1,80 @@
+--- a/assets/js/22-peakzone-lobby.js
++++ b/assets/js/22-peakzone-lobby.js
+@@ -2287,0 +2288,11 @@
++  function callHistoryCard(m) {
++    const missed=m.callStatus==='missed';
++    const type=m.callVideo?'Cuộc gọi video':'Cuộc gọi thoại';
++    const status={missed:'Cuộc gọi nhỡ',declined:'Cuộc gọi bị từ chối',cancelled:'Cuộc gọi bị hủy',canceled:'Cuộc gọi bị hủy',ended:'Cuộc gọi đã kết thúc',completed:type+' đã kết thúc'}[m.callStatus] || type;
++    // Preserve the existing server-provided detail, including duration.
++    const detail=String(m.text||'').replace(/^(?:📵|📞|📹|☎️?)\s*/u,'').trim();
++    const seconds=Math.max(0,Math.floor(Number(m.durationSeconds)||0));
++    const duration=seconds>0?`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`:'';
++    const label=(detail||status)+(duration&&!/\d+:\d{2}/.test(detail)?' · '+duration:'');
++    return `<div class="pzl-chat-call-card${missed?' is-missed':''}"><span class="pzl-chat-call-icon" aria-hidden="true">${missed?'☎︎':m.callVideo?'▣':'☎︎'}</span><span>${h(label)}</span></div>`;
++  }
+@@ -2294 +2305 @@
+-    const body = m.kind === 'call_log' ? `<div style="text-align:center;padding:7px 12px;border:1px solid #64748b55;border-radius:999px;background:#0f172a;color:#cbd5e1;font-size:13px;font-weight:700">${h(m.callStatus === 'declined' ? '📵 Người nhận từ chối' : m.callStatus === 'missed' ? '📞 Gọi nhỡ' : m.text || '📞 Cuộc gọi')}</div>`
++    const body = m.kind === 'call_log' ? callHistoryCard(m)
+@@ -2390,0 +2402,24 @@
++  function patchChatMarkup(box, markup) {
++    const template=document.createElement('template');
++    template.innerHTML=markup;
++    const key=node=>node.dataset.chatMessageId?'m:'+node.dataset.chatMessageId
++      :node.dataset.chatClientId?'c:'+node.dataset.chatClientId
++      :node.dataset.day?'d:'+node.dataset.day
++      :node.classList.contains('pzl-chat-empty')?'empty':null;
++    const existing=new Map();
++    for(const node of box.children){const k=key(node);if(k)existing.set(k,node);}
++    let cursor=box.firstElementChild;
++    for(const desired of [...template.content.children]){
++      const previous=existing.get(key(desired));
++      const node=previous&&previous.outerHTML===desired.outerHTML?previous:desired;
++      if(node===cursor)cursor=node.nextElementSibling;
++      else {
++        box.insertBefore(node,cursor);
++        if(previous&&previous!==node){
++          if(previous===cursor)cursor=previous.nextElementSibling;
++          previous.remove();
++        }
++      }
++    }
++    while(cursor){const next=cursor.nextElementSibling;cursor.remove();cursor=next;}
++  }
+@@ -2399 +2434,2 @@
+-      avatar.innerHTML = src ? `<img src="${h(src)}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:50%" loading="lazy">` : h(chatInitial(title));
++      const markup = src ? `<img src="${h(src)}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:50%" loading="lazy">` : h(chatInitial(title));
++      if(avatar.dataset.vtHeaderMarkup!==markup){avatar.innerHTML=markup;avatar.dataset.vtHeaderMarkup=markup;}
+@@ -2404 +2440 @@
+-      titleEl.textContent = title;
++      if(titleEl.textContent!==title) titleEl.textContent = title;
+@@ -2435 +2471,2 @@
+-    if (box.innerHTML !== markup) box.innerHTML = markup;
++    if (isNewThread) box.innerHTML = markup;
++    else patchChatMarkup(box, markup);
+--- a/index.html
++++ b/index.html
+@@ -11 +11 @@
+-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
++<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+@@ -40 +40 @@
+-        html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
++        html, body { touch-action: pan-x pan-y pinch-zoom; -webkit-text-size-adjust: 100%; }
+@@ -872 +872 @@
+-<script defer src="/assets/js/vantri-call.js?v=20261227-10"></script>
++<script defer src="/assets/js/vantri-call.js?v=20261227-10&hash=af016c7685b8"></script>
+@@ -885,0 +886,2 @@
++<link rel="stylesheet" href="/assets/vantri.css?v=38ad813aa03b">
++<script defer src="/assets/js/vantri-status.js?v=2a3a31871978"></script>
+@@ -12356 +12358 @@
+-    <script src="/assets/js/22-peakzone-lobby.js?v=20261228-verified-circle-global-04"></script>
++    <script src="/assets/js/22-peakzone-lobby.js?v=20261228-verified-circle-global-04&hash=1245d6839347"></script>
+@@ -12359 +12361 @@
+-<script src="/assets/js/25-peakzone-community.js?v=20261228-reels-controls-15"></script>
++<script src="/assets/js/25-peakzone-community.js?v=20261228-reels-controls-15&hash=a4ee8d77f85b"></script>
+@@ -12552,3 +12554,3 @@
+-<script src="/assets/js/30-vantri-chat-redesign.js?v=20261228-voice-emoji-composer-01&navfix=20261228-main-profile-route-01&safearea=thread-header-top-02&video=frameless-attachment-01"></script>
+-<script src="/assets/js/31-vantri-ui-touchups.js?v=20261228-mobile-community-chat-game-fixes-03-media-outside-bubble"></script>
+-<script src="/assets/js/32-vantri-call-ui.js?v=20261228-call-floating-pip-controls-01"></script>
++<script src="/assets/js/30-vantri-chat-redesign.js?v=20261228-voice-emoji-composer-01&navfix=20261228-main-profile-route-01&safearea=thread-header-top-02&video=frameless-attachment-01&hash=317857237f29"></script>
++<script src="/assets/js/31-vantri-ui-touchups.js?v=20261228-mobile-community-chat-game-fixes-03-media-outside-bubble&hash=d1f2a3536305"></script>
++<script src="/assets/js/32-vantri-call-ui.js?v=20261228-call-floating-pip-controls-01&hash=906a241ff258"></script>

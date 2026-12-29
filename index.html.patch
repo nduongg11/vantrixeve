@@ -1,0 +1,34 @@
+--- index.html
++++ index.html
+@@ -872,3 +872,3 @@
+ <script defer src="/assets/js/vantri-call.js?v=20261227-10&hash=af016c7685b8"></script>
+-<script defer src="/assets/js/vantri-home.js?v=20261229-release-01&hash=3a8beb8b658d"></script>
++<script defer src="/assets/js/vantri-home.js?v=20261229-verified-01&hash=0e31848648a2"></script>
+ <link rel="preconnect" href="https://www.youtube.com">
+@@ -2383,8 +2383,8 @@
+             if (player) return pzVerifiedNameHtml(player);
+-            let phone = '';
++            let identity = {};
+             try {
+                 const store = typeof loadGlobalAthletesStore === 'function' ? loadGlobalAthletesStore() : {};
+-                phone = store?.[key]?.phone || '';
++                identity = store?.[key] || {};
+             } catch (_) {}
+-            return pzVerifiedNameHtml({ name: row?.n || 'VĐV', phone });
++            return pzVerifiedNameHtml({ name: row?.n || 'VĐV', profile_id:identity.profile_id || identity.profileId, lobbyMemberId:identity.lobbyMemberId });
+         }
+@@ -12351,3 +12351,3 @@
+ <script src="/assets/js/peakzone-dupr-engine.js?v=20261225-dupr-engine-v1-2-0-baseline-2-0&hash=6d347844b6c7"></script>
+-<script src="/assets/js/peakzone-dupr-display.js?v=20261229-release-01&hash=4b1c9db8703c"></script>
++<script src="/assets/js/peakzone-dupr-display.js?v=20261229-verified-seal-02&hash=990d81159cfb"></script>
+ <script src="/assets/js/peakzone-dupr-match-bridge.js?v=20261225-dupr-stage4-tournament-atomic-01&hash=e954b5036e07"></script>
+@@ -12355,6 +12355,7 @@
+ <script src="/assets/js/21-peakzone-game.js?v=20261229-release-01&hash=bd7733b013da"></script>
+-    <script src="/assets/js/22-peakzone-lobby.js?v=20261229-release-01&hash=56264a761c69"></script>
++    <script src="/assets/js/22-peakzone-lobby.js?v=20261229-verified-01&hash=8e0770d5b42d"></script>
++<script src="/assets/js/vantri-ticket-fee.js?v=20261229-ticket-fee-02"></script>
+     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261229-release-01&hash=f0380f41df03"></script>
+ <script src="/assets/js/17-push-notifications.js?v=20261228-hide-enabled-push-card-03&base=private-member-id-01&hash=9f2a3c2d5c17"></script>
+-<script src="/assets/js/25-peakzone-community.js?v=20261229-reels-audio-16"></script>
++<script src="/assets/js/25-peakzone-community.js?v=20261229-verified-01&hash=b41283d0f17d"></script>
+ <script src="/assets/js/26-peakzone-native-calls.js?v=20261228-native-owner-auth-fix-01&hash=0b930a2cc8d1"></script>

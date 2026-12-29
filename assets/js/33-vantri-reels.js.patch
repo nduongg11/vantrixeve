@@ -1,0 +1,7 @@
+--- assets/js/33-vantri-reels.js
++++ assets/js/33-vantri-reels.js
+@@ -703,3 +703,3 @@
+     modal.hidden=false;list.textContent='Đang tải bình luận…';
+-    try{const comments=await service.comments(postId);list.innerHTML=comments.length?comments.map(c=>`<div class="vtr-comment"><b>${esc(c.author_name||'Thành viên')}</b>${esc(c.content)}</div>`).join(''):'<div class="vtr-empty">Chưa có bình luận. Hãy là người đầu tiên!</div>';}
++    try{const comments=await service.comments(postId);list.innerHTML=comments.length?comments.map(c=>`<div class="vtr-comment"><b>${window.PZVerifiedPhoneHtml ? window.PZVerifiedPhoneHtml({name:c.author_name||'Thành viên',profile_id:c.profile_id}) : esc(c.author_name||'Thành viên')}</b>${esc(c.content)}</div>`).join(''):'<div class="vtr-empty">Chưa có bình luận. Hãy là người đầu tiên!</div>';}
+     catch(error){list.textContent='Không tải được bình luận: '+error.message;}

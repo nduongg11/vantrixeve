@@ -1,0 +1,7 @@
+--- assets/js/25-peakzone-community.js
++++ assets/js/25-peakzone-community.js
+@@ -831,3 +831,3 @@
+       script.id = 'vtReelsModuleScript';
+-      script.src = '/assets/js/33-vantri-reels.js?v=20261228-reels-controls-15&rev=vt2&hash=e26ae2009d36';
++      script.src = '/assets/js/33-vantri-reels.js?v=20261229-verified-01&hash=3b89d43661df';
+       script.async = true;

@@ -1,0 +1,15 @@
+--- assets/js/vantri-home.js
++++ assets/js/vantri-home.js
+@@ -445,4 +445,5 @@
+       || getMembers().find(row => String(row.id) === String(id));
+-    return p ? getName(p) : 'Thành viên';
+-  }).join(' & ') || 'Chưa có dữ liệu';
++    return p ? (window.PZVerifiedPhoneHtml
++      ? window.PZVerifiedPhoneHtml({...p,name:getName(p)}) : esc(getName(p))) : 'Thành viên';
++  }).join(' &amp; ') || 'Chưa có dữ liệu';
+   const roomCourts = () => {
+@@ -1623,3 +1624,3 @@
+           ${asArray(ownQueueRow?.time_slots || me?.timeSlots).length ? `<div><span>Khung giờ của bạn</span><b>${esc(asArray(ownQueueRow?.time_slots || me?.timeSlots).join(' · '))}</b></div>` : ''}
+-          ${myMatch ? `<div><span>Sân bạn đang thi đấu</span><b>${esc(myMatch.courtName || 'Chưa phân sân')}</b></div><div><span>Đội hình trận hiện tại</span><b>${esc(matchPlayerLabel(myMatch.teamA, app))} vs ${esc(matchPlayerLabel(myMatch.teamB, app))}</b></div><div><span>Bắt đầu trận</span><b>${myMatch.startedAt ? esc(new Date(Number(myMatch.startedAt)).toLocaleString('vi-VN')) : 'Đang cập nhật'}</b></div>` : ''}
++          ${myMatch ? `<div><span>Sân bạn đang thi đấu</span><b>${esc(myMatch.courtName || 'Chưa phân sân')}</b></div><div><span>Đội hình trận hiện tại</span><b>${matchPlayerLabel(myMatch.teamA, app)} vs ${matchPlayerLabel(myMatch.teamB, app)}</b></div><div><span>Bắt đầu trận</span><b>${myMatch.startedAt ? esc(new Date(Number(myMatch.startedAt)).toLocaleString('vi-VN')) : 'Đang cập nhật'}</b></div>` : ''}
+           ${!isOwnMatch && waitStart ? `<div><span>Bắt đầu chờ theo máy chủ</span><b>${esc(new Date(waitStart).toLocaleString('vi-VN'))}</b></div>` : ''}

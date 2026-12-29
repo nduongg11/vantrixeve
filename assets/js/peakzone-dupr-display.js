@@ -56,60 +56,89 @@
     }).join('');
   }
 
-  // Only server-linked profile and lobby IDs may select the badge.
+  // A badge is a venue designation, never a client-side phone/name comparison.
+  const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+  const typedId = (prefix, value) => uuid.test(String(value || '')) ? prefix + String(value).toLowerCase() : '';
   let identities = new Set();
-  const identityKey = value => {
-    if (!value || typeof value !== 'object') return '';
-    const profile = value.profile_id || value.profileId;
-    const member = value.lobbyMemberId || value.member_id || value.memberId || value.id;
-    const id = String(profile || member || '');
-    return /^[a-f0-9-]{36}$/i.test(id) ? (profile ? 'p-' : 'm-') + id : '';
-  };
-  function isPeakZoneVerifiedPhone(value) {
-    return identities.has(identityKey(value));
+  function identityKeys(value) {
+    if (!value || typeof value !== 'object') return [];
+    const profile = typedId('p-', value.profile_id || value.profileId);
+    const member = typedId('m-', value.lobbyMemberId || value.member_id || value.memberId || value.id);
+    // An explicit valid profile takes precedence; never transfer a badge to a conflicting profile.
+    return profile ? [profile] : member ? [member] : [];
   }
-  let sequence = 0;
+  const identityKey = value => identityKeys(value)[0] || '';
+  function isPeakZoneVerifiedPhone(value) {
+    return identities.has(identityKey(value)) || identityKeys(value).some(key => identities.has(key));
+  }
+  let sequence = 0, activeScope = '', inFlight = null, lastFetch = 0;
+  const badge = '<span class="pz-verified-user" role="img" aria-label="Tài khoản được Vân Trì xác nhận" title="Tài khoản được Vân Trì xác nhận"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="pz-verified-seal" d="M8.50 3.55 C9.34 -0.52 14.66 -0.52 15.50 3.55 C18.97 1.27 22.73 5.03 20.45 8.50 C24.52 9.34 24.52 14.66 20.45 15.50 C22.73 18.97 18.97 22.73 15.50 20.45 C14.66 24.52 9.34 24.52 8.50 20.45 C5.03 22.73 1.27 18.97 3.55 15.50 C-0.52 14.66 -0.52 9.34 3.55 8.50 C1.27 5.03 5.03 1.27 8.50 3.55 Z" fill="#1877F2"/><path d="m7.3 12.1 3.1 3.2 6.5-6.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   function repaint() {
     root.document?.querySelectorAll('[data-vt-identity]').forEach(el => {
-      const on = identities.has(el.dataset.vtIdentity);
+      const on = String(el.dataset.vtIdentity || '').split(' ').some(key => identities.has(key));
       if (on !== !!el.firstElementChild) el.innerHTML = on ? badge : '';
     });
   }
-  async function refreshVerification() {
-    const current = ++sequence;
+  function authContext() {
+    const role = root.session?.role;
+    if (root.session && role !== 'guest' && role !== 'admin') return null;
     const ctx = root.PZLobbyCommunityContext?.();
-    const owner = ctx?.token ? ctx.ownerToken : root.PZOwner?.token?.();
+    const owner = role === 'admin' ? root.PZOwner?.token?.() || ctx?.ownerToken : ctx?.isOwnerLounge ? ctx.ownerToken : '';
+    const token = owner || role === 'admin' ? '' : ctx?.token || '';
+    if (!token && !owner) return null;
+    return {token,owner:owner || '', scope: role + ':' + (owner || token)};
+  }
+  function clearVerification(scope = '') {
+    sequence++;
+    activeScope = scope;
+    inFlight = null;
+    lastFetch = 0;
     if (identities.size) { identities.clear(); repaint(); }
-    if ((!ctx?.token && !owner) || typeof sbClient === 'undefined' || !sbClient) return;
+  }
+  async function refreshVerification(force = false) {
+    const auth = authContext();
+    if (!auth || typeof sbClient === 'undefined' || !sbClient) {
+      clearVerification();
+      return;
+    }
+    if (activeScope !== auth.scope) clearVerification(auth.scope);
+    if (inFlight || (!force && Date.now() - lastFetch < 10000)) return;
+    lastFetch = Date.now();
+    const current = ++sequence;
+    inFlight = current;
     try {
-      const {data,error} = await sbClient.rpc('vt_verified_ids', {
-        p_token: ctx?.token || '', p_owner: owner || ''
-      });
-      if (error || current !== sequence || !Array.isArray(data)) return;
-      identities = new Set(data.filter(id => /^[pm]-[a-f0-9-]{36}$/i.test(id)));
+      const {data,error} = await sbClient.rpc('vt_verified_ids', {p_token:auth.token,p_owner:auth.owner});
+      if (current !== sequence || authContext()?.scope !== auth.scope) return;
+      identities = new Set(!error && Array.isArray(data) ? data.filter(id =>
+        typeof id === 'string' && /^[pm]-/.test(id) && uuid.test(id.slice(2))).map(id => id.toLowerCase()) : []);
       repaint();
-    } catch { /* No trusted result, no badge. */ }
+    } catch {
+      if (current === sequence && authContext()?.scope === auth.scope) { identities.clear(); repaint(); }
+    } finally {
+      if (inFlight === current) inFlight = null;
+    }
   }
   let rosterTimer;
   root.addEventListener?.('vt-roster-changed', () => {
     clearTimeout(rosterTimer);
-    rosterTimer = setTimeout(refreshVerification, 450);
+    rosterTimer = setTimeout(() => refreshVerification(true), 450);
   });
   root.addEventListener?.('vt-session-ended', () => {
     clearTimeout(rosterTimer);
-    sequence++;
-    identities.clear();
-    repaint();
+    clearVerification();
   });
   for (const event of ['pz-lobby-ready','vt-owner-ready','online','load'])
-    root.addEventListener?.(event, refreshVerification);
+    root.addEventListener?.(event, () => refreshVerification(true));
   root.document?.addEventListener('visibilitychange', () => {
-    if (!root.document.hidden) refreshVerification();
+    if (!root.document.hidden) refreshVerification(true);
   });
-  const badge = '<span class="pz-verified-user" role="img" aria-label="Tài khoản đã xác minh" title="Tài khoản đã xác minh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 8.2l3 3.1 6.2-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  // Catch expired/logged-out or changed sessions even when no roster event fires.
+  if (root.document && typeof root.setInterval === 'function') root.setInterval(() => {
+    if (!root.document.hidden) refreshVerification();
+  }, 15000);
   function verifiedBadgeHtml(value) {
-    const key = identityKey(value);
-    return key ? `<span data-vt-identity="${key}">${identities.has(key) ? badge : ''}</span>` : '';
+    const keys = identityKeys(value);
+    return keys.length ? `<span data-vt-identity="${keys.join(' ')}">${isPeakZoneVerifiedPhone(value) ? badge : ''}</span>` : '';
   }
 
   function verifiedNameHtml(value) {
@@ -142,8 +171,8 @@
       .pz-dupr-badge--singles{color:#fde68a;background:#92400e30;border-color:#fbbf2466}
       .pz-dupr-badge--doubles{color:#a5f3fc;background:#155e7530;border-color:#22d3ee66}
       .pz-dupr-team-separator{display:inline-block;padding:0 5px;color:#94a3b8;font-weight:500}
-      .pz-verified-user{display:inline-flex;box-sizing:border-box;width:16px;height:16px;min-width:16px;vertical-align:-3px;margin-left:4px;align-items:center;justify-content:center;border-radius:50%;background:#1d9bf0;color:#fff;flex:0 0 16px;box-shadow:0 1px 3px rgba(0,0,0,.22)}
-      .pz-verified-user svg{display:block;width:10px;height:10px;overflow:visible}
+      .pz-verified-user{display:inline-flex;box-sizing:border-box;width:17px;height:17px;min-width:17px;vertical-align:-3px;margin-left:3px;align-items:center;justify-content:center;background:transparent;color:#fff;flex:0 0 17px}
+      .pz-verified-user svg{display:block;width:100%;height:100%;overflow:visible}
       .pz-dupr-option{color:inherit}
       @media(max-width:520px){.pz-dupr-badge{font-size:8px;padding:1px 5px}.pz-dupr-player-name{gap:4px}}
     `;

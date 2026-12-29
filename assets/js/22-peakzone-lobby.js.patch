@@ -1,0 +1,7 @@
+--- assets/js/22-peakzone-lobby.js
++++ assets/js/22-peakzone-lobby.js
+@@ -2008,3 +2008,3 @@
+     box.hidden = false;
+-    box.innerHTML = `<div class="pzl-reply-preview"><span><b>↩ Đang trả lời ${h(replyDraft.name || 'thành viên')}</b><small>${h(chatPreview(replyDraft))}</small></span><button type="button" data-chat-cancel-reply aria-label="Hủy trả lời">✕</button></div>`;
++    box.innerHTML = `<div class="pzl-reply-preview"><span><b>↩ Đang trả lời ${window.PZVerifiedPhoneHtml ? window.PZVerifiedPhoneHtml({name:replyDraft.name || 'thành viên',member_id:replyDraft.from}) : h(replyDraft.name || 'thành viên')}</b><small>${h(chatPreview(replyDraft))}</small></span><button type="button" data-chat-cancel-reply aria-label="Hủy trả lời">✕</button></div>`;
+   }

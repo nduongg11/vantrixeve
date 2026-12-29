@@ -1,0 +1,7 @@
+--- tests/verified-circle-global.test.cjs
++++ tests/verified-circle-global.test.cjs
+@@ -13,3 +13,3 @@
+ ok(display.includes('identities.has(identityKey(value))'),'Do not expose private phone');
+-ok(display.includes('border-radius:50%;background:#1d9bf0'),'Badge must be a round blue circle');
++ok(display.includes('pz-verified-seal') && display.includes('fill="#1877F2"'),'Badge must be a blue scalloped seal');
+ ok(display.includes('function verifiedBadgeHtml(value)'),'Shared badge function missing');

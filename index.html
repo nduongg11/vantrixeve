@@ -4034,6 +4034,48 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             say(`Đã ghép ${required} người vào ${court} (${MATCH_TYPES[roomMt].label})!`, 'success');
         }
 
+        let manualMatchCandidateMap = new Map();
+        function manualMatchCandidates(room) {
+            const rid = String(room?.id ?? selectedRoomId ?? '');
+            if (!rid) return [];
+            const busyIds = busyPlayerIds();
+            const isBusy = p => {
+                const pid = String(p?.id ?? '');
+                const mid = String(p?.lobbyMemberId ?? '');
+                return (pid && busyIds.has(pid)) || (mid && busyIds.has(mid));
+            };
+            const out = [];
+            const seenId = new Set();
+            const seenLobby = new Set();
+            const seenPhone = new Set();
+            const add = p => {
+                if (!p || p.left || p.approved === false || String(p.roomId ?? '') !== rid || isBusy(p)) return;
+                const pid = String(p.id ?? '').trim();
+                const mid = String(p.lobbyMemberId ?? '').trim();
+                const phone = String(p.phone ?? '').replace(/\D/g, '');
+                if ((mid && seenLobby.has(mid)) || (phone && seenPhone.has(phone)) || (pid && seenId.has(pid))) return;
+                if (mid) seenLobby.add(mid);
+                if (phone) seenPhone.add(phone);
+                if (pid) seenId.add(pid);
+                out.push(p);
+            };
+            // Ưu tiên bản ghi đã có trong state.players để giữ đủ thông tin giới tính/DUPR/lịch sử.
+            (state.players || []).forEach(add);
+            // Bổ sung người đang có mặt trong hàng chờ live (Supabase Lobby) nhưng chưa kịp đồng bộ vào state.players.
+            const code = String(room?.code || '').toUpperCase();
+            if (code) {
+                try {
+                    if (typeof window.PZLobbyDisplayWaitingPlayers === 'function') {
+                        (window.PZLobbyDisplayWaitingPlayers(code) || []).forEach(add);
+                    }
+                    if (typeof window.PZLobbyWaitingPlayers === 'function') {
+                        (window.PZLobbyWaitingPlayers(code) || []).forEach(add);
+                    }
+                } catch (e) { console.warn('[PeakZone manual match lobby merge]', e); }
+            }
+            manualMatchCandidateMap = new Map(out.map(p => [String(p.id ?? ''), p]));
+            return out;
+        }
         function syncManualMatchCourtType() {
             const r = getRoom(selectedRoomId), court = document.getElementById('mmCourt')?.value.trim();
             const mt = courtMatchType(r, court);
@@ -4043,8 +4085,8 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
         }
         function refreshManualMatchPlayerOptions() {
             const mode = isSinglesType(document.getElementById('mmMatchType')?.value) ? 'singles' : 'doubles';
-            const busyIds = busyPlayerIds();
-            const candidates = state.players.filter(player => player.roomId === selectedRoomId && player.approved !== false && !busyIds.has(player.id));
+            const r = getRoom(selectedRoomId);
+            const candidates = manualMatchCandidates(r);
             ['mmA1', 'mmA2', 'mmB1', 'mmB2'].forEach((id, index) => {
                 const select = document.getElementById(id);
                 if (!select) return;
@@ -4070,11 +4112,13 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             if (isGuest()) {
                 if (!session.roomId) return;
                 selectedRoomId = session.roomId;
-                if (typeof refreshBeforeGuestWrite === 'function') await refreshBeforeGuestWrite();
+                const jobs = [];
+                if (typeof refreshBeforeGuestWrite === 'function') jobs.push(refreshBeforeGuestWrite());
+                if (typeof window.PZLobbyRefresh === 'function') jobs.push(Promise.race([window.PZLobbyRefresh(), sleep(3000)]).catch(() => false));
+                if (jobs.length) await Promise.all(jobs);
             } else if (guardAdmin()) return;
-            const busyIds = busyPlayerIds();
-            const list = state.players.filter(p => p.roomId === selectedRoomId && p.approved !== false && !busyIds.has(p.id));
             const r = getRoom(selectedRoomId);
+            const list = manualMatchCandidates(r);
             const mtEl = document.getElementById('mmMatchType');
             if (mtEl) { const court0 = freeCourtFor(r) || courtsOfRoom(r)[0]; mtEl.value = courtMatchType(r,court0); }
             const required = isSinglesType(mtEl?.value) ? 2 : 4;
@@ -4095,17 +4139,26 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
 
         async function handleManualMatch(e) {
             if (e && e.preventDefault) e.preventDefault();
+            let freshMap = new Map();
             if (isGuest()) {
                 if (!session.roomId) return false;
                 selectedRoomId = session.roomId;
                 if (typeof refreshBeforeGuestWrite === 'function') await refreshBeforeGuestWrite();
-                // Chỉ cho chọn người rảnh trong phòng của mình; bỏ qua slot đã disable (trận đơn) và kiểm tra lại sau khi đồng bộ.
+                const guestRoom = getRoom(selectedRoomId);
+                const freshList = manualMatchCandidates(guestRoom);
+                freshMap = new Map(freshList.map(p => [String(p.id ?? ''), p]));
+                // Chỉ cho chọn người rảnh trong phòng của mình (kể cả người từ hàng chờ live); bỏ qua slot đã disable (trận đơn).
                 const chosen = ['mmA1', 'mmA2', 'mmB1', 'mmB2']
                     .map(i => document.getElementById(i))
                     .filter(el => el && !el.disabled && el.value)
-                    .map(el => el.value);
+                    .map(el => String(el.value));
                 const busyNow = busyPlayerIds();
-                if (chosen.some(id => busyNow.has(id) || getPlayer(id)?.roomId !== session.roomId)) {
+                if (chosen.some(id => {
+                    if (busyNow.has(id)) return true;
+                    const stored = getPlayer(id);
+                    if (stored) return String(stored.roomId) !== String(session.roomId) || !!stored.left;
+                    return !freshMap.has(id);
+                })) {
                     toast('Có người vừa vào trận khác. Hãy mở lại và chọn lại.', 'error');
                     closeModal('manualMatchModal'); renderAll(); return false;
                 }
@@ -4113,14 +4166,27 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             const court = document.getElementById('mmCourt').value.trim() || 'Sân 1';
             const selectedRoom = getRoom(selectedRoomId);
             if (!selectedRoom || !courtsOfRoom(selectedRoom).includes(court)) { toast('Vui lòng chọn đúng một sân đã được cấu hình trong phòng.', 'error'); return false; }
+            if (!freshMap.size) freshMap = new Map(manualMatchCandidates(selectedRoom).map(p => [String(p.id ?? ''), p]));
             const mt = courtMatchType(selectedRoom, court);
-            const ids = isSinglesType(mt)
+            const rawIds = isSinglesType(mt)
                 ? [document.getElementById('mmA1').value, document.getElementById('mmB1').value]
                 : ['mmA1', 'mmA2', 'mmB1', 'mmB2'].map(i => document.getElementById(i).value);
-            if (ids.some(id => !id) || new Set(ids).size !== ids.length) { toast(`Chọn ${ids.length} người khác nhau!`, 'error'); return false; }
+            if (rawIds.some(id => !id) || new Set(rawIds).size !== rawIds.length) { toast(`Chọn ${rawIds.length} người khác nhau!`, 'error'); return false; }
             if (state.matches.some(m => m.courtName === court) && !confirm(`${court} đang có trận. Vẫn bắt đầu thêm trận ở sân này?`)) return false;
             const q = Math.max(0, parseInt(document.getElementById('mmQty').value, 10) || 0);
             if (isDoublesType(mt) && q % 2 !== 0) { toast('Với trận đôi, mức chai của đội phải là số chẵn để chia đều.', 'error'); return false; }
+            // Tự động tạo bản ghi thật trong state.players cho người được chọn từ hàng chờ live (giống autoPairMatch).
+            const ids = rawIds.map(id => {
+                const key = String(id);
+                const existing = getPlayer(key);
+                if (existing && String(existing.roomId) === String(selectedRoom.id) && !existing.left) return String(existing.id);
+                const cand = freshMap.get(key) || manualMatchCandidateMap.get(key);
+                if (cand && typeof ensureMatchPlayerRecord === 'function') {
+                    const stored = ensureMatchPlayerRecord(cand, selectedRoom);
+                    if (stored) return String(stored.id);
+                }
+                return key;
+            });
             const teamA = isSinglesType(mt) ? [ids[0]] : [ids[0], ids[1]];
             const teamB = isSinglesType(mt) ? [ids[1]] : [ids[2], ids[3]];
             const invalid = validateMatchPlayers(mt, teamA, teamB); if (invalid) { toast(invalid,'error'); return false; }
@@ -4160,17 +4226,24 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             toast('Đã cập nhật mức chai cho trận này.', 'success');
         }
         function finishMatch(id, w, fromGuestConfirm) {
-            if (!fromGuestConfirm && guardAdmin()) return;
-            const m = state.matches.find(x => x.id === id); if (!m) return;
+            if (!fromGuestConfirm && guardAdmin()) return false;
+            const m = state.matches.find(x => x.id === id); if (!m) return false;
             if ((state.logs || []).some(l => l.kind === 'match' && l.matchId === m.id && l.status !== 'cancelled')) {
                 // Đã ghi nhận trước đó (thiết bị khác): chỉ dọn trận, không tính lại.
-                state.matches = state.matches.filter(x => x.id !== id); saveState(); renderAll(); return;
+                state.matches = state.matches.filter(x => x.id !== id);
+                saveState();
+                if (fromGuestConfirm && typeof pushNow === 'function' && typeof sbClient !== 'undefined' && sbClient) {
+                    if (typeof pushTimer !== 'undefined') clearTimeout(pushTimer);
+                    void pushNow();
+                }
+                renderAll();
+                return true;
             }
             let finalScore = m.score ? { a: m.score.a, b: m.score.b } : null;
             if (m.score) {
                 // Tỉ số khách đã gửi: chỉ ghi nhận sau khi ĐỘI THUA xác nhận, và đội thắng luôn theo tỉ số.
-                if (Number(m.score.a) === Number(m.score.b)) { toast('Tỉ số không hợp lệ.', 'error'); return; }
-                if (!m.guestLosingTeamConfirmedAt) { toast('Chưa ghi nhận: đang chờ ĐỘI THUA xác nhận tỉ số.', 'error'); return; }
+                if (Number(m.score.a) === Number(m.score.b)) { toast('Tỉ số không hợp lệ.', 'error'); return false; }
+                if (!m.guestLosingTeamConfirmedAt) { toast('Chưa ghi nhận: đang chờ ĐỘI THUA xác nhận tỉ số.', 'error'); return false; }
                 w = Number(m.score.a) > Number(m.score.b) ? 'A' : 'B';
             }
             if (!finalScore) {
@@ -4180,14 +4253,14 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                     const na = Math.min(99, Math.max(0, parseInt(saRaw, 10)));
                     const nb = Math.min(99, Math.max(0, parseInt(sbRaw, 10)));
                     if (Number.isInteger(na) && Number.isInteger(nb)) {
-                        if (na === nb) { toast('Pickleball không có hòa — tỉ số hai đội phải khác nhau!', 'error'); return; }
+                        if (na === nb) { toast('Pickleball không có hòa — tỉ số hai đội phải khác nhau!', 'error'); return false; }
                         finalScore = { a: na, b: nb };
                     }
                 }
             }
             if (finalScore && finalScore.a !== finalScore.b) {
                 const sug = finalScore.a > finalScore.b ? 'A' : 'B';
-                if (sug !== w && !confirm(`Tỉ số ${finalScore.a} - ${finalScore.b} (Đội ${sug} thắng).\nVẫn ghi Đội ${w} thắng?`)) return;
+                if (sug !== w && !confirm(`Tỉ số ${finalScore.a} - ${finalScore.b} (Đội ${sug} thắng).\nVẫn ghi Đội ${w} thắng?`)) return false;
             }
             const winIds = w === 'A' ? m.teamA : m.teamB, loseIds = w === 'A' ? m.teamB : m.teamA;
             // betQty là mức giao lưu của cả đội: đánh đôi chia đều cho 2 người;
@@ -4201,7 +4274,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             } catch (duprError) {
                 console.error('[PeakZone DUPR] Không thể ghi nhận DUPR cho trận', m.id, duprError);
                 toast('Chưa ghi nhận kết quả: DUPR Engine gặp lỗi. Trận vẫn được giữ để thử lại.', 'error');
-                return;
+                return false;
             }
             const rkW = winIds.map(getPlayer).filter(Boolean).map(rankRef), rkL = loseIds.map(getPlayer).filter(Boolean).map(rankRef), rkDay = dayKeyOf(now);
             winIds.forEach(pid => { const p = getPlayer(pid); if (p) { p.won += bet; p.lastFinishedAt = now; } });
@@ -4220,9 +4293,15 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             const mType = normMatchType(m.matchType);
             pushLog({ id: 'lm_' + m.id, kind: 'match', matchId: m.id, matchType: mType, roomId: m.roomId, facilityId: facId, sessionId: sesId, sessionLabel: rmObj?.sessionLabel || '', winTeam: w, time: nowTime(), ts: now, winIds: [...winIds], loseIds: [...loseIds], winNames: nm(winIds), loseNames: nm(loseIds), qty: bet, courtName: m.courtName, score: finalScore, match: JSON.parse(JSON.stringify(m)), undone: false, cancelled: false, status: 'completed', day: rkDay, rk: { w: rkW, l: rkL }, duprMode: duprUpdateRes.mode, duprDeltas: duprUpdateRes.deltas || {}, duprStatus: duprUpdateRes.status || 'pending_score', duprAlgorithmVersion: window.PeakZoneDuprEngine?.VERSION || '', duprEventId: duprUpdateRes.event?.match_id || null });
             state.matches = state.matches.filter(x => x.id !== id);
-            saveState(); renderAll();
+            saveState();
+            if (fromGuestConfirm && typeof pushNow === 'function' && typeof sbClient !== 'undefined' && sbClient) {
+                if (typeof pushTimer !== 'undefined') clearTimeout(pushTimer);
+                void pushNow();
+            }
+            renderAll();
             const room = getRoom(m.roomId);
             if (room && room.autoDispatch) autoPairMatch(room.id, true);
+            return true;
         }
 
         let pzGuestFinishBusy = false;
@@ -4240,14 +4319,22 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                 });
             } finally { pzGuestFinishBusy = false; }
         }
+        function findCurrentGuestPlayer() {
+            if (!session?.roomId) return null;
+            const phone = String(session?.phone || '').replace(/\D/g, '');
+            const memberId = String((typeof window.PZLobbyGuestStatus === 'function' ? window.PZLobbyGuestStatus()?.memberId : '') || '').trim();
+            return (state.players || []).find(p => !p.left && String(p.roomId) === String(session.roomId) && (
+                (memberId && String(p.lobbyMemberId || '') === memberId) ||
+                (phone && String(p.phone || '').replace(/\D/g, '') === phone)
+            )) || null;
+        }
         function guestXeveControl(m, id) {
             const a = Number(m.score?.a), b = Number(m.score?.b);
             if (!m.score || a === b) return '<p class="text-[11px] text-amber-300">Chờ tỉ số hợp lệ.</p>';
             if (m.guestLosingTeamConfirmedAt) return '<p class="text-[11px] text-emerald-300">✅ Đội thua đã xác nhận chính xác tỉ số. Đang chờ hệ thống ghi nhận kết quả…</p>';
             const loserIds = a > b ? (m.teamB || []) : (m.teamA || []);
-            const phone = String(session?.phone || '').replace(/\D/g, '');
-            const me = (state.players || []).find(p => String(p.phone || '').replace(/\D/g, '') === phone && p.roomId === session.roomId);
-            if (!me || !loserIds.includes(me.id)) return '<p class="text-[11px] text-amber-300">⏳ Chờ một thành viên ĐỘI THUA bấm xác nhận kết quả.</p>';
+            const me = findCurrentGuestPlayer();
+            if (!me || !loserIds.map(String).includes(String(me.id))) return '<p class="text-[11px] text-amber-300">⏳ Chờ một thành viên ĐỘI THUA bấm xác nhận kết quả.</p>';
             const winner = a > b ? 'A' : 'B';
             return `<div class="rounded-lg bg-lime-400/10 border border-lime-400/30 p-2 text-left"><p class="text-xs text-lime-300 font-bold">Đội ${winner} thắng (${Math.max(a,b)}-${Math.min(a,b)})</p><p class="text-[11px] text-slate-300">Bạn thuộc Đội ${winner === 'A' ? 'B' : 'A'} — đội thua. Hãy kiểm tra đúng tỉ số ${a}-${b} trước khi xác nhận.</p><button onclick="requestGuestXeve('${esc(id)}')" class="w-full mt-2 py-2.5 rounded-lg bg-lime-400 hover:bg-lime-300 text-slate-950 text-sm font-extrabold tracking-wide">☑️ XÁC NHẬN ĐÚNG TỈ SỐ & XÉ VÉ</button></div>`;
         }
@@ -4259,7 +4346,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
                 return `<div class="space-y-1.5"><div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-center">${inp('a', 'Đội A')}<span class="text-slate-500">-</span>${inp('b', 'Đội B')}</div><button onclick="submitScore('${id}')" class="w-full py-1.5 rounded bg-[#22d3ee]/15 text-[#22d3ee] text-xs font-bold">🏁 GỬI TỈ SỐ & KẾT THÚC TRẬN</button></div>`;
             }
             if (!s) {
-                const inp = (k, ph) => `<input type="number" inputmode="numeric" min="0" max="99" id="sc_${k}_${id}" placeholder="${ph}" class="w-full px-2 py-1 rounded-lg bg-[#142238] border border-[#40516a] text-white text-center font-mono text-xs outline-none focus:border-[#2dd4bf]">`;
+                const inp = (k, ph) => `<input type="number" inputmode="numeric" min="0" max="99" id="sc_${k}_${id}" placeholder="${ph}" class="w-full px-2 py-1.5 rounded-lg bg-[#142238] border border-[#40516a] text-white text-center font-mono text-xs outline-none focus:border-[#2dd4bf]">`;
                 return `<div class="space-y-1.5"><div class="grid grid-cols-[1fr_auto_1fr] gap-1.5 items-center pt-0.5">${inp('a', 'Điểm A')}<span class="text-slate-500 text-xs">-</span>${inp('b', 'Điểm B')}</div><button onclick="submitScore('${id}')" class="w-full py-1.5 rounded bg-[#22d3ee]/15 text-[#22d3ee] text-xs font-bold">🏁 GỬI TỈ SỐ & KẾT THÚC TRẬN</button></div>`;
             }
             const lead = s.a === s.b ? '' : (s.a > s.b ? ' → Đội A thắng' : ' → Đội B thắng');
@@ -4285,22 +4372,37 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
             if (!isGuest()) return;
             await refreshBeforeGuestWrite();
             const m = state.matches.find(x => x.id === id);
-            if (!m || m.roomId !== session.roomId) { toast('Trận không còn trong phòng của bạn.', 'error'); renderAll(); return; }
-            const myPhone = String(session.phone || '').replace(/\D/g, '');
-            const myPlayer = state.players.find(p => String(p.phone || '').replace(/\D/g, '') === myPhone && p.roomId === session.roomId);
-            if (!myPlayer || ![...(m.teamA || []), ...(m.teamB || [])].includes(myPlayer.id)) { toast('Chỉ VĐV tham gia trận này mới được XÉ VÉ.', 'error'); return; }
+            if (!m || String(m.roomId) !== String(session.roomId)) { toast('Trận không còn trong phòng của bạn.', 'error'); renderAll(); return; }
+            const myPlayer = findCurrentGuestPlayer();
+            if (!myPlayer || ![...(m.teamA || []), ...(m.teamB || [])].map(String).includes(String(myPlayer.id))) { toast('Chỉ VĐV tham gia trận này mới được XÉ VÉ.', 'error'); return; }
             if (!m.score || Number(m.score.a) === Number(m.score.b)) { toast('Cần có tỉ số hợp lệ, không hòa, trước khi XÉ VÉ.', 'error'); return; }
             const losingTeam = Number(m.score.a) > Number(m.score.b) ? (m.teamB || []) : (m.teamA || []);
-            if (!losingTeam.includes(myPlayer.id)) { toast('Chỉ thành viên ĐỘI THUA mới được xác nhận kết quả trận này.', 'error'); return; }
-            if (m.guestLosingTeamConfirmedAt) { toast('Đội thua đã xác nhận kết quả này rồi.', 'info'); return; }
+            if (!losingTeam.map(String).includes(String(myPlayer.id))) { toast('Chỉ thành viên ĐỘI THUA mới được xác nhận kết quả trận này.', 'error'); return; }
+            if (m.guestLosingTeamConfirmedAt) {
+                const retryOk = finishMatch(m.id, Number(m.score.a) > Number(m.score.b) ? 'A' : 'B', true);
+                if (retryOk) toast('✅ Đã ghi nhận kết quả trận đã xác nhận trước đó.', 'success');
+                else toast('Đội thua đã xác nhận kết quả này rồi — đang chờ hệ thống/chủ sân chốt trận.', 'info');
+                return;
+            }
             const confirmedAt = Date.now();
             m.guestFinishRequestedAt = m.guestFinishRequestedAt || confirmedAt;
             m.guestFinishRequestedBy = m.guestFinishRequestedBy || String(session.phone || '').replace(/\D/g, '').slice(-4);
             m.guestLosingTeamConfirmedAt = confirmedAt;
             m.guestLosingTeamConfirmedBy = String(session.phone || '').replace(/\D/g, '').slice(-4);
-            // Ghi nhận ngay trên máy khách, không cần chờ thiết bị chủ sân.
-            finishMatch(m.id, Number(m.score.a) > Number(m.score.b) ? 'A' : 'B', true);
-            toast('✅ Đội thua đã xác nhận — kết quả đã được ghi nhận, thắng/thua và DUPR đã cập nhật.', 'success');
+            // Ghi nhận ngay trên máy khách; kiểm tra kết quả thật trước khi báo thành công.
+            const finished = finishMatch(m.id, Number(m.score.a) > Number(m.score.b) ? 'A' : 'B', true);
+            if (finished === true) {
+                toast('✅ Đội thua đã xác nhận — kết quả đã được ghi nhận, thắng/thua và DUPR đã cập nhật.', 'success');
+                return;
+            }
+            // Nếu chưa tự chốt được trận (ví dụ DUPR lỗi hoặc bị chặn), vẫn lưu cờ xác nhận lên server.
+            saveState();
+            if (typeof pushNow === 'function' && typeof sbClient !== 'undefined' && sbClient) {
+                if (typeof pushTimer !== 'undefined') clearTimeout(pushTimer);
+                void pushNow();
+            }
+            renderAll();
+            toast('Đã lưu xác nhận tỉ số nhưng chưa tự chốt được trận. Chủ sân/hệ thống sẽ ghi nhận kết quả.', 'info');
         }
         function editScore(id) { toast('🔒 Tỉ số đã khóa, không thể sửa.', 'error'); }
         function clearScore(id) { toast('🔒 Tỉ số đã khóa, không thể xóa.', 'error'); }
@@ -12388,15 +12490,24 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 /* Khách trong phòng được điều phối trận của chính phòng đó */
 (function(){
   const dg=v=>String(v||'').replace(/\D/g,'');
-  const legacyMine=()=>Array.isArray(state.players)&&state.players.some(p=>!p.left&&p.roomId===session.roomId&&dg(p.phone)===dg(session.phone));
+  const legacyMine=()=>Array.isArray(state.players)&&state.players.some(p=>!p.left&&String(p.roomId)===String(session.roomId)&&dg(p.phone)&&dg(p.phone)===dg(session.phone));
+  const inMyMatch=()=>{
+    if(session?.role!=='guest'||!session?.roomId)return false;
+    const me=typeof findCurrentGuestPlayer==='function'?findCurrentGuestPlayer():(Array.isArray(state.players)&&state.players.find(p=>!p.left&&String(p.roomId)===String(session.roomId)&&dg(p.phone)&&dg(p.phone)===dg(session.phone)))||null;
+    if(!me)return false;
+    return (state.matches||[]).some(m=>String(m.roomId)===String(session.roomId)&&[...(m.teamA||[]),...(m.teamB||[])].map(String).includes(String(me.id)));
+  };
   // A guest's confirmed xé vé turn is stored in pz_lobby_members. In server
   // dispatcher mode the owner intentionally does not mirror that row into
   // state.players, so the old state.players-only check falsely denied access.
   const hasGuestPlayTurn=()=>{
     if(session?.role!=='guest')return false;
+    // Nếu khách đang trực tiếp thi đấu trong một trận của phòng mình thì luôn có lượt chơi.
+    if(inMyMatch())return true;
     if(typeof window.PZLobbyGuestStatus!=='function')return legacyMine();
-    let status;try{status=window.PZLobbyGuestStatus();}catch(_){return false;}
-    if(!status?.active||status.social)return false;
+    let status;try{status=window.PZLobbyGuestStatus();}catch(_){return legacyMine();}
+    if(!status?.active)return legacyMine();
+    if(status.social)return false;
     const queueStatus=String(status.queueStatus||'').toLowerCase();
     const started=!!status.ready||['active','paused','in_match'].includes(queueStatus);
     if(!started)return false;
@@ -12408,7 +12519,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
     return true;
   };
   const mine=()=>session?.role==='guest'&&hasGuestPlayTurn();
-  const roomOf=id=>(state.matches.find(m=>m.id===id)||{}).roomId;
+  const roomOf=id=>(state.matches.find(m=>String(m.id)===String(id))||{}).roomId;
   // Bỏ qua kiểm tra chủ sân đúng trong lúc gọi thao tác này
   let guestRunDepth=0,savedGuardAdmin=null;
   function run(fn){
@@ -12418,12 +12529,21 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
     catch(err){done();throw err;}
   }
   const allow=(base,ok)=>function(...a){if(session?.role!=='guest')return base.apply(this,a);if(!mine()||!ok(...a)){if(a[0]&&typeof a[0].preventDefault==='function')a[0].preventDefault();toast('Bạn chỉ điều phối được trận trong phòng mình.','error');return false;}return run(()=>base.apply(this,a));};
-  const own=id=>roomOf(id)===session.roomId, here=()=>selectedRoomId===session.roomId;
+  const own=id=>String(roomOf(id))===String(session.roomId), here=()=>String(selectedRoomId)===String(session.roomId);
   autoPairMatch=allow(autoPairMatch,()=>here());
   toggleAutoDispatch=allow(toggleAutoDispatch,here);
   openManualMatchModal=allow(openManualMatchModal,here);
   handleManualMatch=allow(handleManualMatch,here);
-  finishMatch=allow(finishMatch,own);
+  // Xác nhận tỉ số từ chính thành viên đội thua (fromGuestConfirm === true) đã được
+  // kiểm tra trong requestGuestXeve(); không để chặn điều phối chặn việc chốt trận.
+  const finish0=finishMatch;
+  const finishGuarded=allow(finish0,own);
+  finishMatch=function(id,w,fromGuestConfirm){
+    if(session?.role==='guest'&&fromGuestConfirm===true&&own(id)){
+      return run(()=>finish0.apply(this,arguments));
+    }
+    return finishGuarded.apply(this,arguments);
+  };
   cancelMatch=allow(cancelMatch,own);
   openTransferCourtModal=allow(openTransferCourtModal,own);
   let movingId=null; const t0=openTransferCourtModal; openTransferCourtModal=function(id){movingId=id;return t0.apply(this,arguments);};

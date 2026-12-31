@@ -82,7 +82,10 @@
     const original = window[name];
     if (typeof original !== 'function' || original.__pzSocialGuard) return;
     const wrapped = function (...args) {
-      if (social()) return deny();
+      if (social()) {
+        if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
+        return deny();
+      }
       return original.apply(this, args);
     };
     wrapped.__pzSocialGuard = true;

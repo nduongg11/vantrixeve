@@ -1,26 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <script>
-(function () {
-  var RESET_VERSION = '2026-12-30-reset-1';
-  try {
-    if (localStorage.getItem('pz_client_reset_ver') !== RESET_VERSION) {
-      var keysToRemove = [];
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (k && /lobby|session|token|guest|member|room|pz_|vt_/i.test(k)) {
-          keysToRemove.push(k);
-        }
-      }
-      keysToRemove.forEach(function (k) { localStorage.removeItem(k); });
-      sessionStorage.clear();
-      localStorage.setItem('pz_client_reset_ver', RESET_VERSION);
-      window.location.reload();
-    }
-  } catch (e) {}
-})();
-</script>
     <meta name="google-site-verification" content="jBQDOXHsbklMjHtmUyesV8hrBbK_tSxPRTAdmAuVwoE" />
 <style id="pz-hide-guest-config-final">
 /* Guest Check-in administration remains configured in the backend but is intentionally hidden from the venue homepage UI. */
@@ -2054,7 +2034,7 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
     <div id="manualMatchModal" class="fixed inset-0 bg-[#142238]/85 z-50 hidden flex items-center justify-center p-4">
         <div class="pz-card max-w-md w-full p-5 space-y-3">
             <div class="flex justify-between"><h3 class="font-display font-bold text-white">👥 Chọn tay Đội A / Đội B</h3><button onclick="closeModal('manualMatchModal')" class="text-slate-400 text-xl">&times;</button></div>
-            <form onsubmit="handleManualMatch(event)" class="space-y-3">
+            <form onsubmit="event.preventDefault(); handleManualMatch(event); return false;" class="space-y-3">
                 <div>
                     <label class="block text-[11px] text-slate-400 mb-1">Nội dung / Chế độ trận đấu</label>
                     <select id="mmMatchType" disabled onchange="updateManualMatchSlots()" class="w-full px-3 py-2 rounded-lg bg-[#142238] border border-[#40516a] text-[#2dd4bf] font-semibold text-sm outline-none">
@@ -4087,7 +4067,11 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
         }
 
         async function openManualMatchModal() {
-            if (guardAdmin()) return;
+            if (isGuest()) {
+                if (!session.roomId) return;
+                selectedRoomId = session.roomId;
+                if (typeof refreshBeforeGuestWrite === 'function') await refreshBeforeGuestWrite();
+            } else if (guardAdmin()) return;
             const busyIds = busyPlayerIds();
             const list = state.players.filter(p => p.roomId === selectedRoomId && p.approved !== false && !busyIds.has(p.id));
             const r = getRoom(selectedRoomId);
@@ -4110,26 +4094,47 @@ body.pz-guest-mode #guestHomeCard .pz-guest-topbar{padding-top:calc(12px + env(s
         }
 
         async function handleManualMatch(e) {
-            if (guardAdmin(e)) return;
+            if (e && e.preventDefault) e.preventDefault();
+            if (isGuest()) {
+                if (!session.roomId) return false;
+                selectedRoomId = session.roomId;
+                if (typeof refreshBeforeGuestWrite === 'function') await refreshBeforeGuestWrite();
+                // Chỉ cho chọn người rảnh trong phòng của mình; bỏ qua slot đã disable (trận đơn) và kiểm tra lại sau khi đồng bộ.
+                const chosen = ['mmA1', 'mmA2', 'mmB1', 'mmB2']
+                    .map(i => document.getElementById(i))
+                    .filter(el => el && !el.disabled && el.value)
+                    .map(el => el.value);
+                const busyNow = busyPlayerIds();
+                if (chosen.some(id => busyNow.has(id) || getPlayer(id)?.roomId !== session.roomId)) {
+                    toast('Có người vừa vào trận khác. Hãy mở lại và chọn lại.', 'error');
+                    closeModal('manualMatchModal'); renderAll(); return false;
+                }
+            } else if (guardAdmin(e)) return false;
             const court = document.getElementById('mmCourt').value.trim() || 'Sân 1';
             const selectedRoom = getRoom(selectedRoomId);
-            if (!selectedRoom || !courtsOfRoom(selectedRoom).includes(court)) { toast('Vui lòng chọn đúng một sân đã được cấu hình trong phòng.', 'error'); return; }
+            if (!selectedRoom || !courtsOfRoom(selectedRoom).includes(court)) { toast('Vui lòng chọn đúng một sân đã được cấu hình trong phòng.', 'error'); return false; }
             const mt = courtMatchType(selectedRoom, court);
             const ids = isSinglesType(mt)
                 ? [document.getElementById('mmA1').value, document.getElementById('mmB1').value]
                 : ['mmA1', 'mmA2', 'mmB1', 'mmB2'].map(i => document.getElementById(i).value);
-            if (ids.some(id => !id) || new Set(ids).size !== ids.length) { toast(`Chọn ${ids.length} người khác nhau!`, 'error'); return; }
-            if (state.matches.some(m => m.courtName === court) && !confirm(`${court} đang có trận. Vẫn bắt đầu thêm trận ở sân này?`)) return;
+            if (ids.some(id => !id) || new Set(ids).size !== ids.length) { toast(`Chọn ${ids.length} người khác nhau!`, 'error'); return false; }
+            if (state.matches.some(m => m.courtName === court) && !confirm(`${court} đang có trận. Vẫn bắt đầu thêm trận ở sân này?`)) return false;
             const q = Math.max(0, parseInt(document.getElementById('mmQty').value, 10) || 0);
-            if (isDoublesType(mt) && q % 2 !== 0) { toast('Với trận đôi, mức chai của đội phải là số chẵn để chia đều.', 'error'); return; }
+            if (isDoublesType(mt) && q % 2 !== 0) { toast('Với trận đôi, mức chai của đội phải là số chẵn để chia đều.', 'error'); return false; }
             const teamA = isSinglesType(mt) ? [ids[0]] : [ids[0], ids[1]];
             const teamB = isSinglesType(mt) ? [ids[1]] : [ids[2], ids[3]];
-            const invalid = validateMatchPlayers(mt, teamA, teamB); if (invalid) { toast(invalid,'error'); return; }
+            const invalid = validateMatchPlayers(mt, teamA, teamB); if (invalid) { toast(invalid,'error'); return false; }
             ids.forEach(id => { const p = getPlayer(id); if (p) p.playedCount = (p.playedCount || 0) + 1; });
             state.matches.push({ id: uid('m'), roomId: selectedRoomId, courtName: court, matchType: mt,
                 teamA, teamB,
                 startedAt: Date.now(), betEnabled: q > 0, betQty: q });
-            saveState(); closeModal('manualMatchModal'); renderAll();
+            saveState();
+            if (typeof pushNow === 'function' && typeof sbClient !== 'undefined' && sbClient) {
+                if (typeof pushTimer !== 'undefined') clearTimeout(pushTimer);
+                void pushNow();
+            }
+            closeModal('manualMatchModal'); renderAll();
+            return false;
         }
 
         function matchBetControl(m, guestView) {
@@ -12369,14 +12374,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 </script>
 <style>body.pz-guest-mode :is([onclick^="openAddPlayerModal"],[onclick="openManualMatchModal()"],[onclick="autoPairMatch()"]){display:none!important}</style>
 <script src="/assets/js/peakzone-dupr-engine.js?v=20261225-dupr-engine-v1-2-0-baseline-2-0&hash=6d347844b6c7"></script>
-<script src="/assets/js/peakzone-dupr-display.js?v=20261229-release-01&hash=4b1c9db8703c"></script>
+<script src="/assets/js/peakzone-dupr-display.js?v=20261229-release-01&hash=990d81159cfb"></script>
 <script src="/assets/js/peakzone-dupr-match-bridge.js?v=20261225-dupr-stage4-tournament-atomic-01&hash=e954b5036e07"></script>
 <script src="/assets/js/21-peakzone-games.js?v=20261229-free-play-01&hash=94de11e433a5"></script>
 <script src="/assets/js/21-peakzone-game.js?v=20261229-release-01&hash=bd7733b013da"></script>
-    <script src="/assets/js/22-peakzone-lobby.js?v=20261229-release-01&hash=56264a761c69"></script>
+    <script src="/assets/js/22-peakzone-lobby.js?v=20261229-release-01&hash=4f2ad5ec4c5d"></script>
     <script src="/assets/js/23-peakzone-public-boardrooms.js?v=20261229-release-01&hash=f0380f41df03"></script>
 <script src="/assets/js/17-push-notifications.js?v=20261228-hide-enabled-push-card-03&base=private-member-id-01&hash=9f2a3c2d5c17"></script>
-<script src="/assets/js/25-peakzone-community.js?v=20261229-reels-audio-16"></script>
+<script src="/assets/js/25-peakzone-community.js?v=20261229-reels-audio-16&hash=a4ee8d77f85b"></script>
 <script src="/assets/js/26-peakzone-native-calls.js?v=20261228-native-owner-auth-fix-01&hash=0b930a2cc8d1"></script>
 <script src="/assets/js/27-peakzone-tournaments.js?v=20261226-poster-dynamic-frame-fix-02&rev=20261226-poster-dynamic-frame-fix-02&hash=8ed0ad76435b"></script>
 <script>
@@ -12405,8 +12410,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
   const mine=()=>session?.role==='guest'&&hasGuestPlayTurn();
   const roomOf=id=>(state.matches.find(m=>m.id===id)||{}).roomId;
   // Bỏ qua kiểm tra chủ sân đúng trong lúc gọi thao tác này
-  function run(fn){const g=guardAdmin;guardAdmin=()=>false;window.pzGuestPairing=true;try{return fn();}finally{guardAdmin=g;window.pzGuestPairing=false;}}
-  const allow=(base,ok)=>function(...a){if(session?.role!=='guest')return base.apply(this,a);if(!mine()||!ok(...a))return toast('Bạn chỉ điều phối được trận trong phòng mình.','error');return run(()=>base.apply(this,a));};
+  let guestRunDepth=0,savedGuardAdmin=null;
+  function run(fn){
+    if(guestRunDepth++===0){savedGuardAdmin=guardAdmin;guardAdmin=()=>false;window.pzGuestPairing=true;}
+    const done=()=>{if(--guestRunDepth===0){guardAdmin=savedGuardAdmin;savedGuardAdmin=null;window.pzGuestPairing=false;}};
+    try{const res=fn();if(res&&typeof res.finally==='function')return res.finally(done);done();return res;}
+    catch(err){done();throw err;}
+  }
+  const allow=(base,ok)=>function(...a){if(session?.role!=='guest')return base.apply(this,a);if(!mine()||!ok(...a)){if(a[0]&&typeof a[0].preventDefault==='function')a[0].preventDefault();toast('Bạn chỉ điều phối được trận trong phòng mình.','error');return false;}return run(()=>base.apply(this,a));};
   const own=id=>roomOf(id)===session.roomId, here=()=>selectedRoomId===session.roomId;
   autoPairMatch=allow(autoPairMatch,()=>here());
   toggleAutoDispatch=allow(toggleAutoDispatch,here);
@@ -12453,7 +12464,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
   };
 })();
 </script>
-<script src="/assets/js/24-peakzone-night-cutoff.js?v=20261224-03&redesign=20261227-dayopen-foodlock-01&hash=cfa99776db2e"></script>
+<script src="/assets/js/24-peakzone-night-cutoff.js?v=20261224-03&redesign=20261227-dayopen-foodlock-01&hash=63af7a020726"></script>
 
 <script>
 // PEAKZONE PWA: register the existing service worker so the installed home-screen app
@@ -12569,9 +12580,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBellVi
 </script>
 <script src="/assets/js/28-peakzone-dupr-profile-dashboard.js?v=20261225-stage6-dupr-profile-baseline-2-0-03&hash=a18c1ad04b4b"></script>
 <script src="/assets/js/29-peakzone-lounge-home.js?v=vt-free-ui-20261229&mode=main-home-separation-05&mode=20261228-peakzone-vs-lounge-02-online-avatar-square&hash=02096d29f299"></script>
-<script src="/assets/js/30-vantri-chat-redesign.js?v=20261228-voice-emoji-composer-01&navfix=20261228-main-profile-route-01&safearea=thread-header-top-02&video=frameless-attachment-01&hash=dcf55c64ff04"></script>
-<script src="/assets/js/31-vantri-ui-touchups.js?v=20261228-mobile-community-chat-game-fixes-03-media-outside-bubble&hash=ceb27c865917"></script>
-<script src="/assets/js/32-vantri-call-ui.js?v=20261228-call-floating-pip-controls-01&hash=8b02d8b22db2"></script>
+<script src="/assets/js/30-vantri-chat-redesign.js?v=20261228-voice-emoji-composer-01&navfix=20261228-main-profile-route-01&safearea=thread-header-top-02&video=frameless-attachment-01&hash=317857237f29"></script>
+<script src="/assets/js/31-vantri-ui-touchups.js?v=20261228-mobile-community-chat-game-fixes-03-media-outside-bubble&hash=d1f2a3536305"></script>
+<script src="/assets/js/32-vantri-call-ui.js?v=20261228-call-floating-pip-controls-01&hash=906a241ff258"></script>
 <script src="/assets/js/33-court-mode-restore.js?v=20261228-court-mode-restore-01&hash=138c7b1ee625"></script>
 </body>
 </html>
